@@ -180,6 +180,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
     ```
 
 17. **Write to the user in plain, direct language.** Everything the orchestrator puts in chat — gate presentations, phase summaries, skip explanations, questions, the final report — uses short sentences (one idea each, under ~25 words), active voice, and short common words over long or formal ones ("use" not "utilize", "build" not "leverage"). Keep the technical terms the domain needs, but do not explain or pad them. This governs the orchestrator's own prose; agent outputs you paste (the architect digest, the plan summary) already carry their own plain-language rule.
+18. **Write file content with your file write / edit tools, never shell heredocs.** Scratchpad, outputs, descriptors, and any other file you author go through your harness's file write / edit tools (Write / Edit in Claude Code) — not a heredoc, `echo` / `printf` redirection, or a content-carrying `sed -i`, which corrupt backslashes, quotes, and non-ASCII text on Windows. Appending one machine-generated line (a checkpoint event) by shell is fine.
 
 ### PIPELINE
 

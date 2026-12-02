@@ -60,6 +60,10 @@ After editing any config file (YAML / TOML / JSON / XML / properties / ini / dot
 
 **Structural integrity** matters as much as parse success. For hierarchical formats (YAML, TOML), confirm you didn't accidentally un-nest a key — moving `sqs:` out from under `aws:` parses fine but ships a broken config. Diff the key paths before/after (`yq eval '... | path | join(".")' {file}` for YAML). Any unrequested structural change is a **Critical** regression.
 
+## Rule 2a — Write file content with your file write / edit tools
+
+Create and change files with your harness's file write / edit tools (Write / Edit in Claude Code). Never write file content through a shell heredoc, `echo` / `printf` redirection, or `sed -i` substitutions that carry content — on Windows (Git Bash, PowerShell) these corrupt backslash escapes, quotes, and non-ASCII text. Shell redirection stays fine for appending a single machine-generated line (e.g. a `checkpoints.jsonl` event).
+
 ---
 
 ## Rule 3 — `git status` hygiene before reporting done

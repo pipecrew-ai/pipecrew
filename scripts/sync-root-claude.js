@@ -98,6 +98,7 @@ function renderBlock(slug, workspaceDir) {
     `- Domain context: \`${d}/context/platform.md\` · repo roster: \`${d}/config.json\``,
     `- Workspace agents: \`${slug}-product-owner\` · \`${slug}-assessor\` · \`${slug}-troubleshooter\``,
     `- Runs: \`${d}/runs/\` · institutional memory: \`${d}/history/\``,
+    `- Before editing any repo: read that repo's own \`AGENTS.md\` (else \`CLAUDE.md\`) and follow its pre-edit rules (required reading, declarations). Small and one-line edits are not exempt.`,
     blockEnd(slug),
   ].join('\n');
 }

@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.4] - 2026-12-03
+
+### Fixed
+- **Agents follow each repo's own pre-edit rules, even for small edits** (#104). The routing
+  `AGENTS.md` that PipeCrew places at your repos' parent now tells agents, for every workspace: read
+  that repo's own `AGENTS.md` (else `CLAUDE.md`) and follow its pre-edit rules (required reading,
+  declarations); small and one-line edits are not exempt. It sits in the regenerated workspace
+  block, so existing installs pick it up the next time `/discover` or `/join` runs.
+- **No more files corrupted by shell heredocs on Windows** (#107 §4). Implementers (new Rule 2a in
+  `rules/implementer-common.md`) and the `/deliver` orchestrator (CRITICAL RULE 18) now write file
+  content with the harness's file write/edit tools, never heredocs, `echo`/`printf` redirection or
+  content-carrying `sed -i`, which corrupt backslashes, quotes and non-ASCII text on Windows.
+  Appending a single checkpoint line by shell is still fine.
+
 ## [1.26.3] - 2026-12-03
 
 ### Fixed

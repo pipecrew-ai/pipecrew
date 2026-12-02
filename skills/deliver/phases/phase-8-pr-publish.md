@@ -301,6 +301,8 @@ Skip when `memory.enabled` is absent/false, or when this run touched no `context
 
 #### Step 8.7: Final run_end emission + status
 
+**Refresh guard first** (skip when `--no-context-update` was passed): run `node {plugin_dir}/scripts/changed-repos.js --run-dir={run_dir} --check`. On exit 3, make sure `{run_dir}/report.md` has a `## Deferred: context refresh not done` row for every repo named on stderr (add any missing ones, per Phase 7 Step 7.2), and list them in the final chat status. Never close the run with a changed repo neither refreshed nor listed as deferred.
+
 Emit the final `run_end` event to `{run_dir}/checkpoints.jsonl`:
 
 ```jsonc

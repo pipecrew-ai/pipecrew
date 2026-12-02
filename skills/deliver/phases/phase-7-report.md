@@ -47,7 +47,13 @@ This guard exists because the reporter is a Haiku agent dispatched precisely so 
 
 #### Step 7.2: Context-manager refresh (unless `--no-context-update`)
 
-If `--no-context-update` was NOT passed, dispatch the `context-manager` in refresh mode for each repo that had files changed during this pipeline run.
+If `--no-context-update` was NOT passed, derive the refresh set — never curate it by hand:
+
+```bash
+node {plugin_dir}/scripts/changed-repos.js --run-dir={run_dir}
+```
+
+It lists every repo from the scratchpad's Implementation Tasks with an `action`. Dispatch the `context-manager` in refresh mode for **every** repo with `action: "refresh"`, passing its `changed_files`. Repos with `skip:no-changes`, `skip:no-agent-context`, or `skip:worktree-missing` are not dispatched; list each with its reason in the Phase 7 scratchpad notes. Wait for every refresh dispatch to return before leaving Step 7.2.
 
 **Tool**: `Agent` (one per repo, dispatched in parallel)
 **subagent_type**: `context-manager`
@@ -57,7 +63,7 @@ If `--no-context-update` was NOT passed, dispatch the `context-manager` in refre
 ```
 Mode: refresh
 Repo: {repo_worktree_path}
-Files changed: {list of files from scratchpad Implementation Tasks}
+Files changed: {changed_files for this repo from changed-repos.js}
 Feature name: {feature name}
 
 Update agent-context docs to reflect the new feature per your refresh-mode instructions. Only modify docs if the feature genuinely changed the architecture or conventions.
@@ -84,6 +90,23 @@ node {plugin_dir}/scripts/refresh-state.js advance --repo={repo_worktree_path} -
 ```
 
 This keeps `agent-context/.refresh-state.json` in step, so the next `/context-refresh` diffs from the delivered commit instead of re-scanning. Skip for claude-only repos (the script no-ops without `agent-context/`).
+
+**Verify the fan-out** once all refreshes returned:
+
+```bash
+node {plugin_dir}/scripts/changed-repos.js --run-dir={run_dir} --check
+```
+
+Exit 0 → every changed repo was refreshed. Exit 3 → the repos named on stderr were not (refresh failed, or its baseline was not advanced). Re-dispatch each once; if still missing, append to `{run_dir}/report.md` (Edit, never overwrite the reporter's content):
+
+```markdown
+## Deferred: context refresh not done
+| Repo | Reason | Follow-up |
+|---|---|---|
+| {repo} | {refresh failed / baseline not advanced / user stopped} | `/pipecrew:context-refresh --repo={repo}` |
+```
+
+and name those repos in the Phase 7 chat summary.
 
 ---
 

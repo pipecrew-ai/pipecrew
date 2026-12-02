@@ -32,6 +32,12 @@
  *   checklist_md         (judgment payload — the "## Sub-task checklist" body)
  *   anti_pattern_bullets[] (judgment payload — selected stack-specific bullets)
  *   deferred_extra[]?     (minimum-only: deferred sub-task lines for Out of Scope)
+ *   approved_slice?       ('all' | 'minimum-only' — overrides --approved-slice for this task)
+ *
+ *   --approved-slice  'all' | 'minimum-only' — the slice approved at the Phase 4.5 gate.
+ *                 On 'all', RISKS deferred_items[] cited by a D sub-task's deferral_reason
+ *                 (via its DEF-N id in task-skeleton.json) are in scope and are NOT listed
+ *                 under Out of Scope. Omitted → legacy behaviour (all owned items listed).
  *
  * Exit codes:
  *   0 — all task files written
@@ -73,12 +79,18 @@ function die(code, msg) {
 const runDir = args['run-dir'];
 const descriptorPath = args['descriptor'];
 if (!runDir || !descriptorPath) {
-  die(2, 'Usage: assemble-task-file.js --run-dir <path> --descriptor <file.json> [--arch-md <p>] [--config <p>] [--out-dir <p>]');
+  die(2, 'Usage: assemble-task-file.js --run-dir <path> --descriptor <file.json> [--arch-md <p>] [--config <p>] [--out-dir <p>] [--approved-slice all|minimum-only]');
 }
 
 const archMd = args['arch-md'] || path.join(runDir, 'outputs', 'phase-2-architecture.md');
 const outDir = args['out-dir'] || path.join(runDir, 'tasks');
 const configPath = args['config'] || null;
+
+const SLICES = ['all', 'minimum-only'];
+const cliSlice = args['approved-slice'];
+if (cliSlice !== undefined && !SLICES.includes(cliSlice)) {
+  die(2, `--approved-slice must be one of ${SLICES.join(' | ')} (got ${JSON.stringify(cliSlice)})`);
+}
 
 // ---------- small IO helpers ----------
 
@@ -426,6 +438,25 @@ function antiPatternsSection(descriptor, auditFindings) {
   return parts.join('\n');
 }
 
+// DEF-N ids cited by tier-D sub-tasks in task-skeleton.json. Cached; warns once if absent.
+let _approvedDefIds = null;
+function approvedDeferredIds() {
+  if (_approvedDefIds) return _approvedDefIds;
+  _approvedDefIds = new Set();
+  const skeleton = readBlockJson('task-skeleton');
+  if (!skeleton) {
+    console.error('assemble-task-file: warning — approved slice is "all" but blocks/task-skeleton.json is missing; listing every deferred item under Out of Scope');
+    return _approvedDefIds;
+  }
+  for (const t of (skeleton.tasks || [])) {
+    for (const st of (t.sub_tasks || [])) {
+      if (st.tier !== 'D' || typeof st.deferral_reason !== 'string') continue;
+      for (const m of st.deferral_reason.matchAll(/\bDEF-\d+\b/g)) _approvedDefIds.add(m[0]);
+    }
+  }
+  return _approvedDefIds;
+}
+
 function outOfScopeSection(descriptor, reqMd) {
   const parts = ['## Out of Scope', ''];
   const items = [];
@@ -442,7 +473,15 @@ function outOfScopeSection(descriptor, reqMd) {
   if (!risks) {
     die(1, 'RISKS block (risks.json) missing or not materialized — re-dispatch the architect');
   }
+  // On an 'all' slice, deferred items that a D sub-task delivers are approved work, not
+  // out of scope (issue #110). Items no D sub-task cites stay listed.
+  const slice = descriptor.approved_slice !== undefined ? descriptor.approved_slice : cliSlice;
+  if (slice !== undefined && !SLICES.includes(slice)) {
+    die(2, `descriptor ${descriptor.task_id}: approved_slice must be one of ${SLICES.join(' | ')}`);
+  }
+  const approvedDefIds = slice === 'all' ? approvedDeferredIds() : new Set();
   for (const d of (risks.deferred_items || [])) {
+    if (approvedDefIds.has(d.id)) continue;
     if (d.owning_repo === descriptor.repo_key || d.owning_repo == null) {
       items.push(`[${d.tag}] ${d.summary} — ${d.rationale}`);
     }

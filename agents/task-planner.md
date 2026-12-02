@@ -162,7 +162,8 @@ node {plugin_dir}/scripts/assemble-task-file.js \
   --descriptor {run_dir}/outputs/task-descriptors.json \
   --arch-md {run_dir}/outputs/phase-2-architecture.md \
   --config {workspace_root}/{slug}/config.json \
-  --audit-findings {workspace_root}/{slug}/context/audit-findings.md
+  --audit-findings {workspace_root}/{slug}/context/audit-findings.md \
+  --approved-slice {approved_slice}
 ```
 
 The script writes each `{run_dir}/tasks/{task-id}.md` and emits a `{ "tasks": [...] }` JSON
@@ -287,7 +288,10 @@ the assembler adds the audit-findings half and applies the omission rule.
 You no longer build this section. The assembler reads the phase-1 `OUT_OF_SCOPE` prose and
 `outputs/blocks/risks.json` itself, selects `deferred_items[]` where
 `owning_repo === repo_key || owning_repo === null`, and appends the per-repo deferred sub-tasks
-you pass as `deferred_extra[]` in the descriptor (minimum-only slice only). If `risks.json` is
+you pass as `deferred_extra[]` in the descriptor (minimum-only slice only). With
+`--approved-slice all` it omits every deferred item whose `DEF-N` id a `D` sub-task's
+`deferral_reason` cites in `blocks/task-skeleton.json` — that work is approved and in scope.
+If `risks.json` is
 missing the assembler fails loud (exit 1) — STOP and report
 `"RISKS block missing or not materialized — re-dispatch the architect"`. Your only input is
 `deferred_extra[]`.

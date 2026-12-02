@@ -245,6 +245,91 @@ test('array descriptor writes multiple files; stdout lists all', () => {
   assert(out.tasks.length === 2, 'stdout task count mismatch');
 });
 
+// -------- approved slice vs Out of Scope (issue #110) --------
+
+const SLICE_RISKS = {
+  risks: [],
+  deferred_items: [
+    { id: 'DEF-1', tag: 'v2', summary: 'Bulk endpoint', rationale: 'low v1 usage', owning_repo: 'publisher-service' },
+    { id: 'DEF-2', tag: 'out-of-scope', summary: 'Cross-repo audit log', rationale: 'later', owning_repo: null },
+    { id: 'DEF-3', tag: 'follow-up', summary: 'Legacy-cited item', rationale: 'old form', owning_repo: 'publisher-service' },
+    { id: 'DEF-4', tag: 'v2', summary: 'Frontend-delivered item', rationale: 'fe', owning_repo: null },
+  ],
+};
+const SLICE_SKELETON = {
+  feature_summary: 'x',
+  tasks: [
+    { repo_key: 'publisher-service', sub_tasks: [
+      { id_hint: 'be-a', title: 'A', tier: 'M', fr_refs: ['FR-1'] },
+      { id_hint: 'be-bulk', title: 'Bulk', tier: 'D', fr_refs: ['FR-7'], deferral_reason: 'RISKS DEF-1 — low v1 usage' },
+      { id_hint: 'be-legacy', title: 'Legacy', tier: 'D', fr_refs: ['FR-7'], deferral_reason: 'RISKS §3 — old form' },
+    ] },
+    { repo_key: 'publisher-frontend', sub_tasks: [
+      { id_hint: 'fe-x', title: 'X', tier: 'D', fr_refs: ['FR-1'], deferral_reason: 'RISKS DEF-4 — fe' },
+    ] },
+  ],
+};
+const sliceDescriptor = (extra = {}) => ({
+  task_id: `slice-${counter++}`, feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service',
+  repo_type: 'spring-boot', tier: 'D', title: 'Bulk', fr_refs: ['FR-7'], spec_policy: 'n/a',
+  worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [], ...extra,
+});
+function oosOf(runDir, taskId) {
+  const f = fs.readFileSync(path.join(runDir, 'tasks', `${taskId}.md`), 'utf8');
+  return f.slice(f.indexOf('## Out of Scope'));
+}
+
+test('slice all: D-cited deferred items dropped (incl. other-repo D), uncited + legacy kept', () => {
+  const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: SLICE_RISKS, 'task-skeleton': SLICE_SKELETON }, REQ_MD);
+  const desc = sliceDescriptor();
+  const r = run(runDir, writeDescriptor(runDir, desc), ['--approved-slice', 'all']);
+  assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
+  const oos = oosOf(runDir, desc.task_id);
+  assert(!oos.includes('Bulk endpoint'), 'DEF-1 (cited by D) must not be out of scope on all');
+  assert(!oos.includes('Frontend-delivered item'), 'DEF-4 (cited by another repo D) must be dropped (EC-3)');
+  assert(oos.includes('Cross-repo audit log'), 'DEF-2 (uncited) must stay (EC-4)');
+  assert(oos.includes('Legacy-cited item'), 'DEF-3 (legacy deferral_reason, no DEF id) must stay (EC-2)');
+  assert(oos.includes('Bulk delete of contracts'), 'phase-1 OUT_OF_SCOPE prose must stay');
+});
+
+test('slice minimum-only and omitted: legacy behaviour, all owned deferred items listed', () => {
+  for (const extra of [['--approved-slice', 'minimum-only'], []]) {
+    const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: SLICE_RISKS, 'task-skeleton': SLICE_SKELETON }, REQ_MD);
+    const desc = sliceDescriptor();
+    const r = run(runDir, writeDescriptor(runDir, desc), extra);
+    assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
+    const oos = oosOf(runDir, desc.task_id);
+    assert(oos.includes('Bulk endpoint') && oos.includes('Frontend-delivered item'), `items missing for ${extra.join(' ') || 'no flag'}`);
+  }
+});
+
+test('slice all without task-skeleton.json: warns, keeps every item (EC-1)', () => {
+  const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: SLICE_RISKS }, REQ_MD);
+  const desc = sliceDescriptor();
+  const r = run(runDir, writeDescriptor(runDir, desc), ['--approved-slice', 'all']);
+  assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
+  assert(/task-skeleton\.json is missing/.test(r.stderr), 'missing-skeleton warning not emitted');
+  assert(oosOf(runDir, desc.task_id).includes('Bulk endpoint'), 'item should be kept when skeleton absent');
+});
+
+test('per-descriptor approved_slice overrides the CLI flag (EC-5)', () => {
+  const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: SLICE_RISKS, 'task-skeleton': SLICE_SKELETON }, REQ_MD);
+  const a = sliceDescriptor({ approved_slice: 'all' });
+  const b = sliceDescriptor();
+  const r = run(runDir, writeDescriptor(runDir, [a, b]), ['--approved-slice', 'minimum-only']);
+  assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
+  assert(!oosOf(runDir, a.task_id).includes('Bulk endpoint'), 'descriptor all should drop DEF-1');
+  assert(oosOf(runDir, b.task_id).includes('Bulk endpoint'), 'CLI minimum-only should keep DEF-1');
+});
+
+test('exit 2 on an invalid approved slice (CLI or descriptor)', () => {
+  const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: SLICE_RISKS, 'task-skeleton': SLICE_SKELETON }, REQ_MD);
+  let r = run(runDir, writeDescriptor(runDir, sliceDescriptor()), ['--approved-slice', 'everything']);
+  assert(r.exitCode === 2, `CLI: expected 2, got ${r.exitCode}`);
+  r = run(runDir, writeDescriptor(runDir, sliceDescriptor({ approved_slice: 'some' })));
+  assert(r.exitCode === 2, `descriptor: expected 2, got ${r.exitCode}`);
+});
+
 test('exit 2 on missing args', () => {
   const r = spawnSync('node', [SCRIPT], { encoding: 'utf8' });
   assert(r.status === 2, `expected 2, got ${r.status}`);

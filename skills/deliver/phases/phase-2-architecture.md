@@ -96,6 +96,8 @@ node {plugin_dir}/scripts/gate.js open --run-dir={run_dir} --phase=2 --gate=appr
 node {plugin_dir}/scripts/gate.js close --run-dir={run_dir}
 ```
 
+**If the user pushes back instead of approving** (changes, clarifications, scope moves): keep the gate open, `SendMessage` the architect with the user's words verbatim, and instruct it to revise the affected **marked** blocks in `{run_dir}/outputs/phase-2-architecture.md` — including RISKS and TASK_SKELETON when scope moves (a deferred item the user now wants becomes an `M` sub-task and leaves `deferred_items[]`) — then return a fresh digest. Re-present it and wait again. Never record clarifications in an unmarked section (e.g. "Gate clarifications") — downstream phases read only the marked blocks.
+
 **If this run used `--from-mock`** (`from_mock_valid: true`): before presenting, extract any mock-conflict the architect raised (`node {plugin_dir}/scripts/extract-block.js {run_dir}/outputs/phase-2-architecture.md ARCHITECTURE_DECISION` and look for the `### Mock conflict` subsection). If present, surface it at the TOP of the gate presentation as a **⚠ Mock conflict** — name the approved screen, the conflict, and the architect's proposed minimal change — and make the gate question explicit that approving accepts a change to the stakeholder-approved UX (the alternative is to reject and re-run `/mock-requirements` to re-approve the screen). If no `### Mock conflict` subsection exists, state in one line that the design honors the approved mocks as-is.
 
 **ADR gate** (after user approves): ask once:

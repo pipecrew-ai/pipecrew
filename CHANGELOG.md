@@ -16,6 +16,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.1] - 2026-12-03
+
+### Fixed
+- **Approved deferred work no longer marked Out of Scope** (#110). On **Approve all** at the
+  Phase 4.5 plan gate, a deferrable (`D`) sub-task's task file used to list its own deliverable
+  under `## Out of Scope`, so reviewers raised false Critical scope findings. The task-planner now
+  passes `--approved-slice` to `assemble-task-file.js`, which omits deferred items a `D` sub-task
+  delivers. Items no sub-task delivers stay listed; **Minimum only** is unchanged.
+- **Design-gate pushback has a defined path.** If you ask for changes at the Phase 2 gate, the
+  architect revises the design's marked sections (including RISKS / TASK_SKELETON when scope
+  moves) instead of an unmarked "gate clarifications" section that no later phase read.
+- **Reviewers:** an Out-of-Scope entry that contradicts the task's own title or checklist is
+  now a Non-critical `scope-conflict`, not a Critical scope violation.
+
 ## [1.26.0] - 2026-11-19
 
 ### Added

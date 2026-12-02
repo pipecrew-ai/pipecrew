@@ -84,6 +84,13 @@ node scripts/<name>.test.js # a single unit test
   (site-view, reporter) consumes `checkpoints.jsonl`; the schema is
   `templates/checkpoints-event.schema.json` and the validator is `scripts/validate-checkpoints.js`
   — keep all three in lockstep.
+- **Run-scoped scripts take identity from the run's own artifacts, never ambient state.** Resolve
+  the run/session from `checkpoints.jsonl` (`run_start.session_id`) first; use ambient env
+  (e.g. `$CLAUDE_CODE_SESSION_ID`, always set inside Claude Code) only as a fallback for a
+  still-open run. A finished run with no recorded identity must fail loud (non-zero exit → the
+  documented legacy fallback), never borrow an unrelated session. Clip metrics to the run window
+  (`run_start.ts` → `run_end.ts`; one session can host several runs), and flag stale cached data
+  (e.g. `~/.claude/stats-cache.json` `lastComputedDate`) rather than presenting it as current.
 - **`scripts/stages.js` is the single source of truth for the phase→stage mapping** (the six
   chapters: Understand → Contract → Build → Verify → Ship → Learn). The site-view server, the
   checkpoint validator, and any future reporter derive stages from it. `phase` is authoritative;

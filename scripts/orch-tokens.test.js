@@ -204,4 +204,96 @@ ok('sessionSummaryFromFile: fully-priced run has empty warnings and matching tot
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+// -------- per-run scoping + stats-cache staleness (#107 §3) --------
+const { readRunWindow, clipLines, statsCacheStaleness } = require('./orch-tokens.js');
+const { spawnSync } = require('child_process');
+
+const turn = (ts, input) => ({ type: 'assistant', timestamp: ts, message: { model: 'claude-fable-5', usage: { input_tokens: input, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } });
+function writeRun(dir, events) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'checkpoints.jsonl'), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
+}
+
+ok('readRunWindow: run_start → run_end; open end when run_end absent (EC-2)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orchwin-'));
+  writeRun(path.join(tmp, 'a'), [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 's' },
+    { event: 'phase_start', ts: '2026-12-01T10:05:00Z' },
+    { event: 'run_end', ts: '2026-12-01T11:00:00Z' },
+  ]);
+  writeRun(path.join(tmp, 'b'), [{ event: 'run_start', ts: '2026-12-01T12:00:00Z' }]);
+  assert.deepStrictEqual(readRunWindow(path.join(tmp, 'a')), { start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z' });
+  assert.deepStrictEqual(readRunWindow(path.join(tmp, 'b')), { start: '2026-12-01T12:00:00Z', end: null });
+  assert.deepStrictEqual(readRunWindow('/no/such'), { start: null, end: null });
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+ok('clipLines drops out-of-window lines, keeps untimestamped ones (EC-3)', () => {
+  const lines = [turn('2026-12-01T09:00:00Z', 1), turn('2026-12-01T10:30:00Z', 2), { type: 'assistant', message: {} }, turn('2026-12-01T12:00:00Z', 4)];
+  const r = clipLines(lines, { start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z' });
+  assert.strictEqual(r.lines.length, 2);
+  assert.strictEqual(r.clipped, 2);
+  assert.strictEqual(clipLines(lines, null).lines.length, 4);
+  assert.strictEqual(clipLines(lines, { start: '2026-12-01T10:00:00Z', end: null }).clipped, 1);
+});
+
+ok('statsCacheStaleness: stale when lastComputedDate precedes the run; null when missing (EC-4)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orchsc-'));
+  const p = path.join(tmp, 'stats-cache.json');
+  fs.writeFileSync(p, JSON.stringify({ lastComputedDate: '2026-11-08' }));
+  assert.strictEqual(statsCacheStaleness(p, '2026-12-01T10:00:00Z').stale, true);
+  assert.strictEqual(statsCacheStaleness(p, '2026-11-08T10:00:00Z').stale, false);
+  assert.strictEqual(statsCacheStaleness(path.join(tmp, 'nope.json'), '2026-12-01T10:00:00Z'), null);
+  fs.writeFileSync(p, '{not json');
+  assert.strictEqual(statsCacheStaleness(p, '2026-12-01T10:00:00Z'), null);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+ok('CLI: --run-dir beats $CLAUDE_CODE_SESSION_ID; two runs in one session differ (FR-1, EC-5)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orchcli-'));
+  const proj = path.join(tmp, 'projects', 'C--demo');
+  fs.mkdirSync(proj, { recursive: true });
+  // The run session: run A at 10:00–11:00 (input 100), run B from 12:00, still open (input 7).
+  fs.writeFileSync(path.join(proj, 'run-sess.jsonl'), [turn('2026-12-01T10:30:00Z', 100), turn('2026-12-01T12:30:00Z', 7)].map((l) => JSON.stringify(l)).join('\n') + '\n');
+  // The "current" session the env var points at — must NOT be measured.
+  fs.writeFileSync(path.join(proj, 'live-sess.jsonl'), JSON.stringify(turn('2026-12-03T08:00:00Z', 999999)) + '\n');
+  const runA = path.join(tmp, 'runA');
+  const runB = path.join(tmp, 'runB');
+  writeRun(runA, [{ event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'run-sess' }, { event: 'run_end', ts: '2026-12-01T11:00:00Z' }]);
+  writeRun(runB, [{ event: 'run_start', ts: '2026-12-01T12:00:00Z', session_id: 'run-sess' }]);
+  const sc = path.join(tmp, 'stats-cache.json');
+  fs.writeFileSync(sc, JSON.stringify({ lastComputedDate: '2026-11-08' }));
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: 'live-sess' };
+  const cli = (extra) => {
+    const r = spawnSync('node', [path.join(__dirname, 'orch-tokens.js'), `--projects-dir=${path.join(tmp, 'projects')}`, `--stats-cache=${sc}`, ...extra], { encoding: 'utf8', env });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const a = cli([`--run-dir=${runA}`]);
+  const b = cli([`--run-dir=${runB}`]);
+  assert.strictEqual(a.session, 'run-sess');
+  assert.strictEqual(a.orchestrator.input, 100);
+  assert.strictEqual(b.orchestrator.input, 7);
+  assert.strictEqual(a.window.clipped, 1);
+  // Stale stats-cache → statsCache.stale + a warning (FR-5).
+  assert.strictEqual(a.statsCache.stale, true);
+  assert.ok(a.warnings.some((w) => w.includes('stats-cache.json last computed 2026-11-08')));
+  // --no-clip measures the whole run session (FR-4).
+  assert.strictEqual(cli([`--run-dir=${runA}`, '--no-clip']).orchestrator.input, 107);
+  // Explicit --session wins over the run dir's session; the window still clips (EC-6).
+  const e = cli([`--run-dir=${runA}`, '--session=live-sess']);
+  assert.strictEqual(e.session, 'live-sess');
+  assert.strictEqual(e.orchestrator.input, 0);
+  // No session_id in the run dir → falls back to the env var (EC-1).
+  const runC = path.join(tmp, 'runC');
+  writeRun(runC, [{ event: 'run_start', ts: '2026-12-03T07:00:00Z' }]);
+  assert.strictEqual(cli([`--run-dir=${runC}`]).orchestrator.input, 999999);
+  // A finished legacy run (no session_id) must exit 1, never measure the live session.
+  const runD = path.join(tmp, 'runD');
+  writeRun(runD, [{ event: 'run_start', ts: '2026-11-01T07:00:00Z' }, { event: 'run_end', ts: '2026-11-01T08:00:00Z' }]);
+  const rd = spawnSync('node', [path.join(__dirname, 'orch-tokens.js'), `--projects-dir=${path.join(tmp, 'projects')}`, `--run-dir=${runD}`], { encoding: 'utf8', env });
+  assert.strictEqual(rd.status, 1);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 console.log(`\n${passed} tests passed.`);

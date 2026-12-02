@@ -60,7 +60,7 @@ Run the derivation script and parse its JSON — do NOT compute token sums or do
 node {plugin_dir}/scripts/orch-tokens.js --run-dir={run_dir}
 ```
 
-The output has `orchestrator` (the run session's own usage: `input`, `output`, `cacheCreate`, `cacheRead`, `total`, `costUSD`, plus `windowEstimate` and `rewarmFactor`), `agents[]` (per dispatch: `subagentType`, `description`, `tokens`, `usage` breakdown + `costUSD` when the sub-transcript was resolvable), `totals` (`newTokens`, `cacheReadTokens`, `costUSD`, `measuredCostUSD`, `unmeasuredModels`, `agentsWithUsage`/`agentsTotal`, `orchestratorCostShare`), and `warnings[]`. Match `agents[]` rows to the run's `agent_end` events by `description` for phase/status context.
+The output has `orchestrator` (the run session's own usage: `input`, `output`, `cacheCreate`, `cacheRead`, `total`, `costUSD`, plus `windowEstimate` and `rewarmFactor`), `agents[]` (per dispatch: `subagentType`, `description`, `tokens`, `usage` breakdown + `costUSD` when the sub-transcript was resolvable), `totals` (`newTokens`, `cacheReadTokens`, `costUSD`, `measuredCostUSD`, `unmeasuredModels`, `agentsWithUsage`/`agentsTotal`, `orchestratorCostShare`), `window` (the run's `start`/`end` and how many transcript lines were `clipped` outside it), `statsCache`, and `warnings[]`. Always pass `--run-dir`; never rely on `$CLAUDE_CODE_SESSION_ID` or `--session` alone — they measure the current session, not this run. Match `agents[]` rows to the run's `agent_end` events by `description` for phase/status context.
 
 Render the table from those numbers:
 
@@ -92,6 +92,8 @@ Context window % per agent = `(usage.input + usage.cacheRead) / model_context_wi
 
 ### 3. Daily Budget Status
 
+If `orch-tokens.js` output has `statsCache.stale: true`, open this section with `⚠ Stats cache stale — last computed {statsCache.lastComputedDate}; daily figures below predate this run.` and label the figures with that date, never as today's. If `statsCache` is null, write "Stats cache unavailable" and skip the section.
+
 Read `stats-cache.json` → `dailyModelTokens` for today. Compare this run's contribution against the observed daily ceiling (max daily usage seen historically per model):
 
 ```
@@ -104,7 +106,7 @@ Daily token usage:
 ### 4. Trend Comparison
 
 List sibling run dirs at `{workspace_root}/{slug}/runs/{skill}/`, take the N most recent completed runs (by `run_id` timestamp prefix, excluding this one), and compare:
-- This run's total tokens vs. the sibling runs' average.
+- This run's total tokens vs. the sibling runs' average. Get each sibling's figures from `node {plugin_dir}/scripts/orch-tokens.js --run-dir={sibling_run_dir}` (`totals.newTokens`, `totals.costUSD`); a sibling that exits 1 has legacy tokens only — exclude it from the token average.
 - This run's wall-clock duration vs. average.
 - Which phase grew or shrank the most (by `phase_end.duration_ms`).
 

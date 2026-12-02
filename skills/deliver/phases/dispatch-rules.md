@@ -164,7 +164,7 @@ See `rules/observability.md` for the exact shape of both events.
 
 ```bash
 # What consumers run (you don't need to — informational):
-node {plugin_dir}/scripts/orch-tokens.js --run-dir={run_dir}   # or --session=$CLAUDE_CODE_SESSION_ID
+node {plugin_dir}/scripts/orch-tokens.js --run-dir={run_dir}
 ```
 
 Emitting `orch_checkpoint` events is now **optional/legacy** (consumers still sum any `orch_since_last` deltas as a fallback for runs lacking `session_id`). See `rules/observability.md` → "Orchestrator overhead".

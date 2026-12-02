@@ -44,11 +44,14 @@
  *
  * Usage:
  *   node orch-tokens.js --session=<id|path>   # id resolved under ~/.claude/projects
- *   node orch-tokens.js --run-dir=<dir>       # resolve session from run_start's session_id
+ *   node orch-tokens.js --run-dir=<dir>       # the run's own session (run_start.session_id), clipped to
+ *                                             # run_start.ts → run_end.ts; adds statsCache staleness
+ *                                             # (--no-clip: whole transcript; --stats-cache=<path>)
  *   node orch-tokens.js --run-dir=<dir> --window  # minimal {windowTokens, assistantTurns, model} for in-run gates
  *   node orch-tokens.js --input=<lines.json>  # offline test hook (array of transcript lines)
  *   node orch-tokens.js --pricing=<json>      # override rates: {"opus": {"input":5,"output":25,"cacheWrite":6.25,"cacheRead":0.5}, ...}
- *   (--projects-dir overrides ~/.claude/projects; --session defaults to $CLAUDE_CODE_SESSION_ID)
+ *   (--projects-dir overrides ~/.claude/projects. Session precedence: --session → --run-dir's
+ *    run_start.session_id → $CLAUDE_CODE_SESSION_ID)
  *
  * Exit 0 success · 1 could not resolve the session JSONL. Zero dependencies.
  */
@@ -221,12 +224,13 @@ function agentsFromLines(lines) {
 // breakdown (incl. cacheRead + byModel) and a `costUSD`; agents whose
 // transcript is absent keep `usage` undefined and `costUSD` null — the
 // consumer reports those as unmeasured, never estimated.
-function sessionSummaryFromFile(sessionJsonl, pricing) {
+function sessionSummaryFromFile(sessionJsonl, pricing, opts = {}) {
   const rates = pricing || loadPricing();
   let text;
   try { text = fs.readFileSync(sessionJsonl, 'utf8'); } catch (_) { return null; }
-  const lines = [];
-  for (const l of text.split(/\r?\n/)) { const s = l.trim(); if (!s) continue; try { lines.push(JSON.parse(s)); } catch (_) {} }
+  const parsed = [];
+  for (const l of text.split(/\r?\n/)) { const s = l.trim(); if (!s) continue; try { parsed.push(JSON.parse(s)); } catch (_) {} }
+  const { lines, clipped } = clipLines(parsed, opts.window);
   const orch = orchFromLines(lines);
   const agents = agentsFromLines(lines);
   const subDir = path.join(String(sessionJsonl).replace(/\.jsonl$/i, ''), 'subagents');
@@ -271,7 +275,52 @@ function sessionSummaryFromFile(sessionJsonl, pricing) {
   }
   const warnings = [...unmatched].map((m) =>
     `rate card has no entry for "${m}" — cost unmeasured; update scripts/pricing.json or pass --pricing=<file>`);
-  return { orch, agents, totals, warnings };
+  const out = { orch, agents, totals, warnings };
+  if (opts.window) out.window = { start: opts.window.start || null, end: opts.window.end || null, clipped };
+  return out;
+}
+
+// Keep only transcript lines whose `timestamp` falls inside [start, end].
+// Lines without a parseable timestamp are kept. A null bound is open.
+function clipLines(lines, window) {
+  if (!window || (!window.start && !window.end)) return { lines, clipped: 0 };
+  const lo = window.start ? Date.parse(window.start) : -Infinity;
+  const hi = window.end ? Date.parse(window.end) : Infinity;
+  const kept = [];
+  let clipped = 0;
+  for (const o of lines) {
+    const t = o && typeof o.timestamp === 'string' ? Date.parse(o.timestamp) : NaN;
+    if (Number.isNaN(t) || (t >= lo && t <= hi)) kept.push(o);
+    else clipped++;
+  }
+  return { lines: kept, clipped };
+}
+
+// The run's time window from checkpoints.jsonl: run_start.ts → run_end.ts.
+// Either bound is null when absent (a run still in progress has no run_end).
+function readRunWindow(runDir) {
+  const w = { start: null, end: null };
+  try {
+    for (const l of fs.readFileSync(path.join(runDir, 'checkpoints.jsonl'), 'utf8').split(/\r?\n/)) {
+      const s = l.trim();
+      if (!s) continue;
+      let e;
+      try { e = JSON.parse(s); } catch (_) { continue; }
+      if (e.event === 'run_start' && e.ts && !w.start) w.start = e.ts;
+      if (e.event === 'run_end' && e.ts) w.end = e.ts;
+    }
+  } catch (_) {}
+  return w;
+}
+
+// Is ~/.claude/stats-cache.json older than the run? Null when the file is
+// missing or unreadable.
+function statsCacheStaleness(statsPath, runStartIso) {
+  let j;
+  try { j = JSON.parse(fs.readFileSync(statsPath, 'utf8')); } catch (_) { return null; }
+  const last = typeof j.lastComputedDate === 'string' ? j.lastComputedDate : null;
+  const runDate = runStartIso ? String(runStartIso).slice(0, 10) : null;
+  return { path: statsPath, lastComputedDate: last, stale: !!(last && runDate && last < runDate) };
 }
 
 // Read the session id a run recorded in its run_start checkpoint (if any).
@@ -290,7 +339,7 @@ function readSessionIdFromRunDir(runDir) {
 }
 
 // Compute orchestrator overhead for a session JSONL path.
-function computeFromFile(sessionJsonl) {
+function computeFromFile(sessionJsonl, opts = {}) {
   let text;
   try { text = fs.readFileSync(sessionJsonl, 'utf8'); } catch (_) { return null; }
   const lines = [];
@@ -299,7 +348,7 @@ function computeFromFile(sessionJsonl) {
     if (!s) continue;
     try { lines.push(JSON.parse(s)); } catch (_) { /* skip partial */ }
   }
-  return orchFromLines(lines);
+  return orchFromLines(clipLines(lines, opts.window).lines);
 }
 
 module.exports = {
@@ -308,6 +357,9 @@ module.exports = {
   agentsFromLines,
   sessionSummaryFromFile,
   readSessionIdFromRunDir,
+  readRunWindow,
+  clipLines,
+  statsCacheStaleness,
   computeFromFile,
   defaultProjectsDir,
   DEFAULT_PRICING,
@@ -323,9 +375,16 @@ if (require.main === module) {
     process.stdout.write(JSON.stringify(orchFromLines(Array.isArray(parsed) ? parsed : parsed.lines), null, 2));
     process.exit(0);
   }
-  let session = arg('session') || process.env.CLAUDE_CODE_SESSION_ID;
+  // Precedence: explicit flag → the run's own session → the current session.
+  // The env var is always set inside Claude Code, so it must come last or every
+  // run measured from a live session reports that session's totals.
+  // A finished run with no recorded session_id is a legacy run: no env fallback
+  // (it would measure an unrelated session) — exit 1 so consumers use legacy tokens.
   const runDir = arg('run-dir');
-  if (!session && runDir) session = readSessionIdFromRunDir(runDir);
+  const runWindow = runDir ? readRunWindow(runDir) : null;
+  const envOk = !runDir || !runWindow.end;
+  const session = arg('session') || (runDir && readSessionIdFromRunDir(runDir)) || (envOk ? process.env.CLAUDE_CODE_SESSION_ID : null);
+  const window = runDir && !process.argv.includes('--no-clip') ? runWindow : null;
   const jsonl = resolveSessionJsonl(session, arg('projects-dir'));
   if (!jsonl) {
     console.error('orch-tokens: could not resolve the session JSONL — pass --session=<id|path>, ensure $CLAUDE_CODE_SESSION_ID is set, or that run_start recorded session_id.');
@@ -334,7 +393,7 @@ if (require.main === module) {
   if (process.argv.includes('--window')) {
     // Minimal mode for in-run phase gates: current-window estimate only, no
     // pricing, no sub-transcript reads.
-    const t = computeFromFile(jsonl);
+    const t = computeFromFile(jsonl, { window });
     process.stdout.write(JSON.stringify({
       windowTokens: t ? t.windowEstimate : 0,
       assistantTurns: t ? t.assistantTurns : 0,
@@ -345,9 +404,22 @@ if (require.main === module) {
   let pricing = null;
   const pricingPath = arg('pricing');
   if (pricingPath) pricing = parsePricingFile(pricingPath);
-  const summary = sessionSummaryFromFile(jsonl, pricing);
+  const summary = sessionSummaryFromFile(jsonl, pricing, { window });
   for (const w of summary.warnings) console.error(`orch-tokens: RATE CARD STALE — ${w}`);
+  let statsCache;
+  if (runDir) {
+    const sp = arg('stats-cache') || path.join(os.homedir(), '.claude', 'stats-cache.json');
+    statsCache = statsCacheStaleness(sp, runWindow && runWindow.start);
+    if (statsCache && statsCache.stale) {
+      const w = `stats-cache.json last computed ${statsCache.lastComputedDate}, before this run started (${runWindow.start.slice(0, 10)}) — daily budget figures are stale; do not present them as today's`;
+      summary.warnings.push(w);
+      console.error(`orch-tokens: ${w}`);
+    }
+  }
   process.stdout.write(JSON.stringify({
+    session: path.basename(String(jsonl), '.jsonl'),
+    window: summary.window || null,
+    statsCache: statsCache === undefined ? undefined : statsCache,
     orchestrator: summary.orch,
     agents: summary.agents,
     totals: summary.totals,

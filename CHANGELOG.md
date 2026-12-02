@@ -16,6 +16,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.2] - 2026-12-03
+
+### Fixed
+- **Run reports now show each run's own token usage** (#107 §3). Before, the report for a
+  finished run measured whatever Claude Code session you were in when the report was made, so
+  every run showed identical totals. `orch-tokens.js` now uses the session recorded in the run's
+  own `checkpoints.jsonl` first, and counts only the run's own time window (`run_start` →
+  `run_end`), so two runs in one session get separate totals. On real runs, totals that all read
+  1,108,412 now read 37.4M, 17.9M and 14.0M. A finished run that never recorded a session exits
+  1 (the reporter's legacy fallback) instead of borrowing an unrelated session. The live
+  site-view applies the same time window, so the dashboard and the report agree.
+- **Stale daily-budget data is flagged.** When `~/.claude/stats-cache.json` is older than the run,
+  the report shows a "stale — last computed {date}" banner instead of presenting the numbers as
+  today's. Trend comparisons compute each sibling run's own totals.
+
 ## [1.26.1] - 2026-12-03
 
 ### Fixed

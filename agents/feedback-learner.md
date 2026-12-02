@@ -55,10 +55,10 @@ Partitioning into observations is lossy by nature — it keeps the *patterns* an
 
 **If the dispatch gives you a canonical comment file** (`pr-comments.json`, PR mode), the ids are already assigned and the bot/CI noise already stripped — **adopt its `C-n` ids verbatim as your inventory spine**: read the file, and ensure every entry appears in your coverage table. Do not renumber, drop, or silently merge entries; only *split* an id into `C-n-a/C-n-b` if one comment genuinely bundles multiple asks. This is what makes coverage a mechanical count (`rows == file entries + splits`) rather than a re-derivation you could get wrong. Comments flagged `resolved: true` or `outdated: true` are still inventoried — they typically disposition to `already-satisfied`, but you must say so, not omit them.
 
-Then assign **exactly one disposition** to every `C-n` (a comment that genuinely needs both a convention AND a code change gets two ids, one per disposition — do not multi-home a single id):
+Then assign **exactly one disposition** to every `C-n` (a comment that needs both a convention AND a code change gets two ids, one per disposition — do not multi-home a single id). **Mandatory split:** a comment that asks to change existing code *and* states a reusable rule — "reuse X", "DRY this", "extract a shared helper", "use the existing Y instead" — becomes `C-n-a` `doc-finding` (the rule for future code) + `C-n-b` `code-fix` (the existing code that breaks it). Recording such a comment as doc-only is a defect: the code the reviewer pointed at would never change.
 
 - **`doc-finding`** — a reusable convention; becomes an actionable Finding (durable doc / memory update). Cite the `Finding N` it maps to.
-- **`code-fix`** — a real defect or required change in the **shipped code** that is NOT a reusable convention (so it does not belong in any doc). The learner cannot fix code, but this MUST surface so the `/learn` fix-round (or the user) can act. Becomes a `CF-n` item (see Step 5.5).
+- **`code-fix`** — a change the **existing code** needs: a defect, or a refactor the reviewer asked for. It may be the code half of a split comment (paired with a `doc-finding`) or stand alone. The learner cannot fix code, but this MUST surface so the `/learn` fix-round (or the user) can act. Becomes a `CF-n` item (see Step 5.5).
 - **`run-local`** — one-off product/feature decision; maps to an `RL-n` informational entry.
 - **`already-satisfied`** — the docs and the shipped code already comply (the reviewer was confirming, or the point was addressed before merge). No action; say where it's satisfied.
 - **`plugin-level`** — universal best practice; maps to the plugin-level Finding (maintainer review).
@@ -100,7 +100,7 @@ Keep the diff tight. Do not touch adjacent unrelated content. If the section cur
 
 ### 5.5. Record code-fix items (disposition = `code-fix`)
 
-For every comment dispositioned `code-fix` in Step 3.5, emit a `CF-n` item. These are real changes the shipped code needs that do NOT generalize into a durable convention, so they produce no doc Finding — but they must not vanish. The `/learn` skill routes them into the optional fix-round (the "ask implementer to fix" path) and into the log.
+For every comment dispositioned `code-fix` in Step 3.5, emit a `CF-n` item: a concrete change the existing code needs. When it is the code half of a split comment, name the paired Finding. Also emit a `CF-n` for every doc-finding whose rule the code in the signal already breaks (diff, files named in comments) even if no reviewer asked for the code change — set that Finding's `Existing code complies?` to `no → CF-n`. The `/learn` skill routes them into the optional fix-round (the "ask implementer to fix" path) and into the log.
 
 Per `CF-n` capture: the originating `C-n`, the repo it lands in (match the cited file against the workspace repo list), the concrete file(s)/line(s) to change, a one-line "what's wrong", a one-line "what the fix should do", and the verbatim evidence quote. Do not write the fix yourself (read-only) — describe it precisely enough that an implementer can act without re-reading the PR.
 
@@ -154,6 +154,8 @@ _None._
 **Confidence**: `{high | moderate | low}`
 {if low: explain why}
 
+**Existing code complies?**: `{yes | no → CF-n | unknown — no code in the signal}`
+
 **Target**: `{absolute/path/to/file.md}` §{number or heading} {"(new section)" if adding}
 {OR for plugin-level: `(plugin maintainer review — no workspace file)`}
 
@@ -184,6 +186,7 @@ component: {plugin-relative path(s), e.g. agents/react-implementer.md}
 
 ### CF-1 — {repo} — {one-line title}
 **From comment**: C-{n}
+**Paired finding**: {Finding N | none}
 **Repo**: `{repo-name}`
 **Target**: `{file}:{line}` (+ additional files if any)
 **What's wrong**: {one sentence}
@@ -245,6 +248,7 @@ Low-confidence findings are still valuable — they flag candidates for the user
 - The coverage check line states ALL COMMENTS COVERED (or names the unmapped ids — only acceptable if you genuinely could not, and then each is flagged for human judgment, never dropped)
 - Every meaningful pattern in the signal has produced a finding
 - Every `code-fix` disposition has a corresponding `CF-n` item with a repo, target file:line, and fix direction
+- Every comment asking to change existing code that also states a rule is split into a `doc-finding` + a paired `code-fix`; every doc-finding states `Existing code complies?`, and each `no` points at a `CF-n`
 - Every `plugin-level` finding has an `ISSUE_DRAFT` block following the content rule above
 - Every finding has a tier, a confidence level, evidence (verbatim quote), and a concrete before/after proposal (or, for plugin-level, a prose description)
 - The summary honestly reports signal strength, comment-coverage counts, total findings, and per-tier breakdown

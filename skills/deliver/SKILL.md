@@ -227,6 +227,7 @@ Zero-dep Node — prefer over LLM parsing. Phase files cite the specific script 
 | `node {plugin_dir}/scripts/validate-config.js <path>` | Validate workspace `config.json`. |
 | `node {plugin_dir}/scripts/validate-claude-md.js <path>` | Validate a `CLAUDE.md` against the guardrails. Run after context-manager dispatches. |
 | `node {plugin_dir}/scripts/validate-checkpoints.js <path>` | Validate `checkpoints.jsonl` event format. |
+| `node {plugin_dir}/scripts/changed-repos.js --run-dir=<dir> [--check]` | Repos this run changed + whether each was context-refreshed. Phase 7 refresh set; `--check` exits 3 on any unrefreshed changed repo. |
 
 ## Phase Files
 

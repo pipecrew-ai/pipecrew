@@ -16,6 +16,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.5] - 2026-12-03
+
+### Fixed
+- **`/deliver` no longer skips the doc refresh for a changed repo** (#99). Phase 7 used to refresh
+  a hand-picked list of "repos with changes", and a heavily changed repo could be left out with no
+  warning. A new script, `scripts/changed-repos.js`, now works out the list from the run's
+  Implementation Tasks plus git (committed and uncommitted changes). It checks each repo's refresh
+  bookmark (`agent-context/.refresh-state.json`, written by deliver during this run). Unrefreshed
+  repos are re-dispatched once, and any still missing are listed in report.md under
+  `## Deferred: context refresh not done` with the follow-up command. Phase 8 runs the same guard
+  before `run_end`, so a run can't close with a silent gap.
+- **`/learn` fixes the code a review comment points at, not just the docs** (#99). A comment like
+  "reuse X" or "DRY this" is now split into a doc finding (the rule) plus a code-fix (the existing
+  duplicate). Any new rule that the code in the signal already breaks also gets a code-fix, and
+  each finding shows `Existing code: complies | does not comply → CF-n`. When the source is a merged
+  PR on a protected branch, the fix round can now create `learn/{source}-fixes` from the base, but
+  only when you answer `c`.
+
 ## [1.26.4] - 2026-12-03
 
 ### Fixed

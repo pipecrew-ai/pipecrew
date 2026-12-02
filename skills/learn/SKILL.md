@@ -338,6 +338,9 @@ A "meaningful pattern" is a recurring / structural issue — not a one-off
 decision that only applied to this particular feature. Err on the side of
 NOT proposing updates for one-off decisions. A comment that is a real defect but
 not a reusable convention is NOT dropped — it becomes a `code-fix` (CF-n) item.
+A comment that asks to change existing code AND states a rule ("reuse X", "DRY
+this") is split: a doc-finding for the rule + a paired code-fix for the existing
+code. Every doc-finding states `Existing code complies?` (yes / no → CF-n / unknown).
 
 Per finding, answer:
 
@@ -497,6 +500,7 @@ Observation: {one line}
 Correction:  {one line}
 Evidence:    {one-line quote}
 Proposed change: {3-5 line diff preview}
+Existing code:   {complies | ⚠ does not comply → CF-n, fixed only in the fix round | unknown}
 
 Apply? (y = yes / n = skip / e = edit then apply / v = view full)
 ────────────────────────────────────────
@@ -678,7 +682,7 @@ In priority order:
 
 1. If `--fix-branch=<name>` was passed, use that name across every affected repo.
 2. Otherwise, run `git -C {repo_path} branch --show-current` for each repo and use whatever is currently checked out.
-3. If a repo is in a detached-HEAD state, or the resolved branch is `main` / `master` / `dev` (the workspace's protected base — read from `repos[*].main_branch` if present, else default heuristic), do NOT auto-proceed — explicitly ask the user to name a branch. The fix round must never run against a protected branch by default.
+3. If a repo is in a detached-HEAD state, or the resolved branch is `main` / `master` / `dev` (the workspace's protected base — read from `repos[*].main_branch` if present, else default heuristic), do NOT auto-proceed — explicitly ask the user to name a branch. The fix round must never run against a protected branch by default. For a **merged-PR** source (the branch is gone or already merged), offer `c` = create a follow-up branch `learn/{source-slug}-fixes` from the protected base (`git -C {repo_path} switch -c learn/{source-slug}-fixes {base}`, only on the user's `c`) and run the fix round there, so CF-n items on merged code still get fixed.
 
 Verify the branch exists on disk: `git -C {repo_path} rev-parse --verify {branch}`. If it doesn't, warn and skip that repo.
 
@@ -703,6 +707,7 @@ Dispatch? (y = yes / n = skip this repo / b = pick a different branch)
 - `y` → queue this bundle for dispatch.
 - `n` → skip this repo entirely; record `fix-skipped` in the log.
 - `b` → prompt for a branch name; re-validate with the rule in 6.5.3; re-render this gate.
+- `c` (merged-PR source on a protected branch only; add `/ c = create follow-up branch` to the prompt) → create `learn/{source-slug}-fixes` from the base per 6.5.3, re-render this gate with it.
 
 `--auto-fix` skips this prompt and answers `y` for every bundle, BUT the protected-branch check from 6.5.3 still applies — `--auto-fix` will not silently dispatch against `main`/`master`/`dev`; in that case it pauses and asks for a branch.
 

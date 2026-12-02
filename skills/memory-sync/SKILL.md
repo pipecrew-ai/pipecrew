@@ -110,4 +110,8 @@ One concise line per the subcommand outcome. For `enable`, also tell the user th
 
 - **Relationship to the automatic syncs.** `/discover`, `/learn`, `/context-refresh`, and `/deliver` already pull at pre-flight and sync at their checkpoints. This skill does not replace that — it's for the off-cycle cases: checking health, pulling on demand, retrying a failed push, and enabling memory after onboarding.
 - **Sync modes** (`config.workspace.memory.sync_mode`): `commit` (push to `main`), `pr` (always a `memory/*` PR), `hybrid` (PR for `platform.md`/ADR changes, commit for bookkeeping).
+- **Open memory PRs and numbered docs** (`pr` / `hybrid`). ADR, Established Pattern and gap-class numbers are reserved against open memory PRs by `node {plugin_dir}/scripts/memory-numbers.js {workspace_root}/{slug}` (shows `main`, each open PR's claims, and the next free numbers; `--check` exits 3 on a collision). When the user asks about pending memory PRs, run it and relay the result. Advise:
+  - Merge memory PRs promptly; numbers stay reserved only while their PR is open.
+  - To consolidate several memory PRs, replay each PR's own diff in order. Never union-merge (`merge=union`) or "keep both sides" on `history/learn-log.md` or `adrs/INDEX.md`, because it interleaves or drops lines. Use merge commits so the original PRs close as merged.
+  - Stacked memory PRs: retarget the stacked PR to `main` (`gh pr edit <n> --base main`) **before** merging its base PR. `gh pr merge --delete-branch` on the base closes the stacked PR instead of retargeting it.
 - **Why not named `/memory`?** Claude Code ships a built-in `/memory` command for editing `CLAUDE.md` files. This skill is namespaced `pipecrew:memory-sync` to stay unambiguous.

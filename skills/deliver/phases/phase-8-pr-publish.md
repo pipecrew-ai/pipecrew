@@ -293,6 +293,8 @@ Choice?
 
 If the workspace opted into GitHub-backed memory and this `/deliver` run wrote any **workspace-level** durable doc under `{workspace_root}/{slug}/context/` — most commonly a new ADR from the Phase 2 ADR gate (`context/adrs/`), or an audit-findings update — persist it:
 
+If this run wrote a new ADR, first run `node {plugin_dir}/scripts/memory-numbers.js {workspace_root}/{slug} --check --json`. Exit 3 → rename the ADR file to `next.adr_id`, update its `INDEX.md` row and every reference this run wrote, then re-check once.
+
 ```bash
 node {plugin_dir}/scripts/sync-memory.js {workspace_root}/{slug} --message "deliver: {feature-slug} (context updates)" --checkpoint=deliver
 ```

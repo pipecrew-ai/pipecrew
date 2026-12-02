@@ -484,6 +484,14 @@ The learner is read-only (tools: Read, Glob, Grep, Bash). It does not write anyt
 
 Code-fix items (`CF-n`) are carried into the Step 6.5 fix-round bundles (the "ask implementer to fix" path) — flag in the render that they need code changes, not doc edits.
 
+**Step 4.0b — reserve numbers (only if `config.workspace.memory.enabled` AND a finding adds a new ADR, a new `platform.md § Established Patterns` item, or a new `cross-repo-checklist.md` gap class).** Run:
+
+```bash
+node {plugin_dir}/scripts/memory-numbers.js {workspace_root}/{slug} --json
+```
+
+Number every new item from `next.adr_id` / `next.pattern` / `next.gap` (consecutively within this run), never from the last number in the local file. Rewrite the number in the finding's diff and in every cross-reference the finding adds (ADR `INDEX.md` row, citations in other findings). If `open_prs[]` has any claims, show one line before the findings: `⚠ {n} open memory PR(s) already claim {kind numbers} — numbered after them; merge open memory PRs promptly.` `degraded: true` → add `(open PRs not checked: {warnings[0]})`.
+
 **Step 4.1 — per-finding approval.** Parse the learner's output into a list of findings. Render each one to the user in a compact format:
 
 ```
@@ -833,7 +841,15 @@ If the doc applies succeeded but the fix-round prompt was declined / `--no-fix` 
 
 ### Step 7.4: Sync workspace memory to GitHub (skipped workspace-less; only if `config.workspace.memory.enabled` AND ≥1 finding applied)
 
-If the workspace opted into GitHub-backed memory and this run **changed** any durable doc (≥1 finding applied to `platform.md` / repo `CLAUDE.md` / `agent-context` / `DESIGN_SYSTEM.md` / `audit-findings.md`), persist it:
+If the workspace opted into GitHub-backed memory and this run **changed** any durable doc (≥1 finding applied to `platform.md` / repo `CLAUDE.md` / `agent-context` / `DESIGN_SYSTEM.md` / `audit-findings.md`), persist it.
+
+**Number guard first** (when this run added a numbered item — see Step 4.0b):
+
+```bash
+node {plugin_dir}/scripts/memory-numbers.js {workspace_root}/{slug} --check --json
+```
+
+Exit 3 → a memory PR or `main` took the same number since Step 4.0b. For each `collisions[]` entry, renumber this run's item to the current `next.*` in the file/filename and every reference this run wrote (ADR `INDEX.md`, `platform.md`, checklist, the learn-log entry), then re-run the check once. Still exit 3 → sync anyway and add to the Step 7 summary: `⚠ number collision not resolved: {kind} {num} vs {with}`. Then:
 
 ```bash
 node {plugin_dir}/scripts/sync-memory.js {workspace_root}/{slug} --message "learn: {N} updates — {source}" --checkpoint=learn

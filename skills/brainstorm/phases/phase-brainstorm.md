@@ -133,6 +133,6 @@ When the agent returns:
       chosen approach into the full technical design + implementation.
   ```
 
-  If the user says yes to the ADR, continue the SAME solution-architect agent (SendMessage) and have it write the ADR; otherwise stop.
+  If the user says yes to the ADR, continue the SAME solution-architect agent (SendMessage) and have it write the ADR; otherwise stop. When `config.workspace.memory.enabled`, first run `node {plugin_dir}/scripts/memory-numbers.js {workspace_root}/{slug} --json` and tell the architect to use `next.adr_id` as the ADR number.
 
 Do not scaffold, onboard, write requirements, or implement from this skill — presenting the result and naming the next step is where `/brainstorm` ends.

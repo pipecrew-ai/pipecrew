@@ -102,6 +102,9 @@ function validate(lines) {
         break;
       case 'phase_start':
         require_(ev, ['phase', 'stage'], lineNo, errors);
+        if ('session_id' in ev && (typeof ev.session_id !== 'string' || !ev.session_id)) {
+          errors.push(`line ${lineNo}: phase_start session_id must be a non-empty string`);
+        }
         break;
       case 'phase_end':
         require_(ev, ['phase', 'stage', 'duration_ms'], lineNo, errors);

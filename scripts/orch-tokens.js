@@ -225,18 +225,42 @@ function agentsFromLines(lines) {
 // transcript is absent keep `usage` undefined and `costUSD` null — the
 // consumer reports those as unmeasured, never estimated.
 function sessionSummaryFromFile(sessionJsonl, pricing, opts = {}) {
+  const out = summaryFromSources([{ jsonl: sessionJsonl, window: opts.window }], pricing);
+  if (!out) return null;
+  if (opts.window) out.window = { start: opts.window.start || null, end: opts.window.end || null, clipped: out.clipped };
+  delete out.clipped;
+  return out;
+}
+
+// Sum one run across several (session transcript, time window) sources — a run
+// resumed in a new Claude Code session spans more than one transcript. Lines are
+// concatenated in source order, so orchestrator windowEstimate reflects the last
+// session. Null when no source transcript is readable.
+function summaryFromSources(sources, pricing) {
   const rates = pricing || loadPricing();
-  let text;
-  try { text = fs.readFileSync(sessionJsonl, 'utf8'); } catch (_) { return null; }
-  const parsed = [];
-  for (const l of text.split(/\r?\n/)) { const s = l.trim(); if (!s) continue; try { parsed.push(JSON.parse(s)); } catch (_) {} }
-  const { lines, clipped } = clipLines(parsed, opts.window);
+  const lines = [];
+  const agents = [];
+  let clipped = 0;
+  let readable = 0;
+  for (const src of sources) {
+    let text;
+    try { text = fs.readFileSync(src.jsonl, 'utf8'); } catch (_) { continue; }
+    readable++;
+    const parsed = [];
+    for (const l of text.split(/\r?\n/)) { const s = l.trim(); if (!s) continue; try { parsed.push(JSON.parse(s)); } catch (_) {} }
+    const c = clipLines(parsed, src.window);
+    clipped += c.clipped;
+    for (const l of c.lines) lines.push(l);
+    const subDir = path.join(String(src.jsonl).replace(/\.jsonl$/i, ''), 'subagents');
+    for (const a of agentsFromLines(c.lines)) agents.push(Object.assign(a, { _subDir: subDir }));
+  }
+  if (!readable) return null;
   const orch = orchFromLines(lines);
-  const agents = agentsFromLines(lines);
-  const subDir = path.join(String(sessionJsonl).replace(/\.jsonl$/i, ''), 'subagents');
   const unmatched = new Set();
   for (const a of agents) {
     a.costUSD = null;
+    const subDir = a._subDir;
+    delete a._subDir;
     if (!a.agentId) continue;
     try {
       const sub = fs.readFileSync(path.join(subDir, 'agent-' + a.agentId + '.jsonl'), 'utf8');
@@ -275,9 +299,7 @@ function sessionSummaryFromFile(sessionJsonl, pricing, opts = {}) {
   }
   const warnings = [...unmatched].map((m) =>
     `rate card has no entry for "${m}" — cost unmeasured; update scripts/pricing.json or pass --pricing=<file>`);
-  const out = { orch, agents, totals, warnings };
-  if (opts.window) out.window = { start: opts.window.start || null, end: opts.window.end || null, clipped };
-  return out;
+  return { orch, agents, totals, warnings, clipped };
 }
 
 // Keep only transcript lines whose `timestamp` falls inside [start, end].
@@ -296,21 +318,63 @@ function clipLines(lines, window) {
   return { lines: kept, clipped };
 }
 
-// The run's time window from checkpoints.jsonl: run_start.ts → run_end.ts.
-// Either bound is null when absent (a run still in progress has no run_end).
-function readRunWindow(runDir) {
-  const w = { start: null, end: null };
+function readEvents(runDir) {
+  const out = [];
   try {
     for (const l of fs.readFileSync(path.join(runDir, 'checkpoints.jsonl'), 'utf8').split(/\r?\n/)) {
       const s = l.trim();
       if (!s) continue;
-      let e;
-      try { e = JSON.parse(s); } catch (_) { continue; }
-      if (e.event === 'run_start' && e.ts && !w.start) w.start = e.ts;
-      if (e.event === 'run_end' && e.ts) w.end = e.ts;
+      try { out.push(JSON.parse(s)); } catch (_) {}
     }
   } catch (_) {}
+  return out;
+}
+
+// The run's overall time window: first run_start.ts → run_end.ts, where the end
+// is set only when run_end is the LAST event (a run paused with run_end
+// resumed_later and then resumed is still open).
+function readRunWindow(runDir) {
+  const ev = readEvents(runDir);
+  const w = { start: null, end: null };
+  for (const e of ev) if (e.event === 'run_start' && e.ts) { w.start = e.ts; break; }
+  const last = ev[ev.length - 1];
+  if (last && last.event === 'run_end' && last.ts) w.end = last.ts;
   return w;
+}
+
+// Split a run into session segments — one per stretch of work in one Claude
+// Code session. A segment starts at run_start, after a run_end (pause, e.g.
+// resumed_later), or at any event whose session_id differs from the current
+// segment's (a resume in a new session records it on its phase_start). A
+// segment ends at a run_end or where the next segment begins; the final
+// segment is open (end null) when the run has not ended.
+// Returns [{ session|null, start, end|null }].
+function readRunSegments(runDir) {
+  const segs = [];
+  let cur = null;
+  let lastSession = null;
+  let prevTs = null;
+  for (const e of readEvents(runDir)) {
+    const sid = e.session_id || e.sessionId || null;
+    if (!cur) {
+      cur = { session: sid || lastSession, start: e.ts || prevTs, end: null };
+    } else if (sid && cur.session && sid !== cur.session) {
+      cur.end = prevTs;
+      segs.push(cur);
+      cur = { session: sid, start: e.ts || prevTs, end: null };
+    } else if (sid && !cur.session) {
+      cur.session = sid;
+    }
+    if (sid) lastSession = sid;
+    if (e.ts) prevTs = e.ts;
+    if (e.event === 'run_end') {
+      cur.end = e.ts || prevTs;
+      segs.push(cur);
+      cur = null;
+    }
+  }
+  if (cur) segs.push(cur);
+  return segs;
 }
 
 // Is ~/.claude/stats-cache.json older than the run? Null when the file is
@@ -358,6 +422,8 @@ module.exports = {
   sessionSummaryFromFile,
   readSessionIdFromRunDir,
   readRunWindow,
+  readRunSegments,
+  summaryFromSources,
   clipLines,
   statsCacheStaleness,
   computeFromFile,
@@ -375,25 +441,40 @@ if (require.main === module) {
     process.stdout.write(JSON.stringify(orchFromLines(Array.isArray(parsed) ? parsed : parsed.lines), null, 2));
     process.exit(0);
   }
-  // Precedence: explicit flag → the run's own session → the current session.
-  // The env var is always set inside Claude Code, so it must come last or every
-  // run measured from a live session reports that session's totals.
-  // A finished run with no recorded session_id is a legacy run: no env fallback
-  // (it would measure an unrelated session) — exit 1 so consumers use legacy tokens.
+  // Precedence: explicit --session → the sessions the run recorded (run_start,
+  // plus a phase_start session_id on each resume in a new session) → the current
+  // session, only for a still-open segment with nothing recorded. A finished
+  // segment with no recorded session is never measured from an unrelated session;
+  // if nothing resolves, exit 1 so consumers use legacy tokens.
   const runDir = arg('run-dir');
+  const projectsDir = arg('projects-dir');
+  const noClip = process.argv.includes('--no-clip');
   const runWindow = runDir ? readRunWindow(runDir) : null;
-  const envOk = !runDir || !runWindow.end;
-  const session = arg('session') || (runDir && readSessionIdFromRunDir(runDir)) || (envOk ? process.env.CLAUDE_CODE_SESSION_ID : null);
-  const window = runDir && !process.argv.includes('--no-clip') ? runWindow : null;
-  const jsonl = resolveSessionJsonl(session, arg('projects-dir'));
-  if (!jsonl) {
+  const sources = [];
+  const unresolved = [];
+  if (arg('session') || !runDir) {
+    const jsonl = resolveSessionJsonl(arg('session') || process.env.CLAUDE_CODE_SESSION_ID, projectsDir);
+    if (jsonl) sources.push({ jsonl, window: runDir && !noClip ? runWindow : null });
+  } else {
+    const segs = readRunSegments(runDir);
+    segs.forEach((seg, i) => {
+      const open = i === segs.length - 1 && seg.end == null;
+      const sid = seg.session || (open ? process.env.CLAUDE_CODE_SESSION_ID : null);
+      const jsonl = resolveSessionJsonl(sid, projectsDir);
+      if (!jsonl) { unresolved.push(seg); return; }
+      if (noClip && sources.some((s) => s.jsonl === jsonl)) return;
+      sources.push({ jsonl, session: sid, window: noClip ? null : { start: seg.start, end: seg.end } });
+    });
+  }
+  if (!sources.length) {
     console.error('orch-tokens: could not resolve the session JSONL — pass --session=<id|path>, ensure $CLAUDE_CODE_SESSION_ID is set, or that run_start recorded session_id.');
     process.exit(1);
   }
+  const jsonl = sources[sources.length - 1].jsonl;
   if (process.argv.includes('--window')) {
-    // Minimal mode for in-run phase gates: current-window estimate only, no
-    // pricing, no sub-transcript reads.
-    const t = computeFromFile(jsonl, { window });
+    // Minimal mode for in-run phase gates: the CURRENT (last) session's window
+    // estimate only, no pricing, no sub-transcript reads.
+    const t = computeFromFile(jsonl, { window: sources[sources.length - 1].window });
     process.stdout.write(JSON.stringify({
       windowTokens: t ? t.windowEstimate : 0,
       assistantTurns: t ? t.assistantTurns : 0,
@@ -404,8 +485,13 @@ if (require.main === module) {
   let pricing = null;
   const pricingPath = arg('pricing');
   if (pricingPath) pricing = parsePricingFile(pricingPath);
-  const summary = sessionSummaryFromFile(jsonl, pricing, { window });
+  const summary = summaryFromSources(sources, pricing);
   for (const w of summary.warnings) console.error(`orch-tokens: RATE CARD STALE — ${w}`);
+  for (const seg of unresolved) {
+    const w = `session segment ${seg.start || '?'} → ${seg.end || 'open'} (session ${seg.session || 'not recorded'}) has no readable transcript — its tokens are unmeasured`;
+    summary.warnings.push(w);
+    console.error(`orch-tokens: ${w}`);
+  }
   let statsCache;
   if (runDir) {
     const sp = arg('stats-cache') || path.join(os.homedir(), '.claude', 'stats-cache.json');
@@ -418,7 +504,12 @@ if (require.main === module) {
   }
   process.stdout.write(JSON.stringify({
     session: path.basename(String(jsonl), '.jsonl'),
-    window: summary.window || null,
+    sessions: sources.map((s) => ({
+      session: path.basename(String(s.jsonl), '.jsonl'),
+      start: s.window ? s.window.start || null : null,
+      end: s.window ? s.window.end || null : null,
+    })),
+    window: runDir && !noClip ? { start: runWindow.start, end: runWindow.end, clipped: summary.clipped } : null,
     statsCache: statsCache === undefined ? undefined : statsCache,
     orchestrator: summary.orch,
     agents: summary.agents,

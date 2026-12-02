@@ -60,7 +60,10 @@
     {
       "if": { "properties": { "event": { "const": "phase_start" } } },
       "then": {
-        "required": ["phase", "stage"]
+        "required": ["phase", "stage"],
+        "properties": {
+          "session_id": { "type": "string", "minLength": 1 }
+        }
       }
     },
     {

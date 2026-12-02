@@ -16,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.3] - 2026-12-03
+
+### Fixed
+- **Resumed runs count every session.** A run resumed with `--resume` in a new Claude Code session
+  now records that session (`session_id` on the resume `phase_start`). The token report and the
+  site-view add up every session the run used, excluding the time it sat paused, and say "resumed
+  across N sessions". Before, only the first session was counted.
+- **Paused-then-resumed runs are no longer cut off at the pause.** v1.26.2 ended a run's counting
+  window at its last `run_end`, so after a `resumed_later` pause all resumed work was dropped.
+  The window now ends only at a `run_end` that is the run's last event.
+
 ## [1.26.2] - 2026-12-03
 
 ### Fixed

@@ -137,7 +137,7 @@ When `--resume` is passed:
    Continue?
    ```
 10. **IN_PROGRESS tasks** restart from the beginning — implementers are idempotent (read existing code before writing).
-11. On approval, continue.
+11. On approval, emit the resume `phase_start` for the current phase to `{run_dir}/checkpoints.jsonl` with `session_id` = `$CLAUDE_CODE_SESSION_ID` (per `rules/observability.md` § Resume semantics), then continue.
 
 ---
 

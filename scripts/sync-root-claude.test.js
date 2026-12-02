@@ -427,5 +427,25 @@ test('parseBlocks round-trips a rendered block', () => {
   assert(blocks[0].raw === block, 'raw block must round-trip exactly');
 });
 
+test('workspace block points agents at per-repo pre-edit rules; small edits not exempt (#104)', () => {
+  const block = renderBlock('acme', makeWorkspace('acme'));
+  assert(/Before editing any repo: read that repo's own `AGENTS\.md` \(else `CLAUDE\.md`\)/.test(block), 'pre-edit pointer missing');
+  assert(block.includes('one-line edits are not exempt'), 'small-edit clause missing');
+});
+
+test('re-sync upgrades an existing pre-#104 block in place', () => {
+  const parent = makeDir();
+  const ws = makeWorkspace('acme');
+  const oldBlock = renderBlock('acme', ws).split('\n').filter(l => !l.startsWith('- Before editing any repo')).join('\n');
+  fs.writeFileSync(path.join(parent, 'CLAUDE.md'), [
+    '# My rules', '', '<!-- pipecrew:workspaces -->', oldBlock, '<!-- /pipecrew:workspaces -->', '',
+  ].join('\n'));
+  ensure(parent, 'acme', ws);
+  const body = fs.readFileSync(path.join(parent, 'CLAUDE.md'), 'utf8');
+  assert(body.includes('Before editing any repo'), 'existing block was not upgraded');
+  assert(body.includes('# My rules'), 'user content must be preserved');
+  assert((body.match(/Before editing any repo/g) || []).length === 1, 'pointer must appear once');
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed > 0 ? 1 : 0);

@@ -826,6 +826,7 @@ function readCheckpoints() {
     firstTs: null,   // earliest checkpoint ts (run start)
     lastTs: null,    // latest checkpoint ts (run end / last activity)
     runEndStatus: null, // from run_end: completed | failed | aborted | resumed_later
+    runWindow: { start: null, end: null }, // run_start.ts → run_end.ts; clips session-derived tokens to this run
   };
   if (!file || !fs.existsSync(file)) return result;
   try {
@@ -861,6 +862,8 @@ function readCheckpoints() {
       if (evt.event === 'run_start' && (evt.session_id || evt.sessionId)) {
         result.sessionId = evt.session_id || evt.sessionId;
       }
+      if (evt.event === 'run_start' && evt.ts && !result.runWindow.start) result.runWindow.start = evt.ts;
+      if (evt.event === 'run_end' && evt.ts) result.runWindow.end = evt.ts;
       // The terminal event — its status is the authoritative "run finished" signal
       // (completed / failed / aborted / resumed_later). Drives the UI's completion
       // celebration even when optional roles (ux/security/feedback) were never
@@ -968,7 +971,7 @@ function readCheckpoints() {
     // session transcript, matched by description; additive, so it never overwrites
     // a real captured value and can only fill zeros (no regression on old runs).
     if (result.sessionId) {
-      const derived = sessionDerived(result.sessionId);
+      const derived = sessionDerived(result.sessionId, result.runWindow);
       const dAgents = derived && derived.agents ? derived.agents : null;
       if (dAgents && dAgents.length) {
         // Two lookup pools over the same session-derived agent list, drained by a
@@ -1086,17 +1089,18 @@ const { resolveStage } = require('../../scripts/stages.js');
 // it can't emit either reliably — the transcript is the authoritative source.
 // One cached read per session (keyed by the file's mtime) serves both.
 const orchTokensLib = require('../../scripts/orch-tokens.js');
-const _sessionCache = new Map(); // sessionId → { mtime, orchTotal, agentsByDesc }
+const _sessionCache = new Map(); // sessionId|window → { mtime, orchTotal, agentsByDesc }
 function normDesc(s) { return String(s || '').trim().toLowerCase(); }
-function sessionDerived(sessionId) {
+function sessionDerived(sessionId, window) {
   if (!sessionId) return null;
+  const key = `${sessionId}|${(window && window.start) || ''}|${(window && window.end) || ''}`;
   try {
     const jsonl = orchTokensLib.resolveSessionJsonl(sessionId);
     if (!jsonl) return null;
     const mtime = fs.statSync(jsonl).mtimeMs;
-    const hit = _sessionCache.get(sessionId);
+    const hit = _sessionCache.get(key);
     if (hit && hit.mtime === mtime) return hit;
-    const sum = orchTokensLib.sessionSummaryFromFile(jsonl);
+    const sum = orchTokensLib.sessionSummaryFromFile(jsonl, null, { window });
     if (!sum) return null;
     const agentsByDesc = new Map();
     for (const a of sum.agents) {
@@ -1114,7 +1118,7 @@ function sessionDerived(sessionId) {
       agentsByDesc,
       agents: sum.agents || [],
     };
-    _sessionCache.set(sessionId, entry);
+    _sessionCache.set(key, entry);
     return entry;
   } catch (_) { return null; }
 }
@@ -1670,10 +1674,10 @@ function parseScratchpad(content) {
   }
 
   // Checkpoints enrichment — orchestrator tokens + retry flags + agent metrics + lifecycle instances
-  const { orchestratorTokens: legacyOrchTokens, sessionId, retryingAgents, agentMetrics: cpMetrics, instances, firstTs, lastTs, runEndStatus } = readCheckpoints();
+  const { orchestratorTokens: legacyOrchTokens, sessionId, retryingAgents, agentMetrics: cpMetrics, instances, firstTs, lastTs, runEndStatus, runWindow } = readCheckpoints();
   // Prefer the session-derived orchestrator overhead (accurate); fall back to
   // the legacy orch_checkpoint sum for old runs without a recorded session_id.
-  const derived = sessionDerived(sessionId);
+  const derived = sessionDerived(sessionId, runWindow);
   const sessionOrch = derived ? derived.orchTotal : null;
   const orchestratorTokens = (sessionOrch != null) ? sessionOrch : legacyOrchTokens;
   // Live window gauge: only derivable from the session transcript (no legacy

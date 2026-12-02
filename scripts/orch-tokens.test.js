@@ -296,4 +296,94 @@ ok('CLI: --run-dir beats $CLAUDE_CODE_SESSION_ID; two runs in one session differ
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+// -------- resumed runs (sessions recorded on the resume phase_start) --------
+const { readRunSegments } = require('./orch-tokens.js');
+
+ok('readRunSegments: new session on resume, pause/resume in same session, open tail', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orchseg-'));
+  writeRun(path.join(tmp, 'r'), [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'S1' },
+    { event: 'phase_start', ts: '2026-12-01T10:01:00Z' },
+    { event: 'run_end', ts: '2026-12-01T11:00:00Z', status: 'resumed_later' },
+    { event: 'phase_start', ts: '2026-12-02T09:00:00Z', session_id: 'S2' },   // resumed in a new session
+    { event: 'phase_end', ts: '2026-12-02T09:30:00Z' },
+    { event: 'run_end', ts: '2026-12-02T10:00:00Z', status: 'resumed_later' },
+    { event: 'phase_start', ts: '2026-12-02T15:00:00Z' },                    // resumed again, same session
+  ]);
+  assert.deepStrictEqual(readRunSegments(path.join(tmp, 'r')), [
+    { session: 'S1', start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z' },
+    { session: 'S2', start: '2026-12-02T09:00:00Z', end: '2026-12-02T10:00:00Z' },
+    { session: 'S2', start: '2026-12-02T15:00:00Z', end: null },
+  ]);
+  // Still running after a resumed_later → overall window stays open.
+  assert.deepStrictEqual(readRunWindow(path.join(tmp, 'r')), { start: '2026-12-01T10:00:00Z', end: null });
+  // A session switch without a pause still splits the segment.
+  writeRun(path.join(tmp, 's'), [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'S1' },
+    { event: 'phase_end', ts: '2026-12-01T10:20:00Z' },
+    { event: 'phase_start', ts: '2026-12-01T12:00:00Z', session_id: 'S2' },
+    { event: 'run_end', ts: '2026-12-01T13:00:00Z', status: 'completed' },
+  ]);
+  assert.deepStrictEqual(readRunSegments(path.join(tmp, 's')), [
+    { session: 'S1', start: '2026-12-01T10:00:00Z', end: '2026-12-01T10:20:00Z' },
+    { session: 'S2', start: '2026-12-01T12:00:00Z', end: '2026-12-01T13:00:00Z' },
+  ]);
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+ok('CLI: a run resumed in a new session counts both sessions; --window reads the current one', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'orchres-'));
+  const proj = path.join(tmp, 'projects', 'C--demo');
+  fs.mkdirSync(proj, { recursive: true });
+  const w = (name, lines) => fs.writeFileSync(path.join(proj, name + '.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  // S1: 100 inside the run, 5000 of unrelated work after the pause.
+  w('S1', [turn('2026-12-01T10:30:00Z', 100), turn('2026-12-01T18:00:00Z', 5000)]);
+  // S2: 3000 of unrelated work before the resume, 20 inside it.
+  w('S2', [turn('2026-12-02T08:00:00Z', 3000), turn('2026-12-02T09:10:00Z', 20)]);
+  w('LIVE', [turn('2026-12-03T08:00:00Z', 999999)]);
+  const run = path.join(tmp, 'run');
+  writeRun(run, [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'S1' },
+    { event: 'run_end', ts: '2026-12-01T11:00:00Z', status: 'resumed_later' },
+    { event: 'phase_start', ts: '2026-12-02T09:00:00Z', session_id: 'S2' },
+    { event: 'run_end', ts: '2026-12-02T10:00:00Z', status: 'completed' },
+  ]);
+  const env = { ...process.env, CLAUDE_CODE_SESSION_ID: 'LIVE' };
+  const cli = (extra) => {
+    const r = spawnSync('node', [path.join(__dirname, 'orch-tokens.js'), `--projects-dir=${path.join(tmp, 'projects')}`, ...extra], { encoding: 'utf8', env });
+    assert.strictEqual(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const out = cli([`--run-dir=${run}`]);
+  assert.strictEqual(out.orchestrator.input, 120);                  // 100 (S1) + 20 (S2), nothing else
+  assert.deepStrictEqual(out.sessions.map((s) => s.session), ['S1', 'S2']);
+  assert.strictEqual(out.window.clipped, 2);
+  assert.strictEqual(cli([`--run-dir=${run}`, '--window']).windowTokens, 20);   // current = S2
+  assert.strictEqual(cli([`--run-dir=${run}`, '--no-clip']).orchestrator.input, 8120);
+
+  // Paused, then resumed in the SAME session and still running: the resumed work counts
+  // (v1.26.2 cut the window at the resumed_later run_end).
+  const same = path.join(tmp, 'same');
+  w('S3', [turn('2026-12-01T10:30:00Z', 7), turn('2026-12-01T14:00:00Z', 400), turn('2026-12-01T16:00:00Z', 9)]);
+  writeRun(same, [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'S3' },
+    { event: 'run_end', ts: '2026-12-01T11:00:00Z', status: 'resumed_later' },
+    { event: 'phase_start', ts: '2026-12-01T15:00:00Z' },
+  ]);
+  assert.strictEqual(cli([`--run-dir=${same}`]).orchestrator.input, 16);   // 7 + 9; the 400 in the pause is excluded
+
+  // A segment whose session transcript is gone: the rest is measured, with a warning.
+  const gone = path.join(tmp, 'gone');
+  writeRun(gone, [
+    { event: 'run_start', ts: '2026-12-01T10:00:00Z', session_id: 'MISSING' },
+    { event: 'run_end', ts: '2026-12-01T11:00:00Z', status: 'resumed_later' },
+    { event: 'phase_start', ts: '2026-12-02T09:00:00Z', session_id: 'S2' },
+    { event: 'run_end', ts: '2026-12-02T10:00:00Z', status: 'completed' },
+  ]);
+  const g = cli([`--run-dir=${gone}`]);
+  assert.strictEqual(g.orchestrator.input, 20);
+  assert.ok(g.warnings.some((x) => x.includes('session MISSING') && x.includes('unmeasured')));
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 console.log(`\n${passed} tests passed.`);

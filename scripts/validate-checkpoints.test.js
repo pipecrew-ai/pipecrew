@@ -309,5 +309,16 @@ test('test-and-fix skill is accepted', () => {
   assert(!r.errors.some(e => /unknown skill/.test(e)), r.errors.join('; '));
 });
 
+test('resume phase_start may carry session_id; it must be a non-empty string', () => {
+  const ok = JSON.parse(JSON.stringify(baseRun));
+  const ps = ok.findIndex(e => e.event === 'phase_start');
+  ok[ps].session_id = 'b1c2-resume-session';
+  const r1 = validate(toLines(ok));
+  assert(!r1.errors.some(e => e.includes('session_id')), r1.errors.join('; '));
+  const bad = JSON.parse(JSON.stringify(baseRun));
+  bad[ps].session_id = '';
+  assert(hasErr(validate(toLines(bad)), 'phase_start session_id must be a non-empty string'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

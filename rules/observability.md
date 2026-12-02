@@ -125,6 +125,8 @@ Extra fields: `status` (`completed` | `failed` | `aborted` | `resumed_later`), `
 }
 ```
 
+Extra fields: `session_id` — only on the `phase_start` that opens a `--resume`: the value of `$CLAUDE_CODE_SESSION_ID` for the resuming session (see "Resume semantics").
+
 #### `phase_end` — phase complete, scratchpad updated, before the "phase done" chat line
 
 ```json
@@ -319,11 +321,11 @@ On a 529 / 503 / 429 / network error:
 
 A resumed run **appends to the existing `runs/{skill}/{run_id}/checkpoints.jsonl`**. Same `run_id`, same dir. At resume:
 
-1. Emit an event with `event: "phase_start"` for the phase the resume is entering.
+1. Emit an event with `event: "phase_start"` for the phase the resume is entering, with `session_id` set to `$CLAUDE_CODE_SESSION_ID` (`echo "$CLAUDE_CODE_SESSION_ID"`). `orch-tokens.js` splits the run into per-session segments from these and sums them; without it, a resume in a new session is not counted.
 2. The scratchpad keeps its prior content; new work appends.
 3. If the resume starts a phase that previously ran partially, the old `phase_end` for it is absent — the new `phase_end` closes the pair.
 
-There is no `resume_point` event — the reporter can derive resume boundaries by spotting a gap in `ts` values greater than (for example) 1 hour. Keeps the schema smaller.
+There is no `resume_point` event. Resume boundaries are a `run_end` with `status: "resumed_later"` followed by more events, and/or a `phase_start` carrying a `session_id` different from the current one.
 
 ## Reporter consumption
 

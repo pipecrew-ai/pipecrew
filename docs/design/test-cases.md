@@ -1,7 +1,7 @@
 # Acceptance test cases + regression (design)
 
 Status: **both slices shipped, standalone only** — slice 1: `pipecrew:test-designer` agent
-behind `/pipecrew:design-tests`; slice 2: `pipecrew:regression-runner` agent behind
+behind `/pipecrew:design-tests`; slice 2: `pipecrew:tester` agent behind
 `/pipecrew:run-regression` (verb names per house convention, user's picks). NOT wired into
 /deliver or /discover by explicit user decision — pipeline integration comes later.
 Decided 2026-10-03/04 (solution-architect consultation + user direction).
@@ -25,7 +25,7 @@ plugin's existing implementer/reviewer and deliver/assess pairs.
   REPO_PROFILEs + specs → characterization cases for existing features; targeted spot-reads
   only, never repo sweeps). Phases: `draft` (caller's draft_dir only) → user gate →
   `persist` (durable files + INDEX.md, supersede-with-retire on re-author).
-- **`pipecrew:regression-runner`** (shipped, behind `/pipecrew:run-regression`) —
+- **`pipecrew:tester`** (shipped, behind `/pipecrew:run-regression`) —
   executes/verifies stored cases, emits `pass | fail | consistent | unverifiable` per case
   (`consistent` = code-grounded agreement without runtime evidence — distinct from `pass`
   by design). Hard charter rule: no runtime evidence → never `pass`. Second hard rule:

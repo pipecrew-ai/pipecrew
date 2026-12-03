@@ -46,7 +46,7 @@ The full pipeline is one command — but **every capability is also a standalone
 |-------|---------|
 | `/design-tests` | Author feature-level acceptance cases into a durable regression suite |
 | `/run-regression` | Execute the suite against an environment — regression, UAT sign-off, or prod smoke |
-| `/test-and-fix` | Fix one feature's failing cases on one env in a loop — verify → (diagnose) → fix → re-verify, max 3 rounds; production is verify-only |
+| `/test-and-fix` | Test one feature on one env and fix what fails in a loop — verify → (diagnose) → fix → re-verify, max 3 rounds; drafts the feature's cases first if it has none; production is verify-only |
 | `/troubleshoot` | Read-only cross-repo incident triage → root cause at `file:line` |
 | `/learn` | Feed a merged PR / run / diff / session / free text back — runs standalone; proposes tier-classified durable-context updates; plugin-level findings → a platform-agnostic issue for PipeCrew maintainers (`--no-workspace` for pure plugin feedback) |
 
@@ -207,7 +207,7 @@ stack-specific implementers and reviewers run in parallel, while cross-cutting a
 | `security-consultant` | Security review of the design and of implementation diffs |
 | `ux-consultant` | Produces an implementation-ready UX spec for frontend features |
 | `test-designer` | Authors the durable acceptance suite — from a run's FR/EC or a baseline sweep |
-| `regression-runner` | Executes the suite against an environment with honest per-case verdicts |
+| `tester` | Runs acceptance cases against an environment (or the code) with honest per-case verdicts; checks integrations via log routing — behind `/run-regression` and `/test-and-fix` |
 
 ### Stack implementers & reviewers
 
@@ -248,7 +248,7 @@ unit-granular:
 /troubleshoot --from-regression=<run_dir> --env=staging  # diagnose a regression run's failures on their own
 ```
 
-The runner gives an **honest per-case verdict** — `pass` / `fail` / `consistent` / `unverifiable` —
+The tester gives an **honest per-case verdict** — `pass` / `fail` / `consistent` / `unverifiable` —
 and never claims `pass` without runtime evidence. Against a production environment it runs
 read-only `prod_safe` cases only, and it never executes a mutating step there. UI cases drive a
 real browser when the chrome-devtools MCP is connected.

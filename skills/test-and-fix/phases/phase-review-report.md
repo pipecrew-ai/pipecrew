@@ -4,7 +4,7 @@ Skip Steps 1–2 when no fix was applied.
 
 ### Step 1: Final full-scope pass
 
-Emit `phase_start` (`phase: "final"`). Runner over the whole feature: `case_files: [{ws}/testcases/{feature}.md]`, no `case_ids`, `run_dir: {run_dir}/rounds/final`, same env / worktree rules as the last re-verify. Extract failures.
+Emit `phase_start` (`phase: "final"`). Tester over the whole feature: `case_files: [{ws}/testcases/{feature}.md]`, no `case_ids`, `run_dir: {run_dir}/rounds/final`, same env / worktree rules as the last re-verify. Extract failures.
 
 Cases that passed in r0 and fail now → **regressions introduced**. Gate (`gate.js --phase=final --gate=approval`):
 ```
@@ -60,5 +60,9 @@ Write `{run_dir}/report.md`:
 ## Regressions introduced ({N})
 ## Review — per repo: critical / non-critical counts, fix round applied?
 ## Branch — {branch}; worktrees: {paths}; committed: yes/no
+## Integration checks — {via observability.json | skipped (none)}; log-only failures: {N}
+## Cases drafted this run — {feature file, N cases | none}
 ```
-Emit `run_end`. Print the Result line, the counts per section, the report path, and the branch. Relay runner verdicts as given.
+If cases were drafted this run and `config.workspace.memory.enabled`, offer (don't auto-run) `node {plugin_dir}/scripts/sync-memory.js {ws} --message "test-and-fix: cases for {feature}" --checkpoint=test-and-fix`.
+
+Emit `run_end`. Print the Result line, the counts per section, the report path, and the branch. Relay tester verdicts as given.

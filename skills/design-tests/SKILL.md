@@ -29,7 +29,7 @@ description: "Author feature-level acceptance test cases for a workspace and mai
 
 ### CRITICAL RULES
 
-1. **Read-isolation.** The suite under `{workspace_root}/{slug}/testcases/` is consumed ONLY by the test-designer and the (future) regression runner. Never add pointers to it in platform.md, AGENTS.md, repo context docs, or routing files, and never load case files into context beyond what the user explicitly asks to see. `status` shows INDEX.md only.
+1. **Read-isolation.** The suite under `{workspace_root}/{slug}/testcases/` is consumed ONLY by the test-designer and the (future) tester. Never add pointers to it in platform.md, AGENTS.md, repo context docs, or routing files, and never load case files into context beyond what the user explicitly asks to see. `status` shows INDEX.md only.
 2. **Gate before persist.** The durable suite is only ever written by the agent's `persist` phase, and `persist` is only ever dispatched after the user approved the draft at the gate below. No exceptions, including re-runs.
 3. **Never hand-edit the suite.** All writes to `testcases/` go through the agent (supersede-with-retire semantics live there). If something looks wrong in a persisted file, re-run this skill — don't patch the file inline.
 

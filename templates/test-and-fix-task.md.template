@@ -32,7 +32,7 @@ Consumed by the repo's stack implementer as `task_file`; `## Fix list` is its `f
 
 ## Diagnosis
 
-{EITHER `direct — runner evidence` (the failure was localized: the runner's file:line shows the
+{EITHER `direct — tester evidence` (the failure was localized: the tester's file:line shows the
 contradiction) OR the troubleshooter's root cause verbatim + its "Fix:" line + report path}
 
 ## Fix list

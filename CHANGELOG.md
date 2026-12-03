@@ -16,6 +16,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.27.0] - 2026-12-03
+
+### Changed
+- **The regression runner is now the `tester` agent.** Its job covers the release gate
+  (`/run-regression`), feature testing (`/test-and-fix`) and integration checks, so the name now
+  matches it and pairs with `test-designer`. The `/run-regression` skill keeps its name.
+  - **Breaking for direct dispatches:** anything that dispatches `pipecrew:regression-runner`
+    by name must switch to `pipecrew:tester`. The skills are already updated. No workspace
+    migration is needed: the agent ships with the plugin and is never generated per workspace.
+
+### Added
+- **Integration checks from logs.** In live mode, when `{ws}/context/observability.json` exists,
+  the tester also checks the back half of a flow:
+  - It runs only the read-only `query` templates from `observability.json`, for the services a
+    case touches, in the env's observability label (new optional env field `observability_env`;
+    default: the env name).
+  - API cases send a request id (`{correlation_header}: tt-{date}-{case_id}`) and filter logs by
+    it; otherwise the case's time window is used.
+  - An error line attributable to the case fails it even if the visible result looked right.
+    For event and batch cases, a processing line counts as runtime evidence.
+  - Secrets in log lines are redacted. Production log queries stay read-only.
+  - `REGRESSION_FAILURES` entries gain `evidence.logs`. A failure found only in logs is never
+    `localized`, so `/test-and-fix` diagnoses it before fixing.
+- **`/test-and-fix` drafts cases when a feature has none.** With no `testcases/{feature}.md`, it
+  asks to draft them from `platform.md`, runs the test-designer, gates the draft (yes / adjust /
+  no, assumptions shown), persists it, then continues the loop. The report gains "Integration
+  checks" and "Cases drafted this run" sections.
+
 ## [1.26.6] - 2026-12-03
 
 ### Fixed

@@ -461,7 +461,7 @@ The JSON is the addressable hand-off index. The brainstormer's prose above/below
 
 ### `REGRESSION_FAILURES`
 
-**Producer**: `regression-runner` (always emitted, under `## Failures` in its report; `"failures": []` when none)
+**Producer**: `tester` (always emitted, under `## Failures` in its report; `"failures": []` when none)
 **Consumers**: `/test-and-fix` (ADR-004, slice 2), `/troubleshoot --from-regression` (slice 2), and users scripting re-runs (`/run-regression --only=<failed ids>`)
 **File**: `{run_dir}/report.md` of a `/run-regression` run
 **Canonical example**: [`templates/blocks/regression-failures.example.json`](./regression-failures.example.json)
@@ -479,11 +479,11 @@ The JSON is the addressable hand-off index. The brainstormer's prose above/below
 | `failures[].repos_touched` | string[] | From the case's "Repos/services touched". |
 | `failures[].when` / `then` | string | Short excerpts of the case — enough to fix against, never the whole suite. |
 | `failures[].observed` | string | What actually happened. |
-| `failures[].evidence` | object | `file_line`, `http` (status + short body excerpt), `screenshot` (path), `command` (command + exit) — each string or `null`. |
+| `failures[].evidence` | object | `file_line`, `http` (status + short body excerpt), `screenshot` (path), `command` (command + exit), `logs` (`{service}: {error line}` from the tester's integration checks) — each string or `null`. |
 | `failures[].mode` | string | `live` \| `code-grounded`. |
 | `failures[].localized` | boolean | `true` iff `evidence.file_line` is set AND the observed-vs-Then contradiction is visible at that line. |
 
-`localized` is the direct-path signal: `/test-and-fix` sends `localized: true` failures straight to an implementer (using `templates/test-and-fix-task.md.template`) and `false` ones through the troubleshooter first; the user can override per item. The runner sets it honestly — no file:line → `false`.
+`localized` is the direct-path signal: `/test-and-fix` sends `localized: true` failures straight to an implementer (using `templates/test-and-fix-task.md.template`) and `false` ones through the troubleshooter first; the user can override per item. The tester sets it honestly — no file:line → `false`; a failure found only in logs is always `false`.
 
 Reports written before v1.26.0 have no block — `extract-block.js` exits 2. Consumers must treat that as "re-run needed", never as zero failures.
 

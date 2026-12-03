@@ -33,7 +33,7 @@ const KNOWN_UNMAPPED = new Set([
   'repo-discoverer',      // per-repo Sonnet scout used in /discover Phase B2.0; not yet assigned
   'troubleshooter',       // workspace-template agent; site-view rendering for it is pending product decision
   'test-designer',        // acceptance test-case author behind /design-tests (pipeline integration deferred); character assignment pending
-  'regression-runner',    // acceptance-suite executor behind /run-regression; character assignment pending
+  'tester',               // acceptance-case executor behind /run-regression + /test-and-fix; character assignment pending
 ]);
 
 // Templates whose runtime name depends on workspace slug + stack key,

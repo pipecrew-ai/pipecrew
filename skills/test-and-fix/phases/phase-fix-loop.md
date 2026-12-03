@@ -53,10 +53,10 @@ Per touched repo (the fixable groups' `repo`): `git -C {repo_path} worktree add 
 ### Step 5: Task files
 
 Per fixable group, fill `{plugin_dir}/templates/test-and-fix-task.md.template` into `{run_dir}/tasks/{G}-r{N}.md`:
-- front matter: `repo`, `branch`, `source_run` = the round's runner dir, `case_ids`;
+- front matter: `repo`, `branch`, `source_run` = the round's tester dir, `case_ids`;
 - `## Failing case(s)` from the group's failure entries;
-- `## Diagnosis`: `direct — runner evidence` or the troubleshooter's root cause + Fix line + report path;
-- `## Fix list`: the runner's `file_line` (direct) or the troubleshooter's Fix target; empty when neither exists (the implementer locates it from the evidence);
+- `## Diagnosis`: `direct — tester evidence` or the troubleshooter's root cause + Fix line + report path;
+- `## Fix list`: the tester's `file_line` (direct) or the troubleshooter's Fix target; empty when neither exists (the implementer locates it from the evidence);
 - any `adjust` text from the gate, appended under `## Diagnosis` as `User note:`.
 
 ### Step 6: Apply
@@ -77,13 +77,13 @@ Emit `phase_end`.
 
 ### Step 7: Reach the environment
 
-- Reach `a`: nothing — the runner reads the worktrees.
+- Reach `a`: nothing — the tester reads the worktrees.
 - Reach `b`: `Serve {serves_from or touched repos} from {worktree paths}, then reply ready.` (`--no-worktrees` → `Restart the local server, then reply ready.`)
 - Reach `c`: `gate.js open --phase=reverify-r{N} --gate=approval --question="Deploy {branch} to {env}"` → `Deploy {branch} ({repos}) to {env}, then reply deployed — or skip to re-verify against the code.` `skip` → this round's re-verify uses `env: none` and the report notes the `consistent` cap.
 
 ### Step 8: Re-verify
 
-Emit `phase_start` (`phase: "reverify-r{N}"`). Runner with `case_ids` = the fixed groups' ids, `run_dir: {run_dir}/rounds/r{N}-verify`, `env` per Step 7, and in reach `a` (or a skipped deploy) `repo_roster` paths replaced by the worktree paths. Extract its failures to `{run_dir}/rounds/r{N+1}/failures.json`. Emit `phase_end`.
+Emit `phase_start` (`phase: "reverify-r{N}"`). Tester with `case_ids` = the fixed groups' ids, `run_dir: {run_dir}/rounds/r{N}-verify`, `env` per Step 7, and in reach `a` (or a skipped deploy) `repo_roster` paths replaced by the worktree paths. Extract its failures to `{run_dir}/rounds/r{N+1}/failures.json`. Emit `phase_end`.
 
 - No failures → load `phases/phase-review-report.md`.
 - Failures and `N < max-iterations` → repeat this phase with `N+1`.

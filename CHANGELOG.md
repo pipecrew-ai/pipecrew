@@ -16,6 +16,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.26.6] - 2026-12-03
+
+### Fixed
+- **Shared memory no longer hands out the same number twice** (#108). With memory in `pr` or
+  `hybrid` mode, a new ADR, Established Pattern or cross-repo gap class used to take "last number
+  on `main` + 1". That ignored numbers already claimed by memory PRs still waiting to be merged, so
+  parallel runs reused them, and two ADRs with the same number merged silently.
+  - **New script:** `scripts/memory-numbers.js` reads `main`, every open memory PR and your local
+    changes, then reports the next free numbers and any collision (`--check` exits 3).
+  - **Where it's used:** `/learn` numbers new items from it and re-checks before syncing,
+    renumbering its own items if someone took the number meanwhile. `/deliver`'s ADR gate and its
+    memory sync step, and the `/brainstorm` ADR hand-off, use it too.
+  - **Last-resort warning:** a memory PR that still reuses a number gets a "⚠ Number collisions"
+    note.
+  - **New `/memory-sync` guidance:** merge memory PRs promptly. To consolidate several, replay each
+    one's diff in order, never union-merge. Retarget a stacked PR to `main` before merging the PR
+    under it.
+
 ## [1.26.5] - 2026-12-03
 
 ### Fixed

@@ -228,6 +228,7 @@ Zero-dep Node — prefer over LLM parsing. Phase files cite the specific script 
 | `node {plugin_dir}/scripts/validate-claude-md.js <path>` | Validate a `CLAUDE.md` against the guardrails. Run after context-manager dispatches. |
 | `node {plugin_dir}/scripts/validate-checkpoints.js <path>` | Validate `checkpoints.jsonl` event format. |
 | `node {plugin_dir}/scripts/changed-repos.js --run-dir=<dir> [--check]` | Repos this run changed + whether each was context-refreshed. Phase 7 refresh set; `--check` exits 3 on any unrefreshed changed repo. |
+| `node {plugin_dir}/scripts/memory-numbers.js <workspace-dir> [--json] [--check]` | Next free ADR / pattern / gap-class number across `main` + open memory PRs; `--check` exits 3 when this run's additions collide. Phase 2 ADR gate, Step 8.65. |
 
 ## Phase Files
 

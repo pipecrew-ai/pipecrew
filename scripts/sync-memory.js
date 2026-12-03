@@ -206,8 +206,9 @@ if (usePR) {
     git(['checkout', branch]);
     process.exit(0);
   }
+  const clashNote = numberCollisionNote();
   const gh = spawnSync('gh', ['pr', 'create', '--base', branch, '--head', prBranch,
-    '--title', message, '--body', `Automated workspace-memory sync (${why}).\n\nReview the durable-doc changes, then merge. Other machines pick them up at their next run pre-flight (\`sync-memory.js pull\`).`],
+    '--title', message, '--body', `Automated workspace-memory sync (${why}).\n\nReview the durable-doc changes, then merge. Other machines pick them up at their next run pre-flight (\`sync-memory.js pull\`).${clashNote}`],
     { cwd: wsDir, encoding: 'utf8' });
   if (gh.status !== 0) {
     warn(`branch ${prBranch} pushed, but \`gh pr create\` failed (${(gh.stderr || '').trim() || 'gh not available'}). Open the PR manually.`);
@@ -232,6 +233,23 @@ console.log(`sync-memory: pushed ${branch} -> origin`);
 process.exit(0);
 
 // ===================== helpers =====================
+
+// Numbered-doc clash check before a memory PR is opened (#108): an ADR /
+// Established Pattern / gap-class number this commit adds that `main` or another
+// open PR already holds. Warn-only — returns a PR-body section, or '' when clean.
+function numberCollisionNote() {
+  try {
+    const { collect } = require('./memory-numbers');
+    const r = collect(wsDir, { base: branch });
+    if (!r.collisions.length) return '';
+    const lines = r.collisions.map((c) => `- ${c.kind} ${c.num}: "${c.local_key}" vs ${c.with} "${c.other_key}"`);
+    warn(`number collision(s) in this memory change — renumber before merging:\n  ${lines.join('\n  ')}`);
+    return `\n\n## ⚠ Number collisions\n\nThis change reuses numbers already taken (next free: ${r.next.adr_id}, pattern ${r.next.pattern}, gap class ${r.next.gap}). Renumber before merging:\n${lines.join('\n')}`;
+  } catch (e) {
+    warn(`number collision check skipped (${e.message})`);
+    return '';
+  }
+}
 
 function resolveSyncMode() {
   if (syncModeFlag && ['commit', 'pr', 'hybrid'].includes(syncModeFlag)) return syncModeFlag;

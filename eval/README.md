@@ -13,7 +13,7 @@ See [`../context-engineering.md`](../context-engineering.md) for the principle t
 | `node eval/run.js` | Structure and script correctness (layers 1–3, incl. every `scripts/*.test.js`) | Synthetic fixtures | Before every push (must be green) |
 | `node eval/evaluate.js` | Feature cards: agent / skill / plugin behaviour on real runs | Your workspaces' run dirs | After real runs, and before every release (`--release`) |
 
-The second is described in [`cards/README.md`](cards/README.md) (ADR-006). Its `ai` checks replace the old Layer 4 (LLM judge) placeholder.
+The design behind the second — cards, levels, check types, when it runs — is explained in [`../docs/design/evaluation.md`](../docs/design/evaluation.md); the card reference is [`cards/README.md`](cards/README.md). Its `ai` checks replace the old Layer 4 (LLM judge) placeholder.
 
 ---
 

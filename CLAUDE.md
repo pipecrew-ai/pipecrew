@@ -26,7 +26,7 @@ A git-based Claude Code plugin marketplace. Users install it from GitHub and get
 | `scripts/` | Zero-dependency Node helpers + their co-located `*.test.js` |
 | `rules/` | Cross-cutting contracts every skill obeys — **`observability.md` is the checkpoint source of truth** |
 | `templates/` | JSON Schemas + block templates (e.g. `checkpoints-event.schema.json`) |
-| `eval/` | Layered regression harness (`run.js`) |
+| `eval/` | `run.js` = pre-push regression harness; `evaluate.js` + `cards/` = feature checks on real runs (see `docs/design/evaluation.md`) |
 | `docs/` | Deep references (e.g. `docs/site-view.md`) |
 | `.claude-plugin/` | Claude Code manifests (`plugin.json`, `marketplace.json`, `hooks/hooks.json`) |
 | `.cursor-plugin/` | Cursor manifests (`plugin.json`, `marketplace.json`) — thin; Cursor auto-discovers the shared `skills/` + `agents/` |

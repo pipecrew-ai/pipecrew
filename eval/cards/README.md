@@ -1,6 +1,6 @@
 # Evaluation cards
 
-Plugin-**development** tool, not a user skill (ADR-006). A card describes one **feature** of the
+Plugin-**development** tool, not a user skill. Why it is shaped this way: [`docs/design/evaluation.md`](../../docs/design/evaluation.md). A card describes one **feature** of the
 plugin: what it promises and the checks that prove it on real runs. The runner
 (`../evaluate.js`) loads every `*.card.json` here; adding a check never changes the runner.
 

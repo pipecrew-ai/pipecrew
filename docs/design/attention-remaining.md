@@ -107,13 +107,13 @@ Pass D shipped JSON migrations for `API_DESIGN`, `DATA_MODEL`, `INFRASTRUCTURE_I
 
 Without this, **we have zero empirical measurement** of whether the attention work actually reduced forgetting in practice. We assert it should help, with strong reasoning. We don't have receipts.
 
-**Scaffold already in place**: `eval/llm-judge/README.md` documents the design. Three decisions need to be made before building:
+**Superseded by ADR-006 (2026-12-03)**: LLM judgments are `ai` checks in `eval/cards/` (see `eval/cards/README.md`); the `eval/llm-judge/` scaffold was removed. The questions below still apply to those checks. Three decisions need to be made before building:
 
 1. **Judge model** — Sonnet (cheaper, faster, biased on nuance) vs. Opus (more expensive, more nuanced). Recommendation: pick one and use it for every case so scores stay comparable across runs. Don't rotate.
 2. **Run-pipeline vs. frozen-output** — Does each eval case dispatch the architect agent fresh, or judge against a frozen `actual.md` committed to the repo? Probably want both modes via a flag.
 3. **Cost cadence** — A case can be 50K–500K tokens (full pipeline run). 10 cases × Opus judge = real money. CI on every PR is not feasible; pre-release-only is. Decide cadence before wiring.
 
-**Scope when built** (per `eval/llm-judge/README.md`):
+**Original scope** (the removed `eval/llm-judge/` scaffold):
 - `eval/llm-judge/run.js` — runner
 - `eval/llm-judge/cases/{name}/{input,expected,actual}.md` — case bundles
 - `eval/llm-judge/judge-prompt.md` — rubric template
@@ -143,4 +143,4 @@ Skip **#7 (remaining block JSON migrations)** until a real consumer incident tri
 - [`attention-and-caching.md`](./attention-and-caching.md) — principle this all serves
 - [`context-engineering.md`](./context-engineering.md) — broader signal-vs-noise framing
 - [`extractor-enhancement.md`](./extractor-enhancement.md) — D1/D2/D3 pattern precedent
-- [`eval/llm-judge/README.md`](./eval/llm-judge/README.md) — Layer 4 design decisions awaiting
+- [`eval/cards/README.md`](../../eval/cards/README.md) — evaluation cards; `ai` checks replace Layer 4 (decisions awaiting

@@ -91,11 +91,12 @@ A `/deliver` run's phases group into six ordered chapters: **understand → cont
   "run_id": "2026-04-15-091234-dal",
   "workspace_slug": "dal",
   "args": "--workspace=dal --greenfield",
-  "session_id": "2ed98d97-4d59-4e46-bc11-ae9ef54e1bd2"
+  "session_id": "2ed98d97-4d59-4e46-bc11-ae9ef54e1bd2",
+  "plugin_version": "1.27.0"
 }
 ```
 
-Extra fields: `workspace_slug` (always), `args` (CLI args passed), `session_id` (the value of `$CLAUDE_CODE_SESSION_ID` — records which Claude session ran the orchestrator so orchestrator-overhead tokens can be derived from its transcript; see `orch_checkpoint` below), `claude_code_version` (if detectable). `workspace_slug` is the sentinel `_plugin-feedback` for a workspace-less `/learn` run (no workspace; run dir under `~/.claude/pipecrew/plugin-feedback/learn/`).
+Extra fields: `workspace_slug` (always), `args` (CLI args passed), `session_id` (the value of `$CLAUDE_CODE_SESSION_ID` — records which Claude session ran the orchestrator so orchestrator-overhead tokens can be derived from its transcript; see `orch_checkpoint` below), `claude_code_version` (if detectable), `plugin_version` (always: `node -p "require('{plugin_dir}/.claude-plugin/plugin.json').version"`). `workspace_slug` is the sentinel `_plugin-feedback` for a workspace-less `/learn` run (no workspace; run dir under `~/.claude/pipecrew/plugin-feedback/learn/`).
 
 #### `run_end` — last line of every log
 

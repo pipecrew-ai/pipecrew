@@ -88,6 +88,9 @@ function validate(lines) {
         sawRunStart = true;
         if (lineNo !== 1) warnings.push(`line ${lineNo}: run_start should be the first line`);
         require_(ev, ['workspace_slug'], lineNo, errors);
+        if ('plugin_version' in ev && (typeof ev.plugin_version !== 'string' || !/^\d+\.\d+\.\d+$/.test(ev.plugin_version))) {
+          errors.push(`line ${lineNo}: run_start plugin_version must be x.y.z, got ${JSON.stringify(ev.plugin_version)}`);
+        }
         break;
       case 'run_end':
         sawRunEnd = true;

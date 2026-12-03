@@ -1,134 +1,206 @@
 #!/usr/bin/env node
 /**
- * Change-evaluation runner (plugin-development tool — NOT a shipped user skill).
+ * Evaluation runner (plugin-development tool — NOT a shipped user skill). ADR-006.
  *
- * Answers, for a change to the plugin itself: is it cheaper/faster, is the output
- * still correct, did anything break? It does this by running a folder of
- * "evaluator cards" (eval/evaluators/*.js) and printing a verdict table.
- *
- * Two kinds of card (each declares its own `kind`):
- *   - `script` — pure deterministic check. Run directly here. (cost, faithfulness)
- *   - `agent`  — a quality judgment with no ground truth; the card shells out to
- *                `claude -p` itself. The runner treats it like any other card —
- *                it just calls run(ctx) and collects the result. (none yet)
- *
- * The runner is deliberately dumb: discover cards → decide which apply → run each →
- * collect → print. All real judgment lives INSIDE the cards, never here.
+ * Runs the feature cards in eval/cards/*.card.json against real run artifacts and
+ * writes one results file (eval/schemas/results.schema.json). The terminal table and
+ * the --markdown checklist are views of that file. The runner holds no feature
+ * knowledge: cards say what to check, eval/checks/{card}.js says how.
  *
  * Usage:
- *   node eval/evaluate.js --deliver-runs <parentDir> [--deliver-runs <dir> ...] \
- *        [--cutoff YYYY-MM-DD] [--only <cardName>] [--changed <file> ...]
+ *   node eval/evaluate.js --runs <dir> [--runs <dir> ...] [--since <tag>] [--release]
+ *        [--only <card>[/<check>]] [--markdown <file>] [--out <dir> | --no-write]
+ *        [--cutoff YYYY-MM-DD] [--changed <file> ...]
  *
- *   --deliver-runs  a directory that contains run subdirs (e.g. {ws}/{slug}/runs/deliver).
- *                   Repeatable — pass one per workspace.
- *   --cutoff        date that splits "before" from "after" (default: 2026-11-05, the
- *                   v1.23.0 release). Runs dated < cutoff = before, >= cutoff = after.
- *   --only          run just the named card.
- *   --changed       a changed file path (repeatable). When given, only cards whose
- *                   `watches` matches a changed file run (the always-on cards always run).
- *                   When omitted, every card runs.
+ *   --runs      a run dir, a skill dir ({ws}/runs/deliver) or a runs dir ({ws}/runs). Repeatable.
+ *               --deliver-runs is an alias.
+ *   --since     a git tag: changed files = <tag>..HEAD (decides which ai checks run).
+ *   --changed   add a changed file by hand (repeatable).
+ *   --release   run every ai check (release gate). --all is an alias.
+ *   --only      one card, or one check as card/check.
+ *   --markdown  also write the results as a checklist file.
+ *   --out       results dir (default ~/.claude/pipecrew/eval/results). Never inside the repo.
+ *   --no-write  don't write the results file.
+ *   --cutoff    before/after date for the plan-cost card (default 2026-11-05).
  *
- * Exit codes: 0 = no card returned `fail` (and none errored) · 1 = a card failed or errored
- *             · 2 = usage error.
- *
+ * Exit: 0 = no fail/error · 1 = a check failed or errored · 2 = usage or card error.
  * Zero dependencies — pure Node stdlib.
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const { spawnSync } = require('child_process');
+const { loadCards, targetLabel } = require('./lib/cards');
+const { discoverRuns, cmpVersion } = require('./lib/runs');
+const render = require('./lib/render');
+
+const REPO = path.join(__dirname, '..');
+
+function usage(msg) {
+  console.error(`evaluate: ${msg}`);
+  process.exit(2);
+}
 
 function parseArgs(argv) {
-  const out = { deliverRuns: [], changed: [] };
+  const a = { runs: [], changed: [], release: false, write: true };
+  const val = (i, flag) => {
+    if (i >= argv.length || argv[i].startsWith('--')) usage(`${flag} needs a value`);
+    return argv[i];
+  };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--deliver-runs') out.deliverRuns.push(argv[++i]);
-    else if (a === '--changed') out.changed.push(argv[++i]);
-    else if (a === '--cutoff') out.cutoff = argv[++i];
-    else if (a === '--only') out.only = argv[++i];
-    else if (a === '--evaluators-dir') out.evaluatorsDir = argv[++i];
+    const f = argv[i];
+    if (f === '--runs' || f === '--deliver-runs') a.runs.push(val(++i, f));
+    else if (f === '--changed') a.changed.push(val(++i, f).replace(/\\/g, '/'));
+    else if (f === '--since') a.since = val(++i, f);
+    else if (f === '--release' || f === '--all') a.release = true;
+    else if (f === '--only') a.only = val(++i, f);
+    else if (f === '--markdown') a.markdown = val(++i, f);
+    else if (f === '--out') a.out = val(++i, f);
+    else if (f === '--no-write') a.write = false;
+    else if (f === '--cutoff') a.cutoff = val(++i, f);
+    else if (f === '--cards-dir') a.cardsDir = val(++i, f);
+    else if (f === '--checks-dir') a.checksDir = val(++i, f);
+    else if (f === '--plugin-dir') a.pluginDir = val(++i, f);
+    else if (f === '--json') a.json = true;
+    else usage(`unknown flag ${f}`);
   }
-  return out;
+  return a;
 }
 
-const args = parseArgs(process.argv.slice(2));
-const evaluatorsDir = args.evaluatorsDir || path.join(__dirname, 'evaluators');
-const cutoff = args.cutoff || '2026-11-05';
-
-// ---- resolve run dirs from the --deliver-runs parents ----
-const runDirs = [];
-for (const parent of args.deliverRuns) {
-  let entries;
-  try {
-    entries = fs.readdirSync(parent, { withFileTypes: true });
-  } catch (e) {
-    console.error(`evaluate: cannot read --deliver-runs ${parent} (${e.message})`);
-    process.exit(2);
-  }
-  for (const e of entries) {
-    if (!e.isDirectory()) continue;
-    const dir = path.join(parent, e.name);
-    if (fs.existsSync(path.join(dir, 'checkpoints.jsonl'))) runDirs.push(dir);
-  }
+function git(dir, args) {
+  const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
+  return { ok: r.status === 0, out: (r.stdout || '').trim() };
 }
 
-// ---- load cards ----
-function loadCards() {
-  let files;
-  try {
-    files = fs.readdirSync(evaluatorsDir).filter(f => f.endsWith('.js') && !f.endsWith('.test.js'));
-  } catch (e) {
-    console.error(`evaluate: cannot read evaluators dir ${evaluatorsDir} (${e.message})`);
-    process.exit(2);
-  }
-  const cards = [];
-  for (const f of files) {
-    const card = require(path.join(evaluatorsDir, f));
-    if (!card || !card.name || !card.kind || typeof card.run !== 'function') {
-      console.error(`evaluate: ${f} is not a valid card (needs name, kind, run())`);
-      process.exit(2);
+function insideRepo(p) {
+  const rel = path.relative(path.resolve(REPO), path.resolve(p));
+  return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+function globToRegex(g) {
+  const esc = g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*');
+  return new RegExp(`^${esc}$`);
+}
+
+function featureChanged(card, changed) {
+  const pats = (card.related || []).map(globToRegex);
+  return changed.some(f => pats.some(re => re.test(f)));
+}
+
+/** Runs a check may read, after skill + version gating. null = the check needs no runs. */
+function runsFor(check, runs) {
+  const skill = check.reads || (check.level === 'skill' ? check.skill : null);
+  if (!skill) return null;
+  let rs = runs.filter(r => r.skill === skill);
+  if (check.since) rs = rs.filter(r => r.pluginVersion && cmpVersion(r.pluginVersion, check.since) >= 0);
+  return { skill, runs: rs };
+}
+
+async function evaluateCheck(card, check, ctx) {
+  if (check.type === 'ai') {
+    if (!ctx.release && !featureChanged(card, ctx.changed)) {
+      return { verdict: 'skip', summary: 'feature unchanged', reason: 'ai check runs when a related file changed, or with --release' };
     }
-    cards.push(card);
+    return { verdict: 'skip', summary: 'ai checks not built yet', reason: 'ai checks arrive in slice 2' };
   }
-  return cards;
+  const sel = runsFor(check, ctx.runs);
+  if (sel && !sel.runs.length) {
+    const since = check.since ? ` at plugin ≥ ${check.since}` : '';
+    return { verdict: 'skip', summary: `no ${sel.skill} runs${since}`, reason: `no ${sel.skill} runs${since}` };
+  }
+  return check.fn(sel ? sel.runs : [], { pluginDir: ctx.pluginDir, cutoff: ctx.cutoff, allRuns: ctx.runs, card, check });
 }
 
-function applies(card) {
-  if (args.only) return card.name === args.only;
-  if (!args.changed.length) return true; // no change context → run everything
-  const watches = card.watches || [];
-  if (watches.includes('**')) return true; // always-on
-  return args.changed.some(c => watches.some(w => c.includes(w)));
-}
-
-// ---- run ----
 (async () => {
-  const cards = loadCards().filter(applies);
-  const ctx = { runDirs, cutoff, pluginDir: path.join(__dirname, '..'), args };
+  const args = parseArgs(process.argv.slice(2));
+  const pluginDir = path.resolve(args.pluginDir || REPO);
+  const cardsDir = args.cardsDir || path.join(__dirname, 'cards');
+  const checksDir = args.checksDir || path.join(__dirname, 'checks');
+
+  const outDir = args.out || path.join(os.homedir(), '.claude', 'pipecrew', 'eval', 'results');
+  if (args.write && insideRepo(outDir)) usage(`--out ${outDir} is inside the plugin repo; results hold local paths — write them elsewhere`);
+  if (args.markdown && insideRepo(args.markdown)) usage(`--markdown ${args.markdown} is inside the plugin repo; write it elsewhere`);
+
+  // Cards
+  const { cards, errors } = loadCards(cardsDir, checksDir);
+  if (errors.length) {
+    console.error('evaluate: invalid cards:');
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(2);
+  }
+  let selected = cards.flatMap(card => card.checks.map(check => ({ card, check })));
+  if (args.only) {
+    const [cid, chk] = args.only.split('/');
+    selected = selected.filter(s => s.card.id === cid && (!chk || s.check.id === chk));
+    if (!selected.length) usage(`--only ${args.only} matches no card/check`);
+  }
+
+  // Runs
+  let discovered;
+  try { discovered = discoverRuns(args.runs); } catch (e) { usage(e.message); }
+
+  // Changed files
+  const changed = [...args.changed];
+  if (args.since) {
+    if (!git(pluginDir, ['rev-parse', '--verify', '--quiet', `${args.since}^{commit}`]).ok) usage(`--since ${args.since}: unknown tag or ref`);
+    const d = git(pluginDir, ['diff', '--name-only', `${args.since}..HEAD`]);
+    if (d.ok && d.out) changed.push(...d.out.split(/\r?\n/));
+  }
+
+  const ctx = { runs: discovered.runs, changed, release: args.release, pluginDir, cutoff: args.cutoff || '2026-11-05' };
+
+  // Evaluate
   const results = [];
-
-  for (const card of cards) {
+  for (const { card, check } of selected) {
+    let r;
     try {
-      const r = await card.run(ctx);
-      results.push({ name: card.name, kind: card.kind, ...r });
+      r = await evaluateCheck(card, check, ctx);
     } catch (e) {
-      results.push({ name: card.name, kind: card.kind, verdict: 'error', summary: e.message });
+      r = { verdict: 'error', summary: 'check threw', reason: e.message };
     }
+    if (!r || !['pass', 'warn', 'fail', 'info', 'skip'].includes(r.verdict) && r.verdict !== 'error') {
+      r = { verdict: 'error', summary: 'check returned no valid verdict', reason: `got ${JSON.stringify(r && r.verdict)}` };
+    }
+    const needsReason = ['warn', 'fail', 'skip', 'error'].includes(r.verdict);
+    results.push({
+      card: card.id,
+      card_title: card.title,
+      promise: card.promise,
+      check: check.id,
+      level: check.level,
+      target: targetLabel(check),
+      type: check.type,
+      pass_when: check.pass_when,
+      verdict: r.verdict,
+      summary: r.summary || '',
+      reason: needsReason ? (r.reason || r.summary || r.verdict) : (r.reason || null),
+      evidence: Array.isArray(r.evidence) ? r.evidence.map(String) : [],
+    });
   }
 
-  // ---- print ----
-  const pad = (s, n) => (s + ' '.repeat(n)).slice(0, n);
-  const ICON = { pass: 'ok ', warn: 'warn', fail: 'FAIL', info: 'info', skip: 'skip', error: 'ERR ' };
-  console.log('');
-  console.log(`Change evaluation — ${cards.length} card(s), ${runDirs.length} run(s), cutoff ${cutoff}`);
-  console.log('─'.repeat(72));
-  console.log(`${pad('Evaluator', 26)}${pad('Verdict', 8)}Summary`);
-  console.log('─'.repeat(72));
-  for (const r of results) {
-    console.log(`${pad(r.name, 26)}${pad(ICON[r.verdict] || r.verdict, 8)}${r.summary || ''}`);
-    if (r.detail) for (const line of String(r.detail).split('\n')) console.log(`${' '.repeat(34)}${line}`);
-  }
-  console.log('─'.repeat(72));
+  let pluginVersion = null;
+  try { pluginVersion = JSON.parse(fs.readFileSync(path.join(pluginDir, '.claude-plugin', 'plugin.json'), 'utf8')).version; } catch { /* none */ }
 
-  const bad = results.some(r => r.verdict === 'fail' || r.verdict === 'error');
-  process.exit(bad ? 1 : 0);
+  const res = {
+    date: new Date().toISOString(),
+    plugin_version: pluginVersion,
+    since: args.since || null,
+    runs: discovered.runs.map(r => ({ id: r.id, skill: r.skill, workspace: path.basename(r.workspaceDir), plugin_version: r.pluginVersion })),
+    ignored_runs: discovered.ignored,
+    results,
+  };
+
+  let file = null;
+  if (args.write) {
+    fs.mkdirSync(outDir, { recursive: true });
+    const stamp = res.date.replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const name = `${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}-${stamp.slice(9, 15)}.json`;
+    file = path.join(outDir, name);
+    fs.writeFileSync(file, JSON.stringify(res, null, 2) + '\n');
+  }
+  if (args.markdown) fs.writeFileSync(args.markdown, render.markdown(res));
+
+  console.log(args.json ? JSON.stringify(res, null, 2) : render.terminal(res, { file }));
+  process.exit(results.some(r => r.verdict === 'fail' || r.verdict === 'error') ? 1 : 0);
 })();

@@ -320,5 +320,15 @@ test('resume phase_start may carry session_id; it must be a non-empty string', (
   assert(hasErr(validate(toLines(bad)), 'phase_start session_id must be a non-empty string'));
 });
 
+test('run_start plugin_version: optional, must be x.y.z when present', () => {
+  const ok = JSON.parse(JSON.stringify(baseRun));
+  ok[0].plugin_version = '1.27.0';
+  assert(!validate(toLines(ok)).errors.some(e => e.includes('plugin_version')));
+  assert(!validate(toLines(baseRun)).errors.some(e => e.includes('plugin_version')), 'missing must be fine');
+  const bad = JSON.parse(JSON.stringify(baseRun));
+  bad[0].plugin_version = 'v1.27';
+  assert(hasErr(validate(toLines(bad)), 'run_start plugin_version must be x.y.z'));
+});
+
 console.log(`\n${passed} passed, ${failed} failed\n`);
 process.exit(failed ? 1 : 0);

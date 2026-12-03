@@ -6,6 +6,15 @@ This complements the `scripts/*.test.js` unit tests (which cover individual scri
 
 See [`../context-engineering.md`](../context-engineering.md) for the principle this exists to defend.
 
+## Two runners
+
+| Runner | What it checks | Data | When |
+|---|---|---|---|
+| `node eval/run.js` | Structure and script correctness (layers 1–3, incl. every `scripts/*.test.js`) | Synthetic fixtures | Before every push (must be green) |
+| `node eval/evaluate.js` | Feature cards: agent / skill / plugin behaviour on real runs | Your workspaces' run dirs | After real runs, and before every release (`--release`) |
+
+The second is described in [`cards/README.md`](cards/README.md) (ADR-006). Its `ai` checks replace the old Layer 4 (LLM judge) placeholder.
+
 ---
 
 ## Run it
@@ -27,9 +36,8 @@ Exit code is `0` if every test passed, non-zero otherwise. CI-friendly.
 | **1. Static** | Templates parse; cross-references resolve; format invariants hold | None | Free | Sub-second |
 | **2. Script behavior** | `extract-block.js`, `validate-claude-md.js`, `validate-checkpoints.js` work correctly across happy + error paths | None | Free | Seconds |
 | **3. Pipeline integration** | Phase scripts produce expected artifacts when given fixed inputs | None (uses frozen fixtures) | Free | Seconds |
-| **4. LLM-judge faithfulness** | Given a fixed feature brief, does the pipeline output satisfy the spec? | **Yes** | $$ | Minutes per case |
 
-Layers 1 and 2 run by default and on every contributor's machine. Layer 3 is scaffolded with one example and meant to grow as new structural contracts ship. **Layer 4 is documented in `llm-judge/README.md` but not run by default** — it requires an API key, a judge-model choice, and a deliberate cost budget.
+Layers 1 and 2 run by default and on every contributor's machine. Layer 3 is scaffolded with one example and meant to grow as new structural contracts ship. Judgments that need an LLM live in `evaluate.js` cards (`type: "ai"`), not here.
 
 ---
 
@@ -44,8 +52,12 @@ eval/
 │   ├── 02-script-refs-resolve.js  (Layer 1) {plugin_dir}/scripts/X.js refs point to real files
 │   ├── 03-template-refs-resolve.js (Layer 1) templates/blocks/X.example.json refs are real
 │   └── 04-co-located-tests.js     (Layer 2) aggregates scripts/*.test.js
-└── llm-judge/                     Layer 4 scaffold (not yet wired)
-    └── README.md                  what it would do, how to add cases when ready
+├── evaluate.js                    feature-card runner (real runs) — see cards/README.md
+├── evaluate.test.js
+├── cards/                         one {feature}.card.json per plugin feature
+├── checks/                        script-check functions, one file per card
+├── lib/                           card validator, run discovery, views
+└── schemas/                       card + results JSON Schemas
 ```
 
 ---
@@ -57,7 +69,7 @@ Pick the layer it belongs to:
 - **Layer 1** if it's a static structural check (no script execution, no fixtures beyond literals): drop a `NN-name.js` file in `tests/` whose top has a `LAYER = 1` constant. The runner reads it.
 - **Layer 2** if it exercises a script's behavior with synthesized fixtures: prefer co-locating with the script as `scripts/X.test.js` (matches existing convention). The runner aggregates these via `04-co-located-tests.js`.
 - **Layer 3** if it produces or validates a pipeline artifact: drop in `tests/`, set `LAYER = 3`, document the fixture provenance in a comment.
-- **Layer 4** if it requires a judge LLM call: add to `llm-judge/cases/` once that layer is built.
+- **Real-run behaviour** (did an agent / skill / plugin promise hold on a real run?): add a check to a card in `cards/` instead.
 
 ### Test file contract
 

@@ -1,13 +1,19 @@
 #!/usr/bin/env node
 /**
- * Unit tests for the change-evaluation runner + the two starter cards.
- * Zero deps: run with `node eval/evaluate.test.js`.
+ * Tests for the evaluation runner (eval/evaluate.js), the card validator
+ * (eval/lib/cards.js) and the shipped cards' check functions (eval/checks/*.js).
+ * Zero deps: node eval/evaluate.test.js
  */
 
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { validateCard, loadCards } = require('./lib/cards');
+const { cmpVersion } = require('./lib/runs');
+const { judgeTotals, judgeSessions, judgeStale } = require('./checks/token-report-per-run');
+const { judgeCoverage } = require('./checks/context-refresh-coverage');
+const { judgeAll } = require('./checks/memory-numbers');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluate-test-'));
@@ -18,119 +24,294 @@ function test(name, fn) {
   catch (e) { console.error(`  FAIL ${name}\n       ${e.message}`); failed++; }
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
+let n = 0;
+const dir = name => { const d = path.join(TMP, `${name}-${n++}`); fs.mkdirSync(d, { recursive: true }); return d; };
 
-let counter = 0;
+// ---------- fixtures ----------
 
-// Build a fake deliver run under a "deliver" parent dir.
-function makeRun(parent, id, { persistTokens, persistMs, persistTools, tasks, reqIndex, reqMd, taskBodies }) {
-  const dir = path.join(parent, id);
-  fs.mkdirSync(path.join(dir, 'outputs', 'blocks'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'tasks'), { recursive: true });
+const goodCheck = { id: 'c1', level: 'skill', skill: 'deliver', type: 'script', pass_when: 'ok', script: 'fnA' };
+const goodCard = { id: 'feat', title: 'Feat', promise: 'Works.', related: ['agents/x.md'], checks: [goodCheck] };
 
-  const checkpoints = [
-    JSON.stringify({ event: 'run_start', run_id: id }),
-    JSON.stringify({ event: 'agent_end', stage: 'plan-persist', agent_type: 'task-planner', total_tokens: persistTokens, duration_ms: persistMs, tool_uses: persistTools, status: 'ok' }),
-  ].join('\n');
-  fs.writeFileSync(path.join(dir, 'checkpoints.jsonl'), checkpoints);
-
-  if (reqIndex) fs.writeFileSync(path.join(dir, 'outputs', 'blocks', 'requirements-index.json'), JSON.stringify(reqIndex));
-  if (reqMd) fs.writeFileSync(path.join(dir, 'outputs', 'phase-1-requirements.md'), reqMd);
-
-  for (let i = 0; i < tasks; i++) {
-    const body = (taskBodies && taskBodies[i]) || `## Functional requirements to enforce\n- **FR-1**: body one.`;
-    const refs = (taskBodies && taskBodies[`refs${i}`]) || 'FR-1';
-    fs.writeFileSync(path.join(dir, 'tasks', `t${i}.md`),
-      `---\nid: t${i}\nphase: "4.5"\nrequirement_refs: "${refs}"\n---\n\n${body}\n`);
-  }
-  return dir;
+function makeRun(parent, id, { skill = 'deliver', version, ts, finished = true, sessions = ['s1'], extra = [] } = {}) {
+  const d = path.join(parent, id);
+  fs.mkdirSync(path.join(d, 'tasks'), { recursive: true });
+  const start = { event: 'run_start', ts: ts || `${id.slice(0, 10)}T10:00:00Z`, skill, run_id: id, workspace_slug: 'w', session_id: sessions[0] };
+  if (version) start.plugin_version = version;
+  const lines = [start, ...sessions.slice(1).map(s => ({ event: 'phase_start', phase: '2', session_id: s })), ...extra];
+  if (finished) lines.push({ event: 'run_end', status: 'completed', duration_ms: 1 });
+  fs.writeFileSync(path.join(d, 'checkpoints.jsonl'), lines.map(l => JSON.stringify(l)).join('\n'));
+  return d;
 }
 
-function run(parent, extra = []) {
-  const r = spawnSync('node', [RUNNER, '--deliver-runs', parent, ...extra], { encoding: 'utf8' });
+/** A cards dir + checks dir holding the given cards and a probe module per card. */
+function fixtureCards(cards) {
+  const root = dir('cards');
+  fs.mkdirSync(path.join(root, 'cards'));
+  fs.mkdirSync(path.join(root, 'checks'));
+  for (const c of cards) {
+    fs.writeFileSync(path.join(root, 'cards', `${c.id}.card.json`), JSON.stringify(c));
+    // Each probe reports how many runs it got.
+    const fns = c.checks.filter(k => k.type === 'script').map(k =>
+      `exports.${k.script} = async (runs) => ({ verdict: 'pass', summary: 'got ' + runs.length + ' run(s): ' + runs.map(r => r.id).join(',') });`);
+    fs.writeFileSync(path.join(root, 'checks', `${c.id}.js`), fns.join('\n'));
+  }
+  return { cardsDir: path.join(root, 'cards'), checksDir: path.join(root, 'checks') };
+}
+
+function run(args, fx) {
+  const extra = fx ? ['--cards-dir', fx.cardsDir, '--checks-dir', fx.checksDir] : [];
+  const r = spawnSync(process.execPath, [RUNNER, ...extra, ...args], { encoding: 'utf8' });
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
+const json = r => JSON.parse(r.out);
 
-const REQ_INDEX = { requirements: [{ id: 'FR-1', summary: 's' }, { id: 'FR-2', summary: 's' }], edge_cases: [] };
-const REQ_MD = '## Functional Requirements\n- FR-1: body one is here.\n- FR-2: body two is here.\n';
+// ---------- card validation ----------
 
-// -------- cost card --------
-
-test('cost card: before/after split by cutoff, per-task normalization', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  // 1 old run: 8000 tok / 4 tasks = 2000/task
-  makeRun(parent, '2026-09-01-120000-old', { persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 4, reqIndex: REQ_INDEX, reqMd: REQ_MD });
-  // 1 new run: 1000 tok / 2 tasks = 500/task
-  makeRun(parent, '2026-11-10-120000-new', { persistTokens: 1000, persistMs: 6000, persistTools: 2, tasks: 2, reqIndex: REQ_INDEX, reqMd: REQ_MD });
-  const r = run(parent, ['--cutoff', '2026-11-05']);
-  assert(r.code === 0, `exit ${r.code}; ${r.err}`);
-  assert(/2000 → 500 tok\/task/.test(r.out), `expected before/after delta; got:\n${r.out}`);
-  assert(/cheaper/.test(r.out), 'expected cheaper verdict');
+test('validator: a good card has no errors', () => {
+  assert(validateCard(goodCard, 'feat').length === 0, validateCard(goodCard, 'feat').join('; '));
 });
 
-test('cost card: baseline only when no after runs', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  makeRun(parent, '2026-09-01-120000-old', { persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 4, reqIndex: REQ_INDEX, reqMd: REQ_MD });
-  const r = run(parent, ['--cutoff', '2026-11-05', '--only', 'cost']);
-  assert(r.code === 0, `exit ${r.code}; ${r.err}`);
-  assert(/baseline 2000 tok\/task/.test(r.out), `expected baseline; got:\n${r.out}`);
-  assert(/no "after" runs yet/.test(r.out));
-});
-
-// -------- faithfulness card --------
-
-test('faithfulness: pass when task files match source', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  makeRun(parent, '2026-09-01-120000-faithful', {
-    persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 1, reqIndex: REQ_INDEX, reqMd: REQ_MD,
-    taskBodies: { 0: '## Functional requirements to enforce\n- **FR-1**: body one is here.', refs0: 'FR-1' },
+const bad = [
+  ['missing promise', c => { delete c.promise; }, 'missing "promise"'],
+  ['unknown card field', c => { c.owner = 'x'; }, 'unknown field "owner"'],
+  ['id not kebab-case', c => { c.id = 'Feat_1'; }, 'kebab-case'],
+  ['id differs from file name', c => { c.id = 'other'; }, 'must equal the file name'],
+  ['empty checks', c => { c.checks = []; }, 'non-empty list'],
+  ['bad level', c => { c.checks[0].level = 'script'; }, 'level "script"'],
+  ['skill level without skill', c => { delete c.checks[0].skill; }, 'needs "skill"'],
+  ['agent level without agent', c => { c.checks[0].level = 'agent'; delete c.checks[0].skill; }, 'needs "agent"'],
+  ['plugin level, bad promise', c => { c.checks[0].level = 'plugin'; delete c.checks[0].skill; c.checks[0].promise = 'speed'; }, 'promise "speed"'],
+  ['phase on a non-skill level', c => { c.checks[0].level = 'plugin'; delete c.checks[0].skill; c.checks[0].promise = 'cost'; c.checks[0].phase = '7'; }, '"phase" only applies'],
+  ['bad type', c => { c.checks[0].type = 'code'; }, 'type "code"'],
+  ['script check without script', c => { delete c.checks[0].script; }, 'needs "script"'],
+  ['script check with evidence', c => { c.checks[0].evidence = ['report.md']; }, '"evidence" only applies'],
+  ['ai check without evidence', c => { c.checks[0].type = 'ai'; delete c.checks[0].script; }, 'needs "evidence"'],
+  ['ai check with script', c => { c.checks[0].type = 'ai'; c.checks[0].evidence = ['report.md']; }, '"script" only applies'],
+  ['bad since', c => { c.checks[0].since = 'v1.2'; }, 'since "v1.2"'],
+  ['duplicate check id', c => { c.checks.push({ ...c.checks[0] }); }, 'duplicate check id'],
+  ['unknown check field', c => { c.checks[0].title = 'x'; }, 'unknown field "title"'],
+];
+for (const [name, mutate, expect] of bad) {
+  test(`validator: ${name}`, () => {
+    const c = JSON.parse(JSON.stringify(goodCard));
+    mutate(c);
+    const errs = validateCard(c, 'feat');
+    assert(errs.some(e => e.includes(expect)), `expected "${expect}", got: ${errs.join('; ') || 'no errors'}`);
   });
-  const r = run(parent, ['--only', 'task-file-faithfulness']);
-  assert(r.code === 0, `exit ${r.code}; ${r.err}`);
-  assert(/faithful — 0 drift/.test(r.out), `expected pass; got:\n${r.out}`);
+}
+
+test('validator: the shipped cards all load', () => {
+  const { cards, errors } = loadCards(path.join(__dirname, 'cards'), path.join(__dirname, 'checks'));
+  assert(!errors.length, errors.join('; '));
+  assert(cards.length >= 5, `expected ≥5 cards, got ${cards.length}`);
 });
 
-test('faithfulness: warns on dropped id, invented id, and paraphrase', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  makeRun(parent, '2026-09-01-120000-drifty', {
-    persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 1, reqIndex: REQ_INDEX, reqMd: REQ_MD,
-    taskBodies: {
-      // refs say FR-1,FR-2 but section only mentions FR-2 (dropped FR-1 → completeness),
-      // mentions FR-9 (not in index → validity), and FR-2 body is reworded (fidelity).
-      0: '## Functional requirements to enforce\n- **FR-2**: totally different wording.\n- **FR-9**: bonus.',
-      refs0: 'FR-1, FR-2',
-    },
-  });
-  const r = run(parent, ['--only', 'task-file-faithfulness']);
-  assert(r.code === 0, `exit ${r.code}; ${r.err}`); // warn is not a hard fail
-  assert(/drift finding/.test(r.out), `expected warn with findings; got:\n${r.out}`);
+test('runner: invalid cards → exit 2, every problem listed', () => {
+  const fx = fixtureCards([goodCard]);
+  fs.writeFileSync(path.join(fx.cardsDir, 'broken.card.json'), '{ not json');
+  const c2 = { ...goodCard, id: 'nofn', checks: [{ ...goodCheck, script: 'missingFn' }] };
+  fs.writeFileSync(path.join(fx.cardsDir, 'nofn.card.json'), JSON.stringify(c2));
+  fs.writeFileSync(path.join(fx.checksDir, 'nofn.js'), 'exports.other = () => {};');
+  const r = run(['--no-write'], fx);
+  assert(r.code === 2, `exit ${r.code}`);
+  assert(/broken\.card\.json: not valid JSON/.test(r.err), r.err);
+  assert(/exports no function "missingFn"/.test(r.err), r.err);
 });
 
-// -------- runner mechanics --------
+// ---------- runs, gating ----------
 
-test('runner: --only selects a single card', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  makeRun(parent, '2026-09-01-120000-x', { persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 2, reqIndex: REQ_INDEX, reqMd: REQ_MD });
-  const r = run(parent, ['--only', 'cost']);
-  assert(/1 card\(s\)/.test(r.out), `expected 1 card; got:\n${r.out}`);
-  assert(!/faithfulness/.test(r.out), 'faithfulness should not run under --only cost');
+test('runs: discovered from a runs dir, a skill dir and a run dir, de-duplicated', () => {
+  const ws = dir('ws');
+  const deliver = path.join(ws, 'runs', 'deliver');
+  fs.mkdirSync(deliver, { recursive: true });
+  const r1 = makeRun(deliver, '2026-12-01-100000-a');
+  makeRun(deliver, '2026-12-02-100000-b');
+  const learn = path.join(ws, 'runs', 'learn');
+  fs.mkdirSync(learn, { recursive: true });
+  makeRun(learn, '2026-12-02-100000-l', { skill: 'learn' });
+  fs.mkdirSync(path.join(deliver, 'broken'));
+  fs.writeFileSync(path.join(deliver, 'broken', 'checkpoints.jsonl'), '{"event":"phase_start"}');
+  const fx = fixtureCards([goodCard]);
+  const res = json(run(['--no-write', '--json', '--runs', path.join(ws, 'runs'), '--runs', deliver, '--runs', r1], fx));
+  assert(res.runs.length === 3, `expected 3 runs, got ${res.runs.length}`);
+  assert(res.ignored_runs === 1, `expected 1 ignored, got ${res.ignored_runs}`);
+  assert(res.runs[0].workspace === path.basename(ws), `workspace ${res.runs[0].workspace}`);
+  assert(/got 2 run\(s\): 2026-12-02-100000-b,2026-12-01-100000-a/.test(res.results[0].summary), `newest first, deliver only: ${res.results[0].summary}`);
 });
 
-test('runner: --changed gates targeted cards, always-on still runs', () => {
-  const parent = path.join(TMP, `d${counter++}`);
-  fs.mkdirSync(parent, { recursive: true });
-  makeRun(parent, '2026-09-01-120000-y', { persistTokens: 8000, persistMs: 40000, persistTools: 8, tasks: 2, reqIndex: REQ_INDEX, reqMd: REQ_MD });
-  // change touches an unrelated file: cost (always-on) runs, faithfulness (watches task-planner) does not.
-  const r = run(parent, ['--changed', 'skills/review/SKILL.md']);
-  assert(/cost/.test(r.out), 'always-on cost should run');
-  assert(!/task-file-faithfulness/.test(r.out), 'faithfulness should be gated out');
-  // change touches the task-planner: faithfulness runs too.
-  const r2 = run(parent, ['--changed', 'agents/task-planner.md']);
-  assert(/task-file-faithfulness/.test(r2.out), 'faithfulness should run when task-planner changes');
+test('gating: since keeps only runs at that plugin version or later', () => {
+  const p = dir('runs');
+  makeRun(p, '2026-12-01-100000-old', { version: '1.26.1' });
+  makeRun(p, '2026-12-02-100000-new', { version: '1.27.0' });
+  makeRun(p, '2026-12-03-100000-none');
+  const fx = fixtureCards([{ ...goodCard, checks: [{ ...goodCheck, since: '1.26.2' }] }]);
+  const res = json(run(['--no-write', '--json', '--runs', p], fx));
+  assert(/got 1 run\(s\): 2026-12-02-100000-new/.test(res.results[0].summary), res.results[0].summary);
+});
+
+test('gating: no eligible runs → skip with reason, function not called', () => {
+  const p = dir('runs');
+  makeRun(p, '2026-12-01-100000-old', { version: '1.20.0' });
+  const fx = fixtureCards([{ ...goodCard, checks: [{ ...goodCheck, since: '1.26.2' }] }]);
+  const res = json(run(['--no-write', '--json', '--runs', p], fx));
+  const r = res.results[0];
+  assert(r.verdict === 'skip' && /no deliver runs at plugin ≥ 1\.26\.2/.test(r.reason), JSON.stringify(r));
+});
+
+test('gating: reads picks another skill; plugin level without reads gets no runs', () => {
+  const p = dir('runs');
+  makeRun(p, '2026-12-01-100000-l', { skill: 'learn' });
+  const card = { ...goodCard, checks: [
+    { id: 'reads-learn', level: 'agent', agent: 'feedback-learner', reads: 'learn', type: 'script', pass_when: 'x', script: 'a' },
+    { id: 'no-runs', level: 'plugin', promise: 'safety', type: 'script', pass_when: 'x', script: 'b' },
+  ] };
+  const res = json(run(['--no-write', '--json', '--runs', p], fixtureCards([card])));
+  assert(/got 1 run/.test(res.results[0].summary), res.results[0].summary);
+  assert(/got 0 run/.test(res.results[1].summary), res.results[1].summary);
+});
+
+test('ai checks: skipped when the feature is unchanged; slice-1 skip when it changed or --release', () => {
+  const card = { ...goodCard, related: ['agents/reporter.md', 'skills/deliver/**'], checks: [
+    { id: 'judged', level: 'agent', agent: 'reporter', type: 'ai', pass_when: 'clear', evidence: ['report.md'] },
+  ] };
+  const fx = fixtureCards([card]);
+  const r1 = json(run(['--no-write', '--json', '--changed', 'agents/other.md'], fx)).results[0];
+  assert(r1.verdict === 'skip' && r1.summary === 'feature unchanged', JSON.stringify(r1));
+  const r2 = json(run(['--no-write', '--json', '--changed', 'skills/deliver/phases/x.md'], fx)).results[0];
+  assert(r2.verdict === 'skip' && /slice 2/.test(r2.reason), JSON.stringify(r2));
+  const r3 = json(run(['--no-write', '--json', '--release'], fx)).results[0];
+  assert(/slice 2/.test(r3.reason), JSON.stringify(r3));
+});
+
+test('--only selects a card or one check; unknown → exit 2', () => {
+  const card = { ...goodCard, checks: [goodCheck, { ...goodCheck, id: 'c2', script: 'fnB' }] };
+  const fx = fixtureCards([card, { ...goodCard, id: 'other' }]);
+  assert(json(run(['--no-write', '--json', '--only', 'feat'], fx)).results.length === 2);
+  const one = json(run(['--no-write', '--json', '--only', 'feat/c2'], fx)).results;
+  assert(one.length === 1 && one[0].check === 'c2', JSON.stringify(one));
+  assert(run(['--no-write', '--only', 'nope'], fx).code === 2);
+});
+
+test('--since with an unknown tag → exit 2', () => {
+  const r = run(['--no-write', '--since', 'v0.0.0-does-not-exist'], fixtureCards([goodCard]));
+  assert(r.code === 2 && /unknown tag/.test(r.err), r.err);
+});
+
+// ---------- output ----------
+
+test('output: results file + markdown; refuses to write inside the repo', () => {
+  const fx = fixtureCards([goodCard]);
+  const out = dir('out');
+  const md = path.join(out, 'eval.md');
+  const r = run(['--out', out, '--markdown', md], fx);
+  assert(r.code === 0, r.err);
+  const files = fs.readdirSync(out).filter(f => f.endsWith('.json'));
+  assert(files.length === 1, `expected 1 results file, got ${files}`);
+  const res = JSON.parse(fs.readFileSync(path.join(out, files[0]), 'utf8'));
+  for (const k of ['date', 'plugin_version', 'since', 'runs', 'ignored_runs', 'results']) assert(k in res, `results missing ${k}`);
+  const text = fs.readFileSync(md, 'utf8');
+  assert(/^# Evaluation/.test(text) && /## Feat/.test(text) && /\| c1 \| skill · deliver \| script \|/.test(text) && /## Findings/.test(text), text);
+  assert(run(['--out', path.join(__dirname, 'tmp-out')], fx).code === 2, 'must refuse --out inside the repo');
+  assert(!fs.existsSync(path.join(__dirname, 'tmp-out')), 'nothing written inside the repo');
+});
+
+test('exit codes: a failing check → 1; a throwing check → error row, others still run', () => {
+  const card = { ...goodCard, checks: [{ ...goodCheck, id: 'boom', script: 'boom' }, { ...goodCheck, id: 'bad', script: 'bad' }, goodCheck] };
+  const fx = fixtureCards([card]);
+  fs.writeFileSync(path.join(fx.checksDir, 'feat.js'), [
+    "exports.boom = async () => { throw new Error('kaput'); };",
+    "exports.bad = async () => ({ verdict: 'fail', summary: 'broken', reason: 'because' });",
+    "exports.fnA = async () => ({ verdict: 'pass', summary: 'fine' });",
+  ].join('\n'));
+  const p = dir('runs');
+  makeRun(p, '2026-12-01-100000-a');
+  const r = run(['--no-write', '--json', '--runs', p], fx);
+  assert(r.code === 1, `exit ${r.code}`);
+  const res = json(r).results;
+  assert(res[0].verdict === 'error' && res[0].reason === 'kaput', JSON.stringify(res[0]));
+  assert(res[1].verdict === 'fail' && res[2].verdict === 'pass');
+});
+
+// ---------- check functions (offline) ----------
+
+test('totals-differ: pass on different totals; fail on equal totals or a wrong window', () => {
+  const it = (id, total, ws = '2026-12-01T10:00:00Z') => ({ id, total, windowStart: ws, runTs: '2026-12-01T10:00:00Z' });
+  assert(judgeTotals([it('a', 10), it('b', 20)]).verdict === 'pass');
+  assert(judgeTotals([it('a', 10), it('b', 10)]).verdict === 'fail');
+  assert(judgeTotals([it('a', 10, '2026-11-01T00:00:00Z'), it('b', 20)]).verdict === 'fail');
+});
+
+test('resumed-sessions and stale-cache-flagged judges', () => {
+  assert(judgeSessions('r', 2, 2).verdict === 'pass');
+  assert(judgeSessions('r', 2, 1).verdict === 'fail');
+  assert(judgeStale('r', '2026-11-29T20:16:10Z', { lastComputedDate: '2026-11-08', stale: true }).verdict === 'pass');
+  assert(judgeStale('r', '2026-11-29T20:16:10Z', { lastComputedDate: '2026-11-08', stale: false }).verdict === 'fail');
+  assert(judgeStale('r', '2026-11-29T20:16:10Z', { lastComputedDate: '2026-11-30', stale: false }).verdict === 'pass');
+  assert(judgeStale('r', '2026-11-29T20:16:10Z', null).verdict === 'skip');
+});
+
+test('changed-repos-refreshed judge: exit 0 pass; exit 3 pass only when listed as deferred', () => {
+  const j = { repos: [{ repo: 'web', action: 'refresh', refreshed: false }, { repo: 'api', action: 'refresh', refreshed: true }] };
+  assert(judgeCoverage('r', 0, j, '').verdict === 'pass');
+  assert(judgeCoverage('r', 3, j, '# R\n\n## Deferred: context refresh not done\n- web — run /context-refresh\n').verdict === 'pass');
+  const f = judgeCoverage('r', 3, j, '# R\n\n## Deferred: context refresh not done\n- other\n\n## Next\n- web\n');
+  assert(f.verdict === 'fail' && /web/.test(f.reason), JSON.stringify(f));
+});
+
+test('next-above-open-prs judge: pass, collision, degraded', () => {
+  const pr = { number: 32, claims: { adr: [], pattern: [{ num: 24 }], gap: [{ num: 19 }, { num: 21 }] } };
+  assert(judgeAll([{ name: 'w', json: { next: { adr: 15, pattern: 25, gap: 22 }, open_prs: [pr] } }]).verdict === 'pass');
+  const f = judgeAll([{ name: 'w', json: { next: { adr: 15, pattern: 24, gap: 22 }, open_prs: [pr] } }]);
+  assert(f.verdict === 'fail' && /pattern 24/.test(f.reason), JSON.stringify(f));
+  assert(judgeAll([{ name: 'w', json: { degraded: true } }]).verdict === 'skip');
+});
+
+test('cmpVersion', () => {
+  assert(cmpVersion('1.26.10', '1.26.2') === 1 && cmpVersion('1.26.2', '1.26.2') === 0 && cmpVersion('1.9.0', '1.26.0') === -1);
+});
+
+// ---------- ported PR #117 checks (via the shipped cards) ----------
+
+function deliverRun(parent, id, { tokens, tasks, bodies }) {
+  const d = makeRun(parent, id, { extra: [{ event: 'agent_end', stage: 'plan-persist', agent_type: 'task-planner', total_tokens: tokens, duration_ms: 1000 * tasks, tool_uses: tasks, status: 'ok' }] });
+  fs.mkdirSync(path.join(d, 'outputs', 'blocks'), { recursive: true });
+  fs.writeFileSync(path.join(d, 'outputs', 'blocks', 'requirements-index.json'), JSON.stringify({ requirements: [{ id: 'FR-1' }, { id: 'FR-2' }], edge_cases: [] }));
+  fs.writeFileSync(path.join(d, 'outputs', 'phase-1-requirements.md'), '## Functional Requirements\n- FR-1: body one is here.\n- FR-2: body two is here.\n');
+  for (let i = 0; i < tasks; i++) {
+    const b = (bodies && bodies[i]) || { refs: 'FR-1', text: '- **FR-1**: body one is here.' };
+    fs.writeFileSync(path.join(d, 'tasks', `t${i}.md`), `---\nid: t${i}\nphase: "4.5"\nrequirement_refs: "${b.refs}"\n---\n\n## Functional requirements to enforce\n${b.text}\n`);
+  }
+}
+
+test('plan-cost: before/after per task file, split by --cutoff', () => {
+  const p = dir('runs');
+  deliverRun(p, '2026-09-01-120000-old', { tokens: 8000, tasks: 4 });
+  deliverRun(p, '2026-11-10-120000-new', { tokens: 1000, tasks: 2 });
+  const r = json(run(['--no-write', '--json', '--only', 'plan-cost', '--cutoff', '2026-11-05', '--runs', p])).results[0];
+  assert(r.verdict === 'info' && /2000 → 500 tok\/task/.test(r.summary) && /cheaper/.test(r.summary), JSON.stringify(r));
+});
+
+test('plan-cost: baseline only when no runs after the cutoff', () => {
+  const p = dir('runs');
+  deliverRun(p, '2026-09-01-120000-old', { tokens: 8000, tasks: 4 });
+  const r = json(run(['--no-write', '--json', '--only', 'plan-cost', '--cutoff', '2026-11-05', '--runs', p])).results[0];
+  assert(/baseline 2000 tok\/task/.test(r.summary) && /no "after" runs yet/.test(r.summary), r.summary);
+});
+
+test('task-files-faithful: pass when task files match the source', () => {
+  const p = dir('runs');
+  deliverRun(p, '2026-09-01-120000-ok', { tokens: 1, tasks: 1 });
+  const r = json(run(['--no-write', '--json', '--only', 'task-files-faithful', '--runs', p])).results[0];
+  assert(r.verdict === 'pass' && /0 drift/.test(r.summary), JSON.stringify(r));
+});
+
+test('task-files-faithful: warns on a dropped id, an invented id and a reworded body', () => {
+  const p = dir('runs');
+  deliverRun(p, '2026-09-01-120000-drift', { tokens: 1, tasks: 1, bodies: [{ refs: 'FR-1, FR-2', text: '- **FR-2**: totally different wording.\n- **FR-9**: bonus.' }] });
+  const r = run(['--no-write', '--json', '--only', 'task-files-faithful', '--runs', p]);
+  assert(r.code === 0, 'warn is not a failure');
+  const row = json(r).results[0];
+  assert(row.verdict === 'warn' && /drift finding/.test(row.summary), JSON.stringify(row));
 });
 
 fs.rmSync(TMP, { recursive: true, force: true });

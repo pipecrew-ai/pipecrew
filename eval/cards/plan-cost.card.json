@@ -1,0 +1,17 @@
+{
+  "id": "plan-cost",
+  "title": "Planning cost",
+  "promise": "Planning one task file doesn't get more expensive.",
+  "related": ["agents/task-planner.md", "scripts/assemble-task-file.js", "skills/deliver/phases/phase-4*"],
+  "checks": [
+    {
+      "id": "plan-persist-tokens",
+      "level": "plugin",
+      "promise": "cost",
+      "reads": "deliver",
+      "type": "script",
+      "pass_when": "Reports tokens per task file before and after --cutoff (info only).",
+      "script": "planPersistTokens"
+    }
+  ]
+}

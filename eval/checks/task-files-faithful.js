@@ -1,9 +1,8 @@
 /**
- * Evaluator card: task-file-faithfulness (targeted, script).
+ * Card task-files-faithful — check enforce-section (skill · deliver · 4.5, script).
  *
- * Watches the task-planner. Checks that each task file's "Functional requirements
- * to enforce" section is FAITHFUL to the source — the property the v1.23.0
- * assembler guarantees and the old LLM-paraphrasing planner did not:
+ * Each Phase 4.5 task file's "Functional requirements to enforce" section must be
+ * faithful to the source:
  *
  *   A. completeness — every id in the task's `requirement_refs` frontmatter appears
  *      in the enforce section (nothing dropped).
@@ -12,9 +11,8 @@
  *   C. fidelity     — each id's body from phase-1-requirements.md actually appears in
  *      the task file (not silently reworded).
  *
- * A `warn` here on OLD task files is expected and informative (it shows the drift the
- * assembler removes); on files produced by the new assembler it should be `pass`.
- * Non-fatal by design — reports findings, never hard-fails a baseline sweep.
+ * Findings are a warn, not a fail: task files made before the v1.23.0 assembler are
+ * expected to drift.
  */
 
 const fs = require('fs');
@@ -104,31 +102,28 @@ function auditRun(runDir) {
   return { run: path.basename(runDir), tasksChecked, findings };
 }
 
-module.exports = {
-  name: 'task-file-faithfulness',
-  kind: 'script',
-  watches: ['agents/task-planner.md', 'scripts/assemble-task-file.js'],
-  async run(ctx) {
-    let totalTasks = 0;
-    let totalFindings = 0;
-    let runsAudited = 0;
-    const perRun = [];
+async function enforceSection(runs) {
+  let totalTasks = 0;
+  let totalFindings = 0;
+  let runsAudited = 0;
+  const perRun = [];
 
-    for (const dir of ctx.runDirs) {
-      const r = auditRun(dir);
-      if (!r) continue;
-      runsAudited++;
-      totalTasks += r.tasksChecked;
-      totalFindings += r.findings.length;
-      if (r.findings.length) perRun.push(`${r.run}: ${r.findings.length} finding(s) / ${r.tasksChecked} tasks`);
-    }
+  for (const dir of runs.map(r => r.dir)) {
+    const r = auditRun(dir);
+    if (!r) continue;
+    runsAudited++;
+    totalTasks += r.tasksChecked;
+    totalFindings += r.findings.length;
+    if (r.findings.length) perRun.push(`${r.run}: ${r.findings.length} finding(s) / ${r.tasksChecked} tasks`);
+  }
 
-    if (!runsAudited) return { verdict: 'skip', summary: 'no runs with requirements-index + phase-1 to audit' };
+  if (!runsAudited) return { verdict: 'skip', summary: 'no runs to audit', reason: 'no runs with requirements-index + phase-1 to audit' };
 
-    const verdict = totalFindings === 0 ? 'pass' : 'warn';
-    const summary = totalFindings === 0
-      ? `faithful — 0 drift across ${totalTasks} task files (${runsAudited} runs)`
-      : `${totalFindings} drift finding(s) across ${totalTasks} task files (${runsAudited} runs)`;
-    return { verdict, summary, detail: perRun.join('\n') || null };
-  },
-};
+  const verdict = totalFindings === 0 ? 'pass' : 'warn';
+  const summary = totalFindings === 0
+    ? `faithful — 0 drift across ${totalTasks} task files (${runsAudited} runs)`
+    : `${totalFindings} drift finding(s) across ${totalTasks} task files (${runsAudited} runs)`;
+  return { verdict, summary, reason: verdict === 'warn' ? perRun.join('; ') : null, evidence: perRun };
+}
+
+module.exports = { enforceSection, auditRun };

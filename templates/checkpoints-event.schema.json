@@ -41,7 +41,8 @@
         "properties": {
           "workspace_slug": { "type": "string", "description": "Workspace slug; `_plugin-feedback` for a workspace-less /learn run." },
           "args": { "type": "string" },
-          "claude_code_version": { "type": "string" }
+          "claude_code_version": { "type": "string" },
+          "plugin_version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "description": "PipeCrew plugin version from {plugin_dir}/.claude-plugin/plugin.json." }
         }
       }
     },

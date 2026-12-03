@@ -1,0 +1,85 @@
+/**
+ * Views over a results object (eval/schemas/results.schema.json):
+ * the terminal table and the markdown checklist. Both read ONLY the results.
+ */
+
+const ICON = { pass: 'ok', warn: 'warn', fail: 'FAIL', info: 'info', skip: 'skip', error: 'ERR' };
+
+function groupByCard(results) {
+  const cards = new Map();
+  for (const r of results) {
+    if (!cards.has(r.card)) cards.set(r.card, { id: r.card, title: r.card_title, promise: r.promise, rows: [] });
+    cards.get(r.card).rows.push(r);
+  }
+  return [...cards.values()];
+}
+
+function totals(results) {
+  const t = { pass: 0, warn: 0, fail: 0, info: 0, skip: 0, error: 0 };
+  for (const r of results) t[r.verdict]++;
+  return t;
+}
+
+function runsBySkill(runs) {
+  const by = {};
+  for (const r of runs) by[r.skill] = (by[r.skill] || 0) + 1;
+  return Object.entries(by).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
+}
+
+function terminal(res, { file } = {}) {
+  const pad = (s, n) => (String(s) + ' '.repeat(n)).slice(0, n);
+  const out = [];
+  const cards = groupByCard(res.results);
+  out.push('');
+  out.push(`Evaluation — ${cards.length} card(s), ${res.results.length} check(s) · runs: ${runsBySkill(res.runs)}` +
+    (res.ignored_runs ? ` (${res.ignored_runs} ignored: no run_start)` : '') +
+    ` · since: ${res.since || '—'} · plugin ${res.plugin_version || '?'}`);
+  out.push('─'.repeat(96));
+  for (const c of cards) {
+    out.push(`${c.title} — ${c.promise}`);
+    for (const r of c.rows) {
+      out.push(`  ${pad(r.check, 26)}${pad(`${r.level} · ${r.target}`, 22)}${pad(r.type, 8)}${pad(ICON[r.verdict], 6)}${r.summary}`);
+      if (r.reason && r.reason !== r.summary) {
+        String(r.reason).split(/\r?\n/).forEach((l, i) => out.push(`${' '.repeat(28)}${i ? '  ' : '↳ '}${l}`));
+      }
+    }
+  }
+  out.push('─'.repeat(96));
+  const t = totals(res.results);
+  out.push(Object.entries(t).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' · ') || 'no checks');
+  if (file) out.push(`results: ${file}`);
+  return out.join('\n');
+}
+
+const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+function markdown(res) {
+  const date = res.date.slice(0, 10);
+  const out = [];
+  out.push(`# Evaluation — ${res.since ? `${res.since}..HEAD` : 'all'} · ${date}`);
+  out.push('');
+  out.push(`Plugin ${res.plugin_version || '?'} · runs: ${runsBySkill(res.runs)}` + (res.ignored_runs ? ` · ${res.ignored_runs} ignored` : ''));
+  for (const c of groupByCard(res.results)) {
+    out.push('');
+    out.push(`## ${c.title}`);
+    out.push('');
+    out.push(c.promise);
+    out.push('');
+    out.push('| Check | Level | Type | Pass when | Verdict | Evidence |');
+    out.push('|---|---|---|---|---|---|');
+    for (const r of c.rows) {
+      const verdict = r.reason && r.verdict !== 'pass' ? `${r.verdict}: ${r.reason}` : `${r.verdict}: ${r.summary}`;
+      out.push(`| ${cell(r.check)} | ${cell(`${r.level} · ${r.target}`)} | ${r.type} | ${cell(r.pass_when)} | ${cell(verdict)} | ${cell(r.evidence.join('; '))} |`);
+    }
+  }
+  const findings = res.results.filter(r => ['fail', 'warn', 'error'].includes(r.verdict));
+  out.push('');
+  out.push('## Findings');
+  out.push('');
+  if (!findings.length) out.push('None.');
+  else for (const r of findings) out.push(`- **${r.verdict}** ${r.card} / ${r.check}: ${r.reason || r.summary}`);
+  out.push('');
+  return out.join('\n');
+}
+
+module.exports = { terminal, markdown, totals };

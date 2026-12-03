@@ -125,7 +125,13 @@ Release ritual (semver — feature → minor, fix → patch):
 2. **Update `CHANGELOG.md`** with the new version's Added/Fixed notes.
    > **Implementer note:** do NOT bump the `version` or touch `CHANGELOG.md` during a `/deliver` run.
    > The bump + CHANGELOG are a dedicated release-prep commit, made only when the user says "release".
-3. **Squash-merge the feature PR, then publish a GitHub Release in one step:**
+3. **Run the evaluation cards on real runs** (ADR-006, `eval/cards/README.md`):
+   ```bash
+   node eval/evaluate.js --since <last tag> --runs <each workspace>/runs --release
+   ```
+   Any `fail` blocks the release until it's fixed or waived in the release notes. Results are
+   written to `~/.claude/pipecrew/eval/results/` (never into this repo).
+4. **Squash-merge the feature PR, then publish a GitHub Release in one step:**
    ```bash
    gh pr merge <n> --repo pipecrew-ai/pipecrew --squash --delete-branch
    gh release create vX.Y.Z --repo pipecrew-ai/pipecrew --target main --title "vX.Y.Z" --notes "…"

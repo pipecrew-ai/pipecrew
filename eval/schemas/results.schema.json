@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pipecrew-ai/pipecrew/eval/schemas/results.schema.json",
+  "title": "Evaluation results",
+  "description": "One evaluation (one eval/evaluate.js invocation). Written to ~/.claude/pipecrew/eval/results/{YYYY-MM-DD-HHMMSS}.json, never inside the plugin repo. The terminal table and the --markdown checklist are rendered from it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["date", "plugin_version", "since", "runs", "ignored_runs", "results"],
+  "properties": {
+    "date": { "type": "string", "description": "ISO 8601 time of the evaluation." },
+    "plugin_version": { "type": ["string", "null"], "description": "Version in .claude-plugin/plugin.json of the evaluated checkout." },
+    "since": { "type": ["string", "null"], "description": "The --since tag; null when not given." },
+    "runs": {
+      "type": "array",
+      "description": "Every run discovered from --runs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "skill", "workspace", "plugin_version"],
+        "properties": {
+          "id": { "type": "string", "description": "Run id (run_start.run_id, else the run dir name)." },
+          "skill": { "type": "string", "description": "Skill that owns the run." },
+          "workspace": { "type": "string", "description": "Workspace dir name." },
+          "plugin_version": { "type": ["string", "null"], "description": "run_start.plugin_version; null for runs made before it was recorded." }
+        }
+      }
+    },
+    "ignored_runs": { "type": "integer", "minimum": 0, "description": "Dirs with checkpoints.jsonl but no readable run_start." },
+    "results": {
+      "type": "array",
+      "description": "One row per check that was evaluated.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["card", "card_title", "promise", "check", "level", "target", "type", "pass_when", "verdict", "summary", "reason", "evidence"],
+        "properties": {
+          "card": { "type": "string", "description": "Card id." },
+          "card_title": { "type": "string", "description": "Card title." },
+          "promise": { "type": "string", "description": "Card promise." },
+          "check": { "type": "string", "description": "Check id." },
+          "level": { "enum": ["agent", "skill", "plugin"], "description": "Check level." },
+          "target": { "type": "string", "description": "Agent name, 'skill · phase', or plugin promise." },
+          "type": { "enum": ["script", "ai"], "description": "Who decided." },
+          "pass_when": { "type": "string", "description": "What pass means." },
+          "verdict": { "enum": ["pass", "warn", "fail", "info", "skip", "error"], "description": "Outcome." },
+          "summary": { "type": "string", "description": "One line." },
+          "reason": { "type": ["string", "null"], "description": "Why, for warn / fail / skip / error; null otherwise." },
+          "evidence": { "type": "array", "items": { "type": "string" }, "description": "Short pointers: '{run_id}: {file}:{line}' or a command." }
+        }
+      }
+    }
+  }
+}

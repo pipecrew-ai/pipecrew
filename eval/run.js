@@ -13,7 +13,7 @@
  *   node eval/run.js --layer=2    script behavior only
  *   node eval/run.js --layer=3    pipeline integration only
  *
- * Layer 4 (LLM-judge) is not wired here; see eval/llm-judge/README.md.
+ * LLM judgments live in eval/evaluate.js cards (type "ai"), not here; see eval/cards/README.md.
  *
  * Zero dependencies — pure Node stdlib.
  */

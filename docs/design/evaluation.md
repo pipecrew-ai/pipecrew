@@ -40,7 +40,33 @@ Two runners, two jobs. **Script tests sit beside the behaviour levels; a script 
 
 ## Cards: one per feature
 
-A **card** describes one feature of the plugin — not one file. It says what the feature promises
+### What is a card?
+
+**A card is a test sheet for one feature of the plugin.** It says in one sentence what the feature
+promises, and lists the checks that prove the promise still holds on real runs.
+
+Think of an inspection sheet for one part of a car: "the brakes stop the car within 40 m" — and
+underneath, the tests an inspector does to confirm it. A card is the same thing for one PipeCrew
+feature.
+
+A card has three parts:
+
+| Part | What it is | Example |
+|---|---|---|
+| **Feature** (`id`, `title`) | the thing being checked | Token report per run |
+| **Promise** (`promise`) | what it must always do, in one sentence | Each run reports its own tokens. |
+| **Checks** (`checks`) | the tests that prove it, each with what "pass" means | two different runs never show the same total |
+
+Each check also says **where it looks** (its level: one agent, one skill or phase, or the whole
+plugin) and **how it decides** (its type: a small script, or Claude judging against `pass_when`).
+
+A card is **not** a unit test (those test one script with fake data, before every push), it is
+**not** tied to one file (a feature spans many), and it is **not** code (it's a JSON file; only
+script checks point to a function).
+
+### Why features, not files
+
+A card describes one feature of the plugin — not one file. It says what the feature promises
 and lists the checks that prove it.
 
 Why features and not files: one feature spans a script, an agent, a skill phase and a rule file;

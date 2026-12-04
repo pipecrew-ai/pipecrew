@@ -1,8 +1,24 @@
 # Evaluation cards
 
-Plugin-**development** tool, not a user skill. Why it is shaped this way: [`docs/design/evaluation.md`](../../docs/design/evaluation.md). A card describes one **feature** of the
-plugin: what it promises and the checks that prove it on real runs. The runner
-(`../evaluate.js`) loads every `*.card.json` here; adding a check never changes the runner.
+Plugin-**development** tool, not a user skill. Why it is shaped this way: [`docs/design/evaluation.md`](../../docs/design/evaluation.md).
+
+## What is a card?
+
+**A card is a test sheet for one feature of the plugin.** It says in one sentence what the feature
+promises, and lists the checks that prove the promise still holds on real runs.
+
+| Part | What it is | Example |
+|---|---|---|
+| **Feature** (`id`, `title`) | the thing being checked | Token report per run |
+| **Promise** (`promise`) | what it must always do, in one sentence | Each run reports its own tokens. |
+| **Checks** (`checks`) | the tests that prove it, each with what "pass" means | two different runs never show the same total |
+
+Each check also says **where it looks** (level: an agent, a skill or phase, or the whole plugin)
+and **how it decides** (type: a small script, or Claude judging against `pass_when`).
+
+A card is not a unit test (those test one script with fake data), not tied to one file, and not
+code — it's a JSON file in this folder. The runner (`../evaluate.js`) loads every `*.card.json`
+here; adding a card or a check never changes the runner.
 
 ```bash
 node eval/evaluate.js --since <last tag> --runs <ws>/runs [--runs <ws2>/runs] [--release] [--markdown <file>]

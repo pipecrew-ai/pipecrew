@@ -35,6 +35,17 @@ test('parseDispatch: prompt, tool calls, written content, final text; handback w
   assert(parseDispatch([], {}).agentType === '', 'empty is fine');
 });
 
+test('parseDispatch: a call the harness refused ("No such tool available") is marked refused', () => {
+  const use = (id, name) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input: {} }] } });
+  const result = (id, text, isError) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: isError, content: text }] } });
+  const d = parseDispatch([
+    use('t1', 'Bash'), result('t1', '<tool_use_error>Error: No such tool available: Bash.</tool_use_error>', true),
+    use('t2', 'Bash'), result('t2', 'Exit code 1 failed', true),
+    use('t3', 'Read'), result('t3', 'file body', false),
+  ], {});
+  assert(d.toolCalls.map(t => t.refused).join() === 'true,false,false', JSON.stringify(d.toolCalls));
+});
+
 test('subagentsFor: finds the session under projects/, keeps dispatches inside the run window, caches', () => {
   const home = path.join(TMP, 'home');
   const sid = 'sess-1';

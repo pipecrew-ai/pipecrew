@@ -62,12 +62,22 @@ function parseDispatch(lines, meta = {}, file = '') {
   const toolCalls = [];
   let final = '';
   const written = [];
+  // Tool results come back in user lines; "No such tool available" = the harness refused the call.
+  const refusedIds = new Set();
+  for (const l of lines) {
+    if (l.type !== 'user' || !l.message || !Array.isArray(l.message.content)) continue;
+    for (const c of l.message.content) {
+      if (c.type !== 'tool_result') continue;
+      const t = typeof c.content === 'string' ? c.content : JSON.stringify(c.content || '');
+      if (c.is_error && /No such tool available/.test(t)) refusedIds.add(c.tool_use_id);
+    }
+  }
   let handback = null;
   for (const l of lines) {
     if (l.type !== 'assistant' || !l.message || !Array.isArray(l.message.content)) continue;
     for (const c of l.message.content) {
       if (c.type === 'tool_use') {
-        toolCalls.push({ name: c.name, input: c.input || {} });
+        toolCalls.push({ name: c.name, input: c.input || {}, refused: refusedIds.has(c.id) });
         const inp = c.input || {};
         for (const k of ['content', 'new_string']) if (typeof inp[k] === 'string') written.push(inp[k]);
         // Background subagents return their answer through this tool, not a final text message.

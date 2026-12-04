@@ -257,10 +257,15 @@ test('runner: a template expands per skill (minus exclude); each copy reads its 
 });
 
 test('agent-basics judges: tools (harness tools allowed, null = all), blocks (any / required / none)', () => {
-  const d = (file, tools, final = '', written = '') => ({ run: 'r', file, toolCalls: tools.map(name => ({ name })), final, written });
+  const d = (file, tools, final = '', written = '') => ({ run: 'r', file, toolCalls: tools.map(t => (typeof t === 'string' ? { name: t } : t)), final, written });
   assert(judgeTools(['Read', 'Write'], [d('a', ['Read', 'SubagentHandback', 'TodoWrite'])]).verdict === 'pass');
   const f = judgeTools(['Read', 'Write'], [d('a', ['Read']), d('b', ['Bash', 'Read'])]);
-  assert(f.verdict === 'fail' && /b used Bash/.test(f.evidence[0]), JSON.stringify(f));
+  assert(f.verdict === 'fail' && /b ran Bash/.test(f.evidence[0]), `ran outside the list = fail: ${JSON.stringify(f)}`);
+  const refused = { name: 'Bash', refused: true };
+  const w = judgeTools(['Read', 'Write'], [d('a', ['Read', refused, refused])]);
+  assert(w.verdict === 'warn' && /a tried Bash ×2 \(refused\)/.test(w.evidence[0]), `refused = warn: ${JSON.stringify(w)}`);
+  const both = judgeTools(['Read'], [d('a', [refused]), d('b', ['Edit'])]);
+  assert(both.verdict === 'fail' && both.evidence.length === 2, 'a real breach outranks a refusal');
   assert(judgeTools(null, [d('a', ['Anything'])]).verdict === 'pass');
   assert(judgeBlocks([], [d('a', [])]).verdict === 'skip');
   assert(judgeBlocks(['A1', 'B1'], [d('a', [], '<!-- BEGIN B1 -->'), d('b', [], '', '<!-- BEGIN A1 -->')]).verdict === 'pass');

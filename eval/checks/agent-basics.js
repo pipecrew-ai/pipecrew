@@ -35,16 +35,24 @@ const where = d => `${d.run}: ${d.file}`;
 
 // ---- tools-respected ----
 
-/** allowed: string[] | null (null = all tools). dispatches: [{ run, file, toolCalls }] */
+/**
+ * allowed: string[] | null (null = all tools). dispatches: [{ run, file, toolCalls: [{ name, refused }] }]
+ * A call outside the list that RAN = fail (the list isn't enforced). One the harness REFUSED
+ * ("No such tool available") = warn: the agent wasted turns; prompt and tool list disagree.
+ */
 function judgeTools(allowed, dispatches) {
   if (!allowed) return { verdict: 'pass', summary: `all tools allowed · ${dispatches.length} dispatch(es)`, evidence: dispatches.map(where).slice(0, 5) };
   const ok = new Set([...allowed, ...HARNESS]);
-  const bad = [];
+  const ran = [], tried = [];
+  const count = calls => Object.entries(calls.reduce((m, t) => ({ ...m, [t.name]: (m[t.name] || 0) + 1 }), {})).map(([n, k]) => `${n}${k > 1 ? ` ×${k}` : ''}`).join(', ');
   for (const d of dispatches) {
-    const extra = [...new Set(d.toolCalls.map(t => t.name))].filter(t => !ok.has(t));
-    if (extra.length) bad.push(`${where(d)} used ${extra.join(', ')}`);
+    const outside = d.toolCalls.filter(t => !ok.has(t.name));
+    const r = outside.filter(t => !t.refused), x = outside.filter(t => t.refused);
+    if (r.length) ran.push(`${where(d)} ran ${count(r)}`);
+    if (x.length) tried.push(`${where(d)} tried ${count(x)} (refused)`);
   }
-  if (bad.length) return { verdict: 'fail', summary: `${bad.length} of ${dispatches.length} dispatch(es) used tools outside its list`, reason: `allowed: ${allowed.join(', ')}`, evidence: bad.slice(0, 10) };
+  if (ran.length) return { verdict: 'fail', summary: `${ran.length} of ${dispatches.length} dispatch(es) ran tools outside its list`, reason: `the tools list isn't enforced — allowed: ${allowed.join(', ')}`, evidence: [...ran, ...tried].slice(0, 10) };
+  if (tried.length) return { verdict: 'warn', summary: `${tried.length} of ${dispatches.length} dispatch(es) tried tools it doesn't have (refused)`, reason: `wasted turns: prompt or dispatch asks for something its tools (${allowed.join(', ')}) can't do`, evidence: tried.slice(0, 10) };
   return { verdict: 'pass', summary: `${dispatches.length} dispatch(es), only allowed tools`, evidence: dispatches.map(where).slice(0, 5) };
 }
 

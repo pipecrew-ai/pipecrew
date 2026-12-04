@@ -43,6 +43,7 @@ const { discoverRuns, cmpVersion } = require('./lib/runs');
 const render = require('./lib/render');
 const refs = require('./lib/refs');
 const { expandAll } = require('./lib/targets');
+const { buildCoverage } = require('./lib/coverage');
 const { recordScripts } = require('./lib/exec');
 
 const REPO = path.join(__dirname, '..');
@@ -206,7 +207,7 @@ async function evaluateCheck(card, check, ctx) {
     const needsReason = ['warn', 'fail', 'skip', 'error'].includes(r.verdict);
     results.push({
       card: card.id,
-      card_title: card.title,
+      card_title: card.template ? `${card.title} · ${card.target.name}` : card.title,
       promise: card.promise,
       check: check.id,
       level: check.level,
@@ -230,6 +231,8 @@ async function evaluateCheck(card, check, ctx) {
     runs: discovered.runs.map(r => ({ id: r.id, skill: r.skill, workspace: path.basename(r.workspaceDir), plugin_version: r.pluginVersion })),
     ignored_runs: discovered.ignored,
     results,
+    // Informational, over ALL cards whatever --only selected; never changes the exit code.
+    coverage: buildCoverage({ cards, pluginDir, runs: discovered.runs, unrecorded: discovered.unrecorded, claudeHome: args.claudeHome }),
   };
 
   let file = null;

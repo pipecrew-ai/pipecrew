@@ -207,12 +207,15 @@ register. The check functions receive the target and read what to check from its
 
 ## Coverage
 
-*Slice 2.* Every evaluation adds a coverage table — skills (and phases) and agents × checks — that
-shows two different gaps:
+*Built (slice 2).* Every evaluation adds a coverage block — skills (and their phases), agents and
+plugin promises × checks — to the results JSON, the terminal view and the `--markdown` checklist.
+It's computed over all cards, whatever `--only` selected, and shows three different gaps:
 
-- **No specific check:** only the basic checks cover it. This is the to-do list for feature cards.
-- **No run data:** checks exist, but no real run to evaluate. More cards won't fix this; real runs
-  (or the canary run, slice 4) will.
+- **No feature check:** only the basic checks cover it. This is the to-do list for feature cards.
+- **No run data:** no real run (or, for an agent, no dispatch transcript) to evaluate. More cards
+  won't fix this; real runs (or the canary run, slice 4) will.
+- **Runs not recorded:** the skill *has* run, but its run folders have no `checkpoints.jsonl` or no
+  `run_start`, so no check can read them. The fix is in the skill's observability, not in eval.
 
 It's informational, not a release blocker.
 

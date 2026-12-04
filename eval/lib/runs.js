@@ -61,13 +61,36 @@ function readRun(dir) {
 }
 
 /**
+ * Run dirs under a --runs path that no check can read: no checkpoints.jsonl, or no run_start.
+ * Returns { skill → count }; the skill is the run dir's parent dir name.
+ */
+function unrecorded(p) {
+  if (!fs.existsSync(p) || hasLog(p)) return {};
+  const level1 = subdirs(p);
+  // A workspace's runs dir is named "runs" and holds skill dirs; anything else is one skill dir.
+  const isRunsRoot = path.basename(path.resolve(p)) === 'runs' && !level1.some(hasLog);
+  const skillDirs = isRunsRoot ? level1 : [p];
+  const out = {};
+  for (const s of skillDirs) {
+    for (const d of subdirs(s)) {
+      if (hasLog(d) && readRun(d)) continue;
+      const skill = path.basename(s);
+      out[skill] = (out[skill] || 0) + 1;
+    }
+  }
+  return out;
+}
+
+/**
  * Discover runs from a list of --runs paths.
- * Returns { runs (newest first), ignored (count) }.
+ * Returns { runs (newest first), ignored (count: has checkpoints but no run_start),
+ *           unrecorded ({ skill → run dirs no check can read }) }.
  */
 function discoverRuns(paths) {
   const seen = new Set();
   const runs = [];
   let ignored = 0;
+  const unrec = {};
   for (const p of paths) {
     for (const dir of expand(p)) {
       const key = path.resolve(dir).toLowerCase();
@@ -77,9 +100,10 @@ function discoverRuns(paths) {
       if (run) runs.push(run);
       else ignored++;
     }
+    for (const [s, n] of Object.entries(unrecorded(p))) unrec[s] = (unrec[s] || 0) + n;
   }
   runs.sort((a, b) => (b.ts || '').localeCompare(a.ts || '') || b.id.localeCompare(a.id));
-  return { runs, ignored };
+  return { runs, ignored, unrecorded: unrec };
 }
 
 /** All parsed checkpoint events of a run (non-JSON lines skipped). */

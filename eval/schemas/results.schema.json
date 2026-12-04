@@ -26,6 +26,53 @@
       }
     },
     "ignored_runs": { "type": "integer", "minimum": 0, "description": "Dirs with checkpoints.jsonl but no readable run_start." },
+    "coverage": {
+      "type": "object",
+      "description": "Optional (slice 2+). Which skills, phases, agents and plugin promises have a feature check, and which have run data. Over all cards, whatever --only selected. Informational.",
+      "additionalProperties": false,
+      "required": ["skills", "agents", "promises", "unknown_targets"],
+      "properties": {
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "feature_checks", "basic_checks", "runs", "unrecorded_runs", "phases", "gaps"],
+            "properties": {
+              "name": { "type": "string" },
+              "feature_checks": { "type": "integer", "minimum": 0, "description": "Checks from ordinary cards that target this skill." },
+              "basic_checks": { "type": "integer", "minimum": 0, "description": "Checks from template cards that reach this skill." },
+              "runs": { "type": "integer", "minimum": 0, "description": "Evaluated runs of this skill." },
+              "unrecorded_runs": { "type": "integer", "minimum": 0, "description": "Run dirs of this skill with no checkpoints.jsonl or no run_start — no check can read them." },
+              "phases": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["phase", "feature_checks"], "properties": { "phase": { "type": "string" }, "feature_checks": { "type": "integer", "minimum": 0 } } } },
+              "gaps": { "type": "array", "items": { "enum": ["no feature check", "no run data", "runs not recorded"] } }
+            }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "feature_checks", "basic_checks", "dispatches", "gaps"],
+            "properties": {
+              "name": { "type": "string" },
+              "feature_checks": { "type": "integer", "minimum": 0 },
+              "basic_checks": { "type": "integer", "minimum": 0 },
+              "dispatches": { "type": "integer", "minimum": 0, "description": "Subagent transcripts of this agent found in the evaluated runs." },
+              "gaps": { "type": "array", "items": { "enum": ["no feature check", "no run data"] } }
+            }
+          }
+        },
+        "promises": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["name", "feature_checks", "gaps"],
+            "properties": { "name": { "type": "string" }, "feature_checks": { "type": "integer", "minimum": 0 }, "gaps": { "type": "array", "items": { "enum": ["no feature check"] } } }
+          }
+        },
+        "unknown_targets": { "type": "array", "items": { "type": "string" }, "description": "Skills or agents named by a card that don't exist in the plugin." }
+      }
+    },
     "results": {
       "type": "array",
       "description": "One row per check that was evaluated.",

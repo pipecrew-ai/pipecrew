@@ -256,6 +256,17 @@ test('runner: a template expands per skill (minus exclude); each copy reads its 
   assert(only('tpl').length === res.length);
 });
 
+test('coverage: in the results JSON, over all cards even with --only, never changes the exit code', () => {
+  const plugin = { ...goodCard, id: 'costs', checks: [{ id: 'k', level: 'plugin', promise: 'cost', type: 'script', pass_when: 'x', script: 'k' }] };
+  const fx = fixtureCards([goodCard, plugin]);
+  const r = run(['--no-write', '--json', '--only', 'feat'], fx);
+  assert(r.code === 0, r.err);
+  const cov = json(r).coverage;
+  assert(cov && cov.skills.find(s => s.name === 'deliver').feature_checks === 1, 'deliver has feat/c1');
+  assert(cov.promises.find(p => p.name === 'cost').feature_checks === 1, 'the card --only left out still counts');
+  assert(/Coverage \(informational\)/.test(run(['--no-write', '--only', 'feat'], fx).out));
+});
+
 test('agent-basics judges: tools (harness tools allowed, null = all), blocks (any / required / none)', () => {
   const d = (file, tools, final = '', written = '') => ({ run: 'r', file, toolCalls: tools.map(t => (typeof t === 'string' ? { name: t } : t)), final, written });
   assert(judgeTools(['Read', 'Write'], [d('a', ['Read', 'SubagentHandback', 'TodoWrite'])]).verdict === 'pass');

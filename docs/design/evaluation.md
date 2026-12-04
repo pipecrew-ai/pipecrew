@@ -144,7 +144,7 @@ summary, a reason for anything that isn't a pass, and short evidence pointers
 
 ## Which changes make an `ai` check run
 
-*Slice 2.* Scanning which files changed is free (`git diff` + a string match). What the related set
+*Built (slice 2).* Scanning which files changed is free (`git diff` + a string match). What the related set
 saves is **judge tokens**: it decides which `ai` checks run between releases. A hand-written list
 would miss the rules and templates a prompt pulls in, and go stale when a prompt starts using a new
 one. So the runner works it out for each check, every time:

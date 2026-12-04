@@ -2,6 +2,7 @@
   "id": "memory-numbers",
   "title": "Memory numbers don't collide",
   "promise": "A new ADR, pattern or gap number is never one an open memory PR already holds.",
+  "related_extra": ["skills/learn/SKILL.md", "skills/memory-sync/SKILL.md"],
   "checks": [
     {
       "id": "next-above-open-prs",

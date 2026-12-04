@@ -30,7 +30,7 @@ const dir = name => { const d = path.join(TMP, `${name}-${n++}`); fs.mkdirSync(d
 // ---------- fixtures ----------
 
 const goodCheck = { id: 'c1', level: 'skill', skill: 'deliver', type: 'script', pass_when: 'ok', script: 'fnA' };
-const goodCard = { id: 'feat', title: 'Feat', promise: 'Works.', related: ['agents/x.md'], checks: [goodCheck] };
+const goodCard = { id: 'feat', title: 'Feat', promise: 'Works.', related_extra: ['agents/x.md'], checks: [goodCheck] };
 
 function makeRun(parent, id, { skill = 'deliver', version, ts, finished = true, sessions = ['s1'], extra = [] } = {}) {
   const d = path.join(parent, id);
@@ -170,17 +170,39 @@ test('gating: reads picks another skill; plugin level without reads gets no runs
   assert(/got 0 run/.test(res.results[1].summary), res.results[1].summary);
 });
 
-test('ai checks: skipped when the feature is unchanged; slice-1 skip when it changed or --release', () => {
-  const card = { ...goodCard, related: ['agents/reporter.md', 'skills/deliver/**'], checks: [
+test('ai checks: gated by the computed related set (+ related_extra globs) or --release', () => {
+  const card = { ...goodCard, related_extra: ['skills/deliver/**'], checks: [
     { id: 'judged', level: 'agent', agent: 'reporter', type: 'ai', pass_when: 'clear', evidence: ['report.md'] },
   ] };
   const fx = fixtureCards([card]);
   const r1 = json(run(['--no-write', '--json', '--changed', 'agents/other.md'], fx)).results[0];
-  assert(r1.verdict === 'skip' && r1.summary === 'feature unchanged', JSON.stringify(r1));
-  const r2 = json(run(['--no-write', '--json', '--changed', 'skills/deliver/phases/x.md'], fx)).results[0];
+  assert(r1.verdict === 'skip' && r1.summary === 'no file behind it changed', JSON.stringify(r1));
+  // rules/observability.md is not listed anywhere: reached via agents/reporter.md
+  const r2 = json(run(['--no-write', '--json', '--changed', 'rules\\observability.md'], fx)).results[0];
   assert(r2.verdict === 'skip' && /slice 2/.test(r2.reason), JSON.stringify(r2));
-  const r3 = json(run(['--no-write', '--json', '--release'], fx)).results[0];
-  assert(/slice 2/.test(r3.reason), JSON.stringify(r3));
+  const r3 = json(run(['--no-write', '--json', '--changed', 'skills/deliver/phases/x.md'], fx)).results[0];
+  assert(/slice 2/.test(r3.reason), `glob: ${JSON.stringify(r3)}`);
+  const r4 = json(run(['--no-write', '--json', '--release'], fx)).results[0];
+  assert(/slice 2/.test(r4.reason), JSON.stringify(r4));
+});
+
+test('--explain prints each check\'s set with chains; needs no runs; unknown → exit 2', () => {
+  const card = { ...goodCard, related_extra: ['skills/deliver/**'], checks: [
+    { id: 'judged', level: 'agent', agent: 'reporter', type: 'ai', pass_when: 'clear', evidence: ['report.md'] },
+    { id: 'empty', level: 'plugin', promise: 'cost', type: 'ai', pass_when: 'x', evidence: ['a.md'] },
+  ] };
+  const fx = fixtureCards([card]);
+  const r = run(['--explain', 'feat'], fx);
+  assert(r.code === 0, r.err);
+  assert(/feat\/judged .* file\(s\)/.test(r.out), r.out);
+  assert(/rules\/observability\.md {2}← {2}agents\/reporter\.md/.test(r.out), r.out);
+  assert(/skills\/deliver\/\*\* {2}← {2}\(related_extra glob\)/.test(r.out), r.out);
+  assert(run(['--explain', 'feat/nope'], fx).code === 2);
+});
+
+test('card validator: related_extra must be strings; old "related" is an unknown field', () => {
+  assert(validateCard({ ...goodCard, related_extra: [''] }, 'feat').some(e => /related_extra/.test(e)));
+  assert(validateCard({ ...goodCard, related: ['a'] }, 'feat').some(e => /unknown field "related"/.test(e)));
 });
 
 test('--only selects a card or one check; unknown → exit 2', () => {

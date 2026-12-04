@@ -14,10 +14,10 @@
     },
     "title": { "type": "string", "minLength": 1, "description": "Short plain-language name of the feature." },
     "promise": { "type": "string", "minLength": 1, "description": "One sentence: what the feature guarantees." },
-    "related": {
+    "related_extra": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 },
-      "description": "Repo-relative plugin files (globs with * and ** allowed). A change to one of them makes the card's ai checks run."
+      "description": "Plugin files the runner can't find by following references from each check's target (globs with * and ** allowed). The runner computes the rest (eval/lib/refs.js); don't hand-list files it already finds. Plugin-level checks have no target, so their files come only from here."
     },
     "checks": {
       "type": "array",

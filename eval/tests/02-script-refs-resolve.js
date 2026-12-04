@@ -40,7 +40,8 @@ const allFiles = SEARCH_DIRS.flatMap(d => walk(d));
 //   {plugin_dir}/scripts/foo.js          — most common
 //   `{plugin_dir}/scripts/foo.js`        — backticked in markdown
 //   plugin_dir}/scripts/foo.js           — backtick swallowed by another regex (paranoid)
-const REF_RE = /\{plugin_dir\}\/scripts\/([a-zA-Z0-9_.-]+\.js)/g;
+const { PATTERNS } = require('../lib/refs'); // shared with the related-set walk (ADR-006 § 9)
+const REF_RE = new RegExp(PATTERNS.script.source, PATTERNS.script.flags);
 
 const refs = new Map(); // script-name -> [{ file, line }]
 for (const f of allFiles) {

@@ -2,6 +2,7 @@
   "id": "context-refresh-coverage",
   "title": "Docs refreshed for changed repos",
   "promise": "Every repo a /deliver run changed gets its docs refreshed, or is listed as deferred.",
+  "related_extra": ["skills/deliver/phases/phase-8-pr-publish.md"],
   "checks": [
     {
       "id": "changed-repos-refreshed",

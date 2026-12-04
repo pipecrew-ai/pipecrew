@@ -22,6 +22,7 @@ here; adding a card or a check never changes the runner.
 
 ```bash
 node eval/evaluate.js --since <last tag> --runs <ws>/runs [--runs <ws2>/runs] [--release] [--markdown <file>]
+node eval/evaluate.js --explain <card>[/<check>]   # which plugin files each check depends on, and why
 node eval/evaluate.test.js
 ```
 
@@ -65,7 +66,7 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 |---|---|---|
 | `id` | yes | kebab-case, = file name |
 | `title`, `promise` | yes | plain language |
-| `related_extra` | no | slice 2: plugin files a scan of the target's prompts can't find (e.g. an unnamed hook). Don't hand-list files otherwise — the runner works them out |
+| `related_extra` | no | plugin files the runner can't find from the checks' targets (e.g. an unnamed hook; for `plugin`-level checks, which have no target). Globs ok. Don't hand-list files otherwise — `node eval/evaluate.js --explain <card>` shows what the runner found |
 | `checks[].id` | yes | kebab-case, unique in the card |
 | `level` + its field | yes | see Levels |
 | `reads` | no | skill whose runs the check reads; default = its `skill`; none = no runs |

@@ -37,8 +37,8 @@ function validateCard(card, fileStem) {
     else if (fileStem && card.id !== fileStem) errs.push(`id "${card.id}" must equal the file name "${fileStem}"`);
   }
   for (const k of ['title', 'promise']) if (card[k] !== undefined && !isStr(card[k])) errs.push(`"${k}" must be a non-empty string`);
-  if (card.related !== undefined && (!Array.isArray(card.related) || !card.related.every(isStr))) {
-    errs.push('"related" must be a list of non-empty strings');
+  if (card.related_extra !== undefined && (!Array.isArray(card.related_extra) || !card.related_extra.every(isStr))) {
+    errs.push('"related_extra" must be a list of non-empty strings');
   }
 
   if (card.checks !== undefined) {

@@ -37,7 +37,8 @@ function walk(dir, out = []) {
 const allFiles = SEARCH_DIRS.flatMap(d => walk(d));
 
 // Match either form. `templates/blocks/foo.example.json` or `{plugin_dir}/templates/blocks/foo.example.json`.
-const REF_RE = /(?:\{plugin_dir\}\/)?templates\/blocks\/([a-zA-Z0-9_.-]+\.example\.json)/g;
+const { PATTERNS } = require('../lib/refs'); // shared with the related-set walk (ADR-006 § 9)
+const REF_RE = new RegExp(PATTERNS.templateBlock.source, PATTERNS.templateBlock.flags);
 
 const refs = new Map();
 for (const f of allFiles) {

@@ -255,11 +255,12 @@ The release step is part of the release ritual in [`CLAUDE.md`](../../CLAUDE.md)
 - A finding on real data becomes a check so it can't silently come back.
 - The coverage table shows where feature cards are still missing.
 
-Slice 2 starts with about ten feature cards for the main skills, beside the five from slice 1:
+Slice 2 planned about ten feature cards for the main skills, beside the five from slice 1. Five are
+built (✓); the other five wait for run data the skill doesn't record yet (see Coverage):
 
 | Skill | Promise to check |
 |---|---|
-| `/deliver` | requirements → design → tasks stay consistent; every task has a review; nothing pushed without approval |
+| `/deliver` | ✓ requirements → design → tasks stay consistent (ai); ✓ nothing pushed without approval; ✓ task files follow the latest requirements version (#119) |
 | `/learn` | only approved findings are applied; plugin issue drafts contain no workspace names |
 | `/discover` | config, platform.md and the generated agents agree |
 | `/review` | every finding points to a real file and line |
@@ -267,12 +268,16 @@ Slice 2 starts with about ten feature cards for the main skills, beside the five
 | `/troubleshoot` | never runs a mutating command |
 | `/patch` | stays small; bounces bigger work to `/deliver` |
 
+✓ also: `/learn` issue drafts pass the leak gate; `/discover` report matches its repo profiles (ai).
+Waiting: `/learn` approved-only (approvals aren't recorded in the run), `/review`, `/explain`,
+`/troubleshoot` (no checkpoints — runs not recorded), `/patch` (no declared size limit to check).
+
 ## What exists and what's next
 
 | Slice | Content | State |
 |---|---|---|
 | 1 | Card + results schemas, runner, version gating, results JSON, table and checklist views, 5 cards (all `script`) | built |
-| 2 | `ai` checks (one fixed judge model), computed related sets, basic-check templates for every agent and skill, the coverage table, starter feature cards, a requirements-versioning card | next |
+| 2 | `ai` checks (judge: Sonnet 5.5, pinned), computed related sets, basic-check templates for every agent and skill, the coverage table, five starter feature cards, a requirements-versioning card | built |
 | 3 | Agent replay: re-run one agent on a past run's inputs with the old and the new prompt, compare | design open |
 | 4 | Plugin-level safety / privacy cards, plus a small purpose-built canary `/deliver` run | later |
 | 5 | A UI over the results files and cards | later |

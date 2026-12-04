@@ -74,7 +74,7 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 | `since` | no | `x.y.z`: only runs whose `run_start.plugin_version` ≥ it |
 | `pass_when` | yes | what pass means; the rubric for `ai` checks |
 | `script` | `script` checks | function exported by `../checks/{card-id}.js` |
-| `evidence` | `ai` checks | run-relative files Claude reads |
+| `evidence` | `ai` checks | run-relative files Claude reads (`*` / `**` globs; at most 20 files, 60 KB each) |
 
 ## Template cards (`applies_to`)
 
@@ -109,6 +109,20 @@ Read-only: never write to a workspace, run dir or repo. Keep the decision in a p
 (exported) and test it offline in `../evaluate.test.js`; use `../lib/exec.js` to run a plugin
 script. No workspace names or absolute paths in cards.
 
+## Writing an `ai` check
+
+An `ai` check needs no code: `pass_when` is the rubric and `evidence` lists the run files to
+read. The runner gives them, with line numbers, to one pinned judge model (`../lib/judge.js`,
+Sonnet 5.5) with every tool off, and gets back `pass | warn | fail | info`, a reason and
+`file:line` pointers. Write `pass_when` as something a careful reader can check in those files
+alone — name what must match what. A `plugin`-level ai check needs `reads` (a skill whose runs
+it judges).
+
+When it runs: when a file in the check's related set changed since `--since`, or with
+`--release` (`--explain` shows the set). It judges the newest run of its skill (`--ai-runs N`
+for more; the verdict is the worst). Each call costs tokens — the runner prints the planned
+number first, and more than 30 need `--yes`. `--no-ai` skips them all.
+
 ## Adding a card
 
 1. Name the feature and its promise. Pick each check's level and type.
@@ -129,3 +143,8 @@ of a hand-written evaluation checklist.
 | `memory-numbers` | `next-above-open-prs` — plugin · handoff |
 | `agent-basics` (template, every agent) | `tools-respected`, `output-blocks` — agent |
 | `skill-basics` (template, every skill) | `phases-closed`, `gates-answered`, `run-ended` — skill |
+| `deliver-consistency` | `tasks-match-design` — skill · deliver · 4.5, **ai** |
+| `discover-agrees` | `report-matches-profiles` — skill · discover, **ai** |
+| `push-needs-approval` | `pr-after-gate` — plugin · safety (reads deliver) |
+| `issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
+| `requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |

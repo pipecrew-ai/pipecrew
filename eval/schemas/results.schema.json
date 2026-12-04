@@ -92,7 +92,9 @@
           "verdict": { "enum": ["pass", "warn", "fail", "info", "skip", "error"], "description": "Outcome." },
           "summary": { "type": "string", "description": "One line." },
           "reason": { "type": ["string", "null"], "description": "Why, for warn / fail / skip / error; null otherwise." },
-          "evidence": { "type": "array", "items": { "type": "string" }, "description": "Short pointers: '{run_id}: {file}:{line}' or a command." }
+          "evidence": { "type": "array", "items": { "type": "string" }, "description": "Short pointers: '{run_id}: {file}:{line}' or a command." },
+          "judge_model": { "type": "string", "description": "ai checks that were judged: the model that judged." },
+          "cost_usd": { "type": ["number", "null"], "description": "ai checks that were judged: what the judge calls cost, when the CLI reports it." }
         }
       }
     }

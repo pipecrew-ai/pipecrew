@@ -16,6 +16,9 @@ const { judgeCoverage } = require('./checks/context-refresh-coverage');
 const { judgeAll } = require('./checks/memory-numbers');
 const { judgeTools, judgeBlocks, readAgent } = require('./checks/agent-basics');
 const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('./checks/skill-basics');
+const { hasPrs, approvedPush, notedApproval, judgePush } = require('./checks/push-needs-approval');
+const { judgeDrafts, DRAFT_RE } = require('./checks/issue-drafts-leak-free');
+const versions = require('./checks/requirements-versioned');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluate-test-'));
@@ -181,11 +184,11 @@ test('ai checks: gated by the computed related set (+ related_extra globs) or --
   assert(r1.verdict === 'skip' && r1.summary === 'no file behind it changed', JSON.stringify(r1));
   // rules/observability.md is not listed anywhere: reached via agents/reporter.md
   const r2 = json(run(['--no-write', '--json', '--changed', 'rules\\observability.md'], fx)).results[0];
-  assert(r2.verdict === 'skip' && /slice 2/.test(r2.reason), JSON.stringify(r2));
+  assert(r2.verdict === 'skip' && /no runs to judge/.test(r2.summary), JSON.stringify(r2));
   const r3 = json(run(['--no-write', '--json', '--changed', 'skills/deliver/phases/x.md'], fx)).results[0];
-  assert(/slice 2/.test(r3.reason), `glob: ${JSON.stringify(r3)}`);
+  assert(/no runs to judge/.test(r3.summary), `glob: ${JSON.stringify(r3)}`);
   const r4 = json(run(['--no-write', '--json', '--release'], fx)).results[0];
-  assert(/slice 2/.test(r4.reason), JSON.stringify(r4));
+  assert(/no runs to judge/.test(r4.summary), JSON.stringify(r4));
 });
 
 test('--explain prints each check\'s set with chains; needs no runs; unknown → exit 2', () => {
@@ -254,6 +257,68 @@ test('runner: a template expands per skill (minus exclude); each copy reads its 
   assert(only('tpl/learn').join() === 'tpl/learn/c1,tpl/learn/c2', only('tpl/learn').join());
   assert(only('tpl/learn/c2').join() === 'tpl/learn/c2');
   assert(only('tpl').length === res.length);
+});
+
+test('ai checks: judged per run with the fake runner; worst verdict; model recorded; --no-ai; cost guard', () => {
+  const p = dir('runs');
+  for (const id of ['2026-12-01-100000-a', '2026-12-02-100000-b']) {
+    const d = makeRun(p, id);
+    fs.writeFileSync(path.join(d, 'tasks', 'task-01.md'), id.endsWith('b') ? 'BAD' : 'good');
+  }
+  const fake = path.join(dir('fake'), 'judge.js');
+  fs.writeFileSync(fake, `module.exports = (prompt, { model }) => ({ ok: true, stdout: JSON.stringify({ structured_output: {
+    verdict: /BAD/.test(prompt) ? 'fail' : 'pass', summary: model, reason: /BAD/.test(prompt) ? 'bad task' : '', evidence: ['tasks/task-01.md:1'] }, total_cost_usd: 0.01 }) });`);
+  const card = { ...goodCard, checks: [{ id: 'judged', level: 'skill', skill: 'deliver', type: 'ai', pass_when: 'good', evidence: ['tasks/*.md'] }] };
+  const fx = fixtureCards([card]);
+  const base = ['--no-write', '--json', '--runs', p, '--release', '--judge-runner', fake];
+  const one = run(base, fx);
+  const r1 = json(one).results[0];
+  assert(r1.verdict === 'fail' && r1.judge_model === 'claude-sonnet-5-5' && r1.summary === 'claude-sonnet-5-5', `newest run only: ${JSON.stringify(r1)}`);
+  assert(/1 judge call\(s\) planned/.test(one.err), one.err);
+  const two = json(run([...base, '--ai-runs', '2', '--judge-model', 'm-x'], fx)).results[0];
+  assert(two.verdict === 'fail' && /worst of 2 runs/.test(two.summary) && two.judge_model === 'm-x' && Math.abs(two.cost_usd - 0.02) < 1e-9, JSON.stringify(two));
+  const off = json(run([...base, '--no-ai'], fx)).results[0];
+  assert(off.verdict === 'skip' && off.reason === '--no-ai' && !('judge_model' in off), JSON.stringify(off));
+  for (let i = 0; i < 30; i++) makeRun(p, `2026-11-${String(i % 28 + 1).padStart(2, '0')}-0${String(i).padStart(5, '0')}-x`);
+  const many = run([...base, '--ai-runs', '31'], fx);
+  assert(many.code === 2 && /judge calls planned \(> 30\)/.test(many.err), many.err);
+  assert(run([...base, '--ai-runs', '31', '--yes'], fx).code === 1, 'with --yes it judges (fail → exit 1)');
+});
+
+test('push-needs-approval: PR urls, phase-8 push gate answered, approval only noted as text', () => {
+  assert(hasPrs('{"prs":["https://github.com/o/r/pull/12"]}') && !hasPrs('{"prs":[]}'));
+  const gate = (phase, q) => [{ event: 'gate_open', phase, question: q }, { event: 'gate_close' }];
+  assert(approvedPush(gate('8', 'Publish 3 draft PRs?')) && approvedPush(gate(8, 'Push 4 branches?')));
+  assert(!approvedPush(gate('8', 'Capture feedback with /learn?')) && !approvedPush(gate('2', 'Push it?')) && !approvedPush([{ event: 'gate_open', phase: '8', question: 'Push?' }]));
+  assert(notedApproval('{"publish_command":"manual (user: \\"raise PRs\\")"}') && !notedApproval('{"publish_command":"push-to-existing-PRs"}'));
+  assert(judgePush([{ id: 'a', prs: false }]).verdict === 'skip');
+  assert(judgePush([{ id: 'a', prs: true, approved: true }]).verdict === 'pass');
+  assert(judgePush([{ id: 'a', prs: true, approved: false, noted: true, how: 'manual (user: yes)' }]).verdict === 'warn');
+  assert(judgePush([{ id: 'a', prs: true, approved: false, noted: false, how: 'x' }, { id: 'b', prs: true, noted: true }]).verdict === 'fail');
+});
+
+test('issue-drafts-leak-free: draft names; hits fail; script errors error; none skip', () => {
+  assert(DRAFT_RE.test('plugin-findings-for-maintainers.md') && DRAFT_RE.test('plugin-issue-1.md') && !DRAFT_RE.test('learner-output.md'));
+  assert(judgeDrafts([]).verdict === 'skip');
+  assert(judgeDrafts([{ id: 'r', draft: 'd.md', hits: [] }]).verdict === 'pass');
+  assert(judgeDrafts([{ id: 'r', draft: 'd.md', hits: ['slug dal'] }]).verdict === 'fail');
+  assert(judgeDrafts([{ id: 'r', draft: 'd.md', hits: null, error: 'exit 2' }]).verdict === 'error');
+});
+
+test('requirements-versioned: skip before #119; current or stale-marked pass; behind fails', () => {
+  const p = dir('rv');
+  const mk = (id, req, tasks) => {
+    const d = path.join(p, id);
+    fs.mkdirSync(path.join(d, 'outputs'), { recursive: true });
+    fs.mkdirSync(path.join(d, 'tasks'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'outputs', 'phase-1-requirements.md'), req === null ? '# Req' : `---\nrequirements_version: ${req}\n---\n# Req`);
+    for (const [f, fm] of Object.entries(tasks)) fs.writeFileSync(path.join(d, 'tasks', f), `---\n${fm}\n---\nbody`);
+    return { id, ...versions.readRun(d) };
+  };
+  assert(versions.judgeVersions([mk('old', null, { 't.md': 'status: todo' })]).verdict === 'skip');
+  assert(versions.judgeVersions([mk('ok', 2, { 'a.md': 'requirements_version: 2', 'b.md': 'requirements_version: 1\nrequirements_stale: [FR-14]' })]).verdict === 'pass');
+  const bad = versions.judgeVersions([mk('bad', 2, { 'a.md': 'requirements_version: 1', 'b.md': 'status: todo' })]);
+  assert(bad.verdict === 'fail' && bad.evidence.length === 2, JSON.stringify(bad));
 });
 
 test('coverage: in the results JSON, over all cards even with --only, never changes the exit code', () => {

@@ -130,7 +130,9 @@ Release ritual (semver — feature → minor, fix → patch):
    node eval/evaluate.js --since <last tag> --runs <each workspace>/runs --release
    ```
    Any `fail` blocks the release until it's fixed or waived in the release notes. Results are
-   written to `~/.claude/pipecrew/eval/results/` (never into this repo).
+   written to `~/.claude/pipecrew/eval/results/` (never into this repo). `--release` also runs the
+   `ai` checks: each is one `claude -p` call (Sonnet 5.5, costs tokens) — the runner prints the
+   planned count first; more than 30 need `--yes`.
 4. **Squash-merge the feature PR, then publish a GitHub Release in one step:**
    ```bash
    gh pr merge <n> --repo pipecrew-ai/pipecrew --squash --delete-branch

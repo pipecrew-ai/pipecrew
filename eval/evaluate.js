@@ -26,6 +26,11 @@
  *   --cutoff    before/after date for the plan-cost card (default 2026-11-05).
  *   --explain   print each check's related set and why each file is in it; needs no runs.
  *   --claude-home  where Claude Code keeps session transcripts (default ~/.claude); agent checks read them.
+ *   --no-ai     skip every ai check.
+ *   --ai-runs   how many of the newest runs each ai check judges (default 1); verdict = the worst.
+ *   --judge-model  override the pinned judge model (eval/lib/judge.js JUDGE_MODEL).
+ *   --yes       allow more than 30 judge calls in one evaluation (each call costs tokens).
+ *   --judge-runner  (tests) a module exporting (prompt, { model }) → { ok, stdout } instead of `claude -p`.
  *
  *   --only / --explain accept: card · card/check · template · template/target · template/target/check
  *   (template cards such as agent-basics expand to one card per agent: agent-basics/reporter).
@@ -44,6 +49,9 @@ const render = require('./lib/render');
 const refs = require('./lib/refs');
 const { expandAll } = require('./lib/targets');
 const { buildCoverage } = require('./lib/coverage');
+const { judge, combine, JUDGE_MODEL } = require('./lib/judge');
+
+const MAX_CALLS_WITHOUT_YES = 30;
 const { recordScripts } = require('./lib/exec');
 
 const REPO = path.join(__dirname, '..');
@@ -76,6 +84,11 @@ function parseArgs(argv) {
     else if (f === '--json') a.json = true;
     else if (f === '--explain') a.explain = val(++i, f);
     else if (f === '--claude-home') a.claudeHome = val(++i, f);
+    else if (f === '--no-ai') a.noAi = true;
+    else if (f === '--ai-runs') { a.aiRuns = Number(val(++i, f)); if (!(a.aiRuns >= 1)) usage('--ai-runs needs a number ≥ 1'); }
+    else if (f === '--judge-model') a.judgeModel = val(++i, f);
+    else if (f === '--judge-runner') a.judgeRunner = val(++i, f);
+    else if (f === '--yes') a.yes = true;
     else usage(`unknown flag ${f}`);
   }
   return a;
@@ -119,13 +132,31 @@ function runsFor(check, runs) {
   return { skill, runs: rs };
 }
 
+/**
+ * What an ai check will do: { skip } with a reason, or { runs } to judge (newest --ai-runs).
+ * Decided before anything runs so the planned judge calls can be counted (cost guard).
+ */
+function aiPlan(card, check, ctx) {
+  if (ctx.noAi) return { skip: { verdict: 'skip', summary: 'ai checks off', reason: '--no-ai' } };
+  const hit = refs.touches(refs.relatedSet(check, card, { pluginDir: ctx.pluginDir, ignore: ctx.ignore }), ctx.changed);
+  if (!ctx.release && !hit.length) {
+    return { skip: { verdict: 'skip', summary: 'no file behind it changed', reason: 'ai check runs when a file in its related set changed (see --explain), or with --release' } };
+  }
+  const sel = runsFor(check, ctx.runs);
+  if (!sel) return { skip: { verdict: 'skip', summary: 'no runs to judge', reason: 'an ai check reads run files: set "reads" to a skill' } };
+  if (!sel.runs.length) {
+    const since = check.since ? ` at plugin ≥ ${check.since}` : '';
+    return { skip: { verdict: 'skip', summary: `no ${sel.skill} runs${since}`, reason: `no ${sel.skill} runs${since}` } };
+  }
+  return { runs: sel.runs.slice(0, ctx.aiRuns) };
+}
+
 async function evaluateCheck(card, check, ctx) {
   if (check.type === 'ai') {
-    const hit = refs.touches(refs.relatedSet(check, card, { pluginDir: ctx.pluginDir, ignore: ctx.ignore }), ctx.changed);
-    if (!ctx.release && !hit.length) {
-      return { verdict: 'skip', summary: 'no file behind it changed', reason: 'ai check runs when a file in its related set changed (see --explain), or with --release' };
-    }
-    return { verdict: 'skip', summary: 'ai checks not built yet', reason: 'ai checks arrive in slice 2' };
+    const plan = aiPlan(card, check, ctx);
+    if (plan.skip) return plan.skip;
+    const per = plan.runs.map(run => judge({ card, check, run }, { model: ctx.judgeModel, runner: ctx.judgeRunner }));
+    return { ...combine(per), judge_model: ctx.judgeModel };
   }
   const sel = runsFor(check, ctx.runs);
   if (sel && !sel.runs.length) {
@@ -188,7 +219,18 @@ async function evaluateCheck(card, check, ctx) {
     if (d.ok && d.out) changed.push(...d.out.split(/\r?\n/));
   }
 
-  const ctx = { runs: discovered.runs, changed, release: args.release, pluginDir, ignore, claudeHome: args.claudeHome, cutoff: args.cutoff || '2026-11-05' };
+  const ctx = {
+    runs: discovered.runs, changed, release: args.release, pluginDir, ignore, claudeHome: args.claudeHome, cutoff: args.cutoff || '2026-11-05',
+    noAi: args.noAi, aiRuns: args.aiRuns || 1, judgeModel: args.judgeModel || JUDGE_MODEL,
+    judgeRunner: args.judgeRunner ? require(path.resolve(args.judgeRunner)) : undefined,
+  };
+
+  // Cost guard: count judge calls before making any.
+  const calls = selected.filter(s => s.check.type === 'ai').reduce((n, s) => n + ((aiPlan(s.card, s.check, ctx).runs || []).length), 0);
+  if (calls) {
+    console.error(`evaluate: ${calls} judge call(s) planned (${ctx.judgeModel})`);
+    if (calls > MAX_CALLS_WITHOUT_YES && !args.yes) usage(`${calls} judge calls planned (> ${MAX_CALLS_WITHOUT_YES}); re-run with --yes, or narrow with --only / --ai-runs`);
+  }
 
   // Evaluate
   const results = [];
@@ -218,6 +260,7 @@ async function evaluateCheck(card, check, ctx) {
       summary: r.summary || '',
       reason: needsReason ? (r.reason || r.summary || r.verdict) : (r.reason || null),
       evidence: Array.isArray(r.evidence) ? r.evidence.map(String) : [],
+      ...(check.type === 'ai' && r.judge_model ? { judge_model: r.judge_model, cost_usd: r.cost_usd ?? null } : {}),
     });
   }
 

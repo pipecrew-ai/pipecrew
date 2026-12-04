@@ -1,0 +1,19 @@
+{
+  "id": "discover-agrees",
+  "title": "Discover agrees with itself",
+  "promise": "What /discover reports matches what it found in the repos.",
+  "checks": [
+    {
+      "id": "report-matches-profiles",
+      "level": "skill",
+      "skill": "discover",
+      "type": "ai",
+      "pass_when": "The run's report and the architect's synthesis describe the same repos, roles and integrations as the repo profiles; nothing in the report contradicts a profile or names a repo that wasn't profiled.",
+      "evidence": [
+        "report.md",
+        "outputs/phase-b2-architect-output.md",
+        "outputs/repo-profiles/*"
+      ]
+    }
+  ]
+}

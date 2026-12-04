@@ -21,8 +21,11 @@ const ID_RE = new RegExp(SCHEMA.properties.id.pattern);
 const VERSION_RE = new RegExp(CHECK.properties.since.pattern);
 const FN_RE = new RegExp(CHECK.properties.script.pattern);
 const TARGET_FIELD = { agent: 'agent', skill: 'skill', plugin: 'promise' };
+const APPLIES = SCHEMA.properties.applies_to.enum;
+const TEMPLATE_LEVEL = { agents: 'agent', skills: 'skill' };
 
 const isStr = v => typeof v === 'string' && v.length > 0;
+const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Validate one parsed card. Returns a list of problems (strings). */
 function validateCard(card, fileStem) {
@@ -41,13 +44,26 @@ function validateCard(card, fileStem) {
     errs.push('"related_extra" must be a list of non-empty strings');
   }
 
+  const template = card.applies_to !== undefined;
+  if (template && !APPLIES.includes(card.applies_to)) errs.push(`applies_to "${card.applies_to}" must be one of ${APPLIES.join(', ')}`);
+  if (card.exclude !== undefined) {
+    if (!template) errs.push('"exclude" only applies to a template card (applies_to)');
+    else if (!Array.isArray(card.exclude) || !card.exclude.every(isStr)) errs.push('"exclude" must be a list of non-empty strings');
+  }
+  if (card.overrides !== undefined) {
+    if (!template) errs.push('"overrides" only applies to a template card (applies_to)');
+    else if (!isObj(card.overrides) || !Object.values(card.overrides).every(o => isObj(o) && Object.values(o).every(isObj))) {
+      errs.push('"overrides" must be { target: { checkId: { … } } }');
+    }
+  }
+
   if (card.checks !== undefined) {
     if (!Array.isArray(card.checks) || card.checks.length === 0) errs.push('"checks" must be a non-empty list');
     else {
       const seen = new Set();
       card.checks.forEach((c, i) => {
         const at = `checks[${i}]${c && c.id ? ` (${c.id})` : ''}`;
-        for (const e of validateCheck(c)) errs.push(`${at}: ${e}`);
+        for (const e of validateCheck(c, template ? card.applies_to : null)) errs.push(`${at}: ${e}`);
         if (c && c.id) {
           if (seen.has(c.id)) errs.push(`${at}: duplicate check id`);
           seen.add(c.id);
@@ -58,7 +74,8 @@ function validateCard(card, fileStem) {
   return errs;
 }
 
-function validateCheck(c) {
+/** appliesTo: the template card's applies_to (its checks get their target from the expansion). */
+function validateCheck(c, appliesTo = null) {
   const errs = [];
   if (!c || typeof c !== 'object' || Array.isArray(c)) return ['must be an object'];
   for (const k of Object.keys(c)) if (!CHECK_KEYS.includes(k)) errs.push(`unknown field "${k}"`);
@@ -74,7 +91,11 @@ function validateCheck(c) {
   }
 
   const need = TARGET_FIELD[c.level];
-  if (need && c[need] === undefined) errs.push(`level "${c.level}" needs "${need}"`);
+  if (appliesTo) {
+    const level = TEMPLATE_LEVEL[appliesTo];
+    if (level && c.level !== undefined && c.level !== level) errs.push(`a card that applies_to ${appliesTo} needs level "${level}"`);
+    if (need && c[need] !== undefined) errs.push(`leave out "${need}" — the template sets it for each target`);
+  } else if (need && c[need] === undefined) errs.push(`level "${c.level}" needs "${need}"`);
   if (c.phase !== undefined && c.level !== 'skill') errs.push('"phase" only applies to level skill');
 
   if (c.type === 'script') {

@@ -25,6 +25,10 @@
  *   --no-write  don't write the results file.
  *   --cutoff    before/after date for the plan-cost card (default 2026-11-05).
  *   --explain   print each check's related set and why each file is in it; needs no runs.
+ *   --claude-home  where Claude Code keeps session transcripts (default ~/.claude); agent checks read them.
+ *
+ *   --only / --explain accept: card · card/check · template · template/target · template/target/check
+ *   (template cards such as agent-basics expand to one card per agent: agent-basics/reporter).
  *
  * Exit: 0 = no fail/error · 1 = a check failed or errored · 2 = usage or card error.
  * Zero dependencies — pure Node stdlib.
@@ -38,6 +42,7 @@ const { loadCards, targetLabel } = require('./lib/cards');
 const { discoverRuns, cmpVersion } = require('./lib/runs');
 const render = require('./lib/render');
 const refs = require('./lib/refs');
+const { expandAll } = require('./lib/targets');
 const { recordScripts } = require('./lib/exec');
 
 const REPO = path.join(__dirname, '..');
@@ -69,6 +74,7 @@ function parseArgs(argv) {
     else if (f === '--plugin-dir') a.pluginDir = val(++i, f);
     else if (f === '--json') a.json = true;
     else if (f === '--explain') a.explain = val(++i, f);
+    else if (f === '--claude-home') a.claudeHome = val(++i, f);
     else usage(`unknown flag ${f}`);
   }
   return a;
@@ -125,7 +131,7 @@ async function evaluateCheck(card, check, ctx) {
     const since = check.since ? ` at plugin ≥ ${check.since}` : '';
     return { verdict: 'skip', summary: `no ${sel.skill} runs${since}`, reason: `no ${sel.skill} runs${since}` };
   }
-  return check.fn(sel ? sel.runs : [], { pluginDir: ctx.pluginDir, cutoff: ctx.cutoff, allRuns: ctx.runs, card, check });
+  return check.fn(sel ? sel.runs : [], { pluginDir: ctx.pluginDir, cutoff: ctx.cutoff, allRuns: ctx.runs, claudeHome: ctx.claudeHome, card, check });
 }
 
 (async () => {
@@ -145,11 +151,22 @@ async function evaluateCheck(card, check, ctx) {
     for (const e of errors) console.error(`  - ${e}`);
     process.exit(2);
   }
-  let selected = cards.flatMap(card => card.checks.map(check => ({ card, check })));
+  // Template cards (applies_to) become one card per agent / skill: "agent-basics/reporter".
+  let selected = expandAll(cards, pluginDir).flatMap(card => card.checks.map(check => ({ card, check })));
   const pick = args.explain || args.only;
   if (pick) {
-    const [cid, chk] = pick.split('/');
-    selected = selected.filter(s => s.card.id === cid && (!chk || s.check.id === chk));
+    // card | card/check | template | template/target | template/target/check
+    const parts = pick.split('/');
+    selected = selected.filter(({ card, check }) => {
+      const id = card.id.split('/');
+      if (parts.length === 1) return card.id === parts[0] || card.template === parts[0];
+      if (card.template) {
+        if (parts[0] !== card.template) return false;
+        if (parts.length === 2) return id[1] === parts[1] || (check.id === parts[1]);
+        return id[1] === parts[1] && check.id === parts[2];
+      }
+      return card.id === parts[0] && check.id === parts[1] && parts.length === 2;
+    });
     if (!selected.length) usage(`${args.explain ? '--explain' : '--only'} ${pick} matches no card/check`);
   }
   const ignore = loadIgnore();
@@ -170,7 +187,7 @@ async function evaluateCheck(card, check, ctx) {
     if (d.ok && d.out) changed.push(...d.out.split(/\r?\n/));
   }
 
-  const ctx = { runs: discovered.runs, changed, release: args.release, pluginDir, ignore, cutoff: args.cutoff || '2026-11-05' };
+  const ctx = { runs: discovered.runs, changed, release: args.release, pluginDir, ignore, claudeHome: args.claudeHome, cutoff: args.cutoff || '2026-11-05' };
 
   // Evaluate
   const results = [];

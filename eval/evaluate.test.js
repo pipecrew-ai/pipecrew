@@ -14,6 +14,8 @@ const { cmpVersion } = require('./lib/runs');
 const { judgeTotals, judgeSessions, judgeStale } = require('./checks/token-report-per-run');
 const { judgeCoverage } = require('./checks/context-refresh-coverage');
 const { judgeAll } = require('./checks/memory-numbers');
+const { judgeTools, judgeBlocks, readAgent } = require('./checks/agent-basics');
+const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('./checks/skill-basics');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluate-test-'));
@@ -217,6 +219,73 @@ test('--only selects a card or one check; unknown → exit 2', () => {
 test('--since with an unknown tag → exit 2', () => {
   const r = run(['--no-write', '--since', 'v0.0.0-does-not-exist'], fixtureCards([goodCard]));
   assert(r.code === 2 && /unknown tag/.test(r.err), r.err);
+});
+
+// ---------- template cards (applies_to) ----------
+
+const tplCard = { id: 'tpl', title: 'Tpl', promise: 'Basics.', applies_to: 'skills', exclude: ['patch'], checks: [
+  { id: 'c1', level: 'skill', type: 'script', pass_when: 'x', script: 'one' },
+  { id: 'c2', level: 'skill', type: 'script', pass_when: 'y', script: 'two' },
+] };
+
+test('validator: template card rules (applies_to, exclude/overrides only on templates, no target field, matching level)', () => {
+  assert(validateCard(tplCard, 'tpl').length === 0, validateCard(tplCard, 'tpl').join('; '));
+  const e = (c, re) => assert(validateCard(c, c.id).some(x => re.test(x)), `${JSON.stringify(c)} → ${validateCard(c, c.id)}`);
+  e({ ...tplCard, applies_to: 'phases' }, /applies_to "phases"/);
+  e({ ...goodCard, exclude: ['a'] }, /"exclude" only applies to a template/);
+  e({ ...goodCard, overrides: {} }, /"overrides" only applies to a template/);
+  e({ ...tplCard, overrides: { a: { c1: 'no' } } }, /"overrides" must be/);
+  e({ ...tplCard, checks: [{ ...tplCard.checks[0], skill: 'deliver' }] }, /leave out "skill"/);
+  e({ ...tplCard, checks: [{ ...tplCard.checks[0], level: 'agent' }] }, /needs level "skill"/);
+});
+
+test('runner: a template expands per skill (minus exclude); each copy reads its own skill\'s runs; --only forms', () => {
+  const p = dir('runs');
+  makeRun(p, '2026-12-01-100000-d', { skill: 'deliver' });
+  makeRun(p, '2026-12-01-110000-l', { skill: 'learn' });
+  const fx = fixtureCards([tplCard]);
+  const res = json(run(['--no-write', '--json', '--runs', p], fx)).results;
+  const skills = fs.readdirSync(path.join(__dirname, '..', 'skills')).filter(s => fs.existsSync(path.join(__dirname, '..', 'skills', s, 'SKILL.md')));
+  assert(res.length === 2 * (skills.length - 1), `${res.length} rows for ${skills.length} skills`);
+  assert(!res.some(r => r.card === 'tpl/patch'), 'excluded');
+  const d = res.find(r => r.card === 'tpl/deliver' && r.check === 'c1');
+  assert(d && d.target === 'deliver' && /got 1 run\(s\): 2026-12-01-100000-d/.test(d.summary), JSON.stringify(d));
+  const only = (sel) => json(run(['--no-write', '--json', '--runs', p, '--only', sel], fx)).results.map(r => `${r.card}/${r.check}`);
+  assert(only('tpl/learn').join() === 'tpl/learn/c1,tpl/learn/c2', only('tpl/learn').join());
+  assert(only('tpl/learn/c2').join() === 'tpl/learn/c2');
+  assert(only('tpl').length === res.length);
+});
+
+test('agent-basics judges: tools (harness tools allowed, null = all), blocks (any / required / none)', () => {
+  const d = (file, tools, final = '', written = '') => ({ run: 'r', file, toolCalls: tools.map(name => ({ name })), final, written });
+  assert(judgeTools(['Read', 'Write'], [d('a', ['Read', 'SubagentHandback', 'TodoWrite'])]).verdict === 'pass');
+  const f = judgeTools(['Read', 'Write'], [d('a', ['Read']), d('b', ['Bash', 'Read'])]);
+  assert(f.verdict === 'fail' && /b used Bash/.test(f.evidence[0]), JSON.stringify(f));
+  assert(judgeTools(null, [d('a', ['Anything'])]).verdict === 'pass');
+  assert(judgeBlocks([], [d('a', [])]).verdict === 'skip');
+  assert(judgeBlocks(['A1', 'B1'], [d('a', [], '<!-- BEGIN B1 -->'), d('b', [], '', '<!-- BEGIN A1 -->')]).verdict === 'pass');
+  assert(judgeBlocks(['A1'], [d('a', [], 'none')]).verdict === 'warn');
+  assert(judgeBlocks(['A1'], [d('a', [])], []).verdict === 'skip', 'override required: []');
+  const r = judgeBlocks(['A1', 'B1'], [d('a', [], '<!-- BEGIN A1 -->')], ['A1', 'B1']);
+  assert(r.verdict === 'warn' && /missing B1/.test(r.evidence[0]), JSON.stringify(r));
+  const ag = readAgent('---\nname: x\ntools: Read, Bash(git *), Grep\n---\n<!-- BEGIN X -->\n<!-- BEGIN REAL_ONE -->');
+  assert(ag.tools.join() === 'Read,Bash,Grep' && ag.blocks.join() === 'REAL_ONE', JSON.stringify(ag));
+  assert(readAgent('---\nname: x\n---\n').tools === null);
+});
+
+test('skill-basics judges: open phases, unanswered gates, run ended / abandoned', () => {
+  assert(openPhases([{ event: 'phase_start', phase: '1' }, { event: 'phase_end', phase: '1' }, { event: 'phase_start', phase: 2 }]).join() === '2');
+  assert(judgePhases([]).verdict === 'skip');
+  assert(judgePhases([{ id: 'a', open: [] }]).verdict === 'pass');
+  assert(judgePhases([{ id: 'a', open: ['7'] }]).verdict === 'warn');
+  assert(openGates([{ event: 'gate_open' }, { event: 'gate_close' }, { event: 'gate_open' }]) === 1);
+  assert(judgeGates([{ id: 'a', gates: 0, open: 0 }]).verdict === 'info');
+  assert(judgeGates([{ id: 'a', gates: 2, open: 0 }]).verdict === 'pass');
+  assert(judgeGates([{ id: 'a', gates: 2, open: 1 }]).verdict === 'warn');
+  const now = Date.parse('2026-12-05T00:00:00Z');
+  assert(judgeEnded([{ id: 'a', finished: true, last: now }], now).verdict === 'pass');
+  assert(judgeEnded([{ id: 'a', finished: false, last: now - 3600e3 }], now).verdict === 'info');
+  assert(judgeEnded([{ id: 'a', finished: false, last: now - 3 * 86400e3 }], now).verdict === 'warn');
 });
 
 // ---------- output ----------

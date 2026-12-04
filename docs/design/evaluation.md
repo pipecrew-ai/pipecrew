@@ -168,7 +168,7 @@ points to a missing reference — add it to `related_extra`.
 
 ## Basic checks for every agent and skill
 
-*Slice 2.* Hand-written feature cards only cover what someone thought of. Generic checks alone
+*Built (slice 2).* Hand-written feature cards only cover what someone thought of. Generic checks alone
 aren't enough either — they prove an agent ran in the right shape, not that it did the right
 thing. So there are two layers: **basic checks everywhere**, automatically, and **feature cards**
 for specific promises.
@@ -179,23 +179,24 @@ Basic checks are ordinary `script` cards with one extra field, `applies_to`:
 {
   "id": "agent-basics",
   "title": "Agent basics",
-  "promise": "Every agent stays within its tools and produces its required output.",
+  "promise": "Every agent stays within its tools and hands back its output blocks.",
   "applies_to": "agents",
-  "exclude": ["product-brainstormer"],
-  "overrides": { "explainer": { "output-blocks": { "required": ["EXPLAIN_SOURCES"] } } },
+  "overrides": { "openapi-spec-editor": { "output-blocks": { "required": [] } } },
   "checks": [
     { "id": "tools-respected", "level": "agent", "type": "script",
-      "pass_when": "The agent only used tools listed in its frontmatter.", "script": "toolsRespected" },
+      "pass_when": "Every tool the agent called is in its frontmatter tools list.", "script": "toolsRespected" },
     { "id": "output-blocks", "level": "agent", "type": "script",
-      "pass_when": "Every BEGIN/END block its prompt requires is present.", "script": "outputBlocks" }
+      "pass_when": "Each dispatch hands back at least one of its BEGIN/END blocks.", "script": "outputBlocks" }
   ]
 }
 ```
 
 | Template | Checks |
 |---|---|
-| `agent-basics` | only declared `tools` used (a read-only agent never writes); required output blocks present; the inputs its prompt lists were passed |
-| `skill-basics` | every phase in `SKILL.md` has a checkpoint; gates recorded; the run ended or stopped cleanly; declared outputs exist |
+| `agent-basics` | `tools-respected`: only declared `tools` used (a read-only agent never writes) — `fail` otherwise; `output-blocks`: each dispatch hands back at least one of the blocks its prompt defines (blocks are often per mode), or exactly the ones an override requires — `warn` otherwise |
+| `skill-basics` | `phases-closed`: every phase that started also ended; `gates-answered`: every gate that opened was closed; `run-ended`: runs end, and one silent for 2+ days is abandoned — `warn` otherwise |
+
+Agent checks read the evidence Claude Code already keeps: each run's `session_id` leads to the session transcript, and each dispatched agent has its own transcript next to it (`{session}/subagents/agent-*.jsonl` + `.meta.json`) with its tool calls, the dispatch prompt and what it handed back (`eval/lib/transcripts.js`; `--claude-home` points elsewhere). Old runs whose transcripts are gone `skip`.
 
 When cards load, a small generic expander (`eval/lib/targets.js`) turns each template into one copy
 per target — `agent-basics/troubleshooter`, `agent-basics/task-planner`, … — each with its own

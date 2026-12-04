@@ -57,7 +57,8 @@ eval/
 ├── evaluate.test.js
 ├── cards/                         one {feature}.card.json per plugin feature
 ├── checks/                        script-check functions, one file per card
-├── lib/                           card validator, run discovery, views, refs.js (related sets)
+├── lib/                           card validator, run discovery, views, refs.js (related sets),
+│                                  targets.js (template expansion), transcripts.js (subagent transcripts)
 ├── related-ignore.json            files never added to a related set (starts empty)
 └── schemas/                       card + results JSON Schemas
 ```

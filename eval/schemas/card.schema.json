@@ -19,6 +19,20 @@
       "items": { "type": "string", "minLength": 1 },
       "description": "Plugin files the runner can't find by following references from each check's target (globs with * and ** allowed). The runner computes the rest (eval/lib/refs.js); don't hand-list files it already finds. Plugin-level checks have no target, so their files come only from here."
     },
+    "applies_to": {
+      "enum": ["agents", "skills"],
+      "description": "Template card: the runner makes one copy per agent (agents/*.md) or per skill (skills/*/SKILL.md), id '{card}/{target}'. Its checks leave out their target field (agent / skill); level must be agent for agents, skill for skills."
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Template card only: target names to leave out."
+    },
+    "overrides": {
+      "type": "object",
+      "additionalProperties": { "type": "object", "additionalProperties": { "type": "object" } },
+      "description": "Template card only: { target: { checkId: { …settings } } } — passed to that check function for that target."
+    },
     "checks": {
       "type": "array",
       "minItems": 1,

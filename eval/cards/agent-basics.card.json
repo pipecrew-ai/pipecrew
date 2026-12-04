@@ -1,0 +1,29 @@
+{
+  "id": "agent-basics",
+  "title": "Agent basics",
+  "promise": "Every agent stays within its tools and hands back its output blocks.",
+  "applies_to": "agents",
+  "overrides": {
+    "openapi-spec-editor": {
+      "output-blocks": {
+        "required": []
+      }
+    }
+  },
+  "checks": [
+    {
+      "id": "tools-respected",
+      "level": "agent",
+      "type": "script",
+      "pass_when": "Every tool the agent called is in its frontmatter tools list (a read-only agent never writes).",
+      "script": "toolsRespected"
+    },
+    {
+      "id": "output-blocks",
+      "level": "agent",
+      "type": "script",
+      "pass_when": "Each dispatch hands back at least one of the BEGIN/END blocks its prompt defines (or exactly the blocks an override requires).",
+      "script": "outputBlocks"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "id": "skill-basics",
+  "title": "Skill basics",
+  "promise": "Every skill run closes what it opens: phases end, gates get an answer, the run ends.",
+  "applies_to": "skills",
+  "checks": [
+    {
+      "id": "phases-closed",
+      "level": "skill",
+      "type": "script",
+      "pass_when": "In finished runs, every phase that started also ended.",
+      "script": "phasesClosed"
+    },
+    {
+      "id": "gates-answered",
+      "level": "skill",
+      "type": "script",
+      "pass_when": "In finished runs, every gate that opened was closed.",
+      "script": "gatesAnswered"
+    },
+    {
+      "id": "run-ended",
+      "level": "skill",
+      "type": "script",
+      "pass_when": "Runs end with run_end; a run open for more than 2 days is abandoned.",
+      "script": "runEnded"
+    }
+  ]
+}

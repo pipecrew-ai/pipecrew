@@ -82,6 +82,15 @@ function discoverRuns(paths) {
   return { runs, ignored };
 }
 
+/** All parsed checkpoint events of a run (non-JSON lines skipped). */
+function readEvents(run) {
+  let lines;
+  try { lines = fs.readFileSync(path.join(run.dir, 'checkpoints.jsonl'), 'utf8').split(/\r?\n/).filter(Boolean); } catch { return []; }
+  const out = [];
+  for (const l of lines) { try { out.push(JSON.parse(l)); } catch { /* skip */ } }
+  return out;
+}
+
 /** Compare x.y.z versions: -1, 0, 1. */
 function cmpVersion(a, b) {
   const pa = a.split('.').map(Number);
@@ -92,4 +101,4 @@ function cmpVersion(a, b) {
   return 0;
 }
 
-module.exports = { discoverRuns, readRun, cmpVersion };
+module.exports = { discoverRuns, readRun, readEvents, cmpVersion };

@@ -105,7 +105,7 @@ Stable workspace-level outputs (`config.json`, `context/platform.md`, `agents/`,
 
 | Event | When | Notable extras |
 |---|---|---|
-| `run_start` | First event, before Phase A | `workspace_slug`, `args` |
+| `run_start` | First event, before Phase A | `workspace_slug`, `args`, `plugin_version` |
 | `run_end` | Last event, after Phase D | `status`, `duration_ms` |
 | `phase_start` | Entering any phase | `phase`, `stage` |
 | `phase_end` | Phase complete, scratchpad updated | `phase`, `stage`, `duration_ms` |

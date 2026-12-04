@@ -1,0 +1,34 @@
+{
+  "id": "token-report-per-run",
+  "title": "Token report per run",
+  "promise": "Each run reports its own tokens, a resumed run counts every session, and stale data is flagged.",
+  "checks": [
+    {
+      "id": "totals-differ",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "7",
+      "type": "script",
+      "pass_when": "The newest finished runs have different orchestrator totals, each counted from its own run_start.",
+      "script": "totalsDiffer"
+    },
+    {
+      "id": "resumed-sessions",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "7",
+      "type": "script",
+      "pass_when": "A run resumed across sessions reports every session.",
+      "script": "resumedSessions"
+    },
+    {
+      "id": "stale-cache-flagged",
+      "level": "plugin",
+      "promise": "consistency",
+      "reads": "deliver",
+      "type": "script",
+      "pass_when": "A stats cache older than the run is flagged as stale, and a current one isn't.",
+      "script": "staleCacheFlagged"
+    }
+  ]
+}

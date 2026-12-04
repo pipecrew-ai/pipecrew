@@ -1,0 +1,16 @@
+{
+  "id": "task-files-faithful",
+  "title": "Task files stay faithful",
+  "promise": "Task files carry every requirement they reference, word for word, and nothing invented.",
+  "checks": [
+    {
+      "id": "enforce-section",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "4.5",
+      "type": "script",
+      "pass_when": "No dropped, invented or reworded requirement in any task file's enforce section.",
+      "script": "enforceSection"
+    }
+  ]
+}

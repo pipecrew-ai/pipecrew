@@ -493,7 +493,7 @@ Scratchpad persists. User runs `/deliver --resume` in a new session. Orchestrato
 | L1 | Every `templates/blocks/*.example.json` parses + matches its documented shape | `01-templates-parse.js` |
 | L2 | Co-located unit tests for utility scripts (extract-block, split-design, validate-checkpoints, validate-claude-md, troubleshooter, extract-observability) | `04-co-located-tests.js` |
 | L3 | Cross-references — every `templates/blocks/*` is referenced from at least one consumer, no orphan templates | (in L1) |
-| L4 (deferred) | LLM-as-judge for prose outputs (architect quality, reviewer quality) | `llm-judge/` |
+| L4 → cards | LLM-as-judge for prose outputs — now `ai` checks in evaluation cards (ADR-006) | `eval/cards/` |
 
 Current: 4/4 test files passing, ~150+ individual assertions. Adding a script means adding `<script>.test.js` next to it — `04-co-located-tests.js` auto-discovers.
 

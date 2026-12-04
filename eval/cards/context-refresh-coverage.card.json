@@ -1,0 +1,16 @@
+{
+  "id": "context-refresh-coverage",
+  "title": "Docs refreshed for changed repos",
+  "promise": "Every repo a /deliver run changed gets its docs refreshed, or is listed as deferred.",
+  "checks": [
+    {
+      "id": "changed-repos-refreshed",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "7",
+      "type": "script",
+      "pass_when": "changed-repos.js --check passes, or each unrefreshed repo is under 'Deferred: context refresh not done' in report.md.",
+      "script": "changedReposRefreshed"
+    }
+  ]
+}

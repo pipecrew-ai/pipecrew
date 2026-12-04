@@ -1,0 +1,16 @@
+{
+  "id": "memory-numbers",
+  "title": "Memory numbers don't collide",
+  "promise": "A new ADR, pattern or gap number is never one an open memory PR already holds.",
+  "checks": [
+    {
+      "id": "next-above-open-prs",
+      "level": "plugin",
+      "promise": "handoff",
+      "reads": "deliver",
+      "type": "script",
+      "pass_when": "For each workspace with PR-based memory, the next ADR, pattern and gap numbers are above every open memory PR's claims.",
+      "script": "nextAboveOpenPrs"
+    }
+  ]
+}

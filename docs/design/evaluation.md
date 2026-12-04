@@ -78,7 +78,6 @@ card tied to files is either too narrow or fires on everything.
   "id": "token-report-per-run",
   "title": "Token report per run",
   "promise": "Each run reports its own tokens.",
-  "related": ["scripts/orch-tokens.js", "agents/reporter.md"],
   "checks": [
     {
       "id": "totals-differ",
@@ -92,9 +91,9 @@ card tied to files is either too narrow or fires on everything.
 ```
 
 Cards are **JSON, not code**, so a UI can list, filter and display them without running anything.
-`related` lists the plugin files that implement the feature; it decides when the expensive checks
-run (below). From slice 2 the runner computes this set itself and the card keeps only an optional
-`related_extra` (see [Which changes make an `ai` check run](#which-changes-make-an-ai-check-run)).
+A card does **not** list plugin files: the runner works out which files each check depends on
+(slice 2; see [Which changes make an `ai` check run](#which-changes-make-an-ai-check-run)). A card
+only adds an optional `related_extra` for a link the runner can't see.
 
 Two kinds of card work together:
 

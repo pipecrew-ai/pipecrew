@@ -2,7 +2,6 @@
   "id": "token-report-per-run",
   "title": "Token report per run",
   "promise": "Each run reports its own tokens, a resumed run counts every session, and stale data is flagged.",
-  "related": ["scripts/orch-tokens.js", "agents/reporter.md"],
   "checks": [
     {
       "id": "totals-differ",

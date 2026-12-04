@@ -49,7 +49,6 @@ script wrong on real data, add that data as a fixture to the script's unit test.
   "id": "token-report-per-run",
   "title": "Token report per run",
   "promise": "Each run reports its own tokens.",
-  "related": ["scripts/orch-tokens.js", "agents/reporter.md"],
   "checks": [
     {
       "id": "totals-differ",
@@ -66,7 +65,7 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 |---|---|---|
 | `id` | yes | kebab-case, = file name |
 | `title`, `promise` | yes | plain language |
-| `related` | no | plugin files (globs ok); a change to one makes the card's `ai` checks run |
+| `related_extra` | no | slice 2: plugin files a scan of the target's prompts can't find (e.g. an unnamed hook). Don't hand-list files otherwise — the runner works them out |
 | `checks[].id` | yes | kebab-case, unique in the card |
 | `level` + its field | yes | see Levels |
 | `reads` | no | skill whose runs the check reads; default = its `skill`; none = no runs |

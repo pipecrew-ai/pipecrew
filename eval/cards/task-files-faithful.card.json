@@ -2,7 +2,6 @@
   "id": "task-files-faithful",
   "title": "Task files stay faithful",
   "promise": "Task files carry every requirement they reference, word for word, and nothing invented.",
-  "related": ["agents/task-planner.md", "scripts/assemble-task-file.js"],
   "checks": [
     {
       "id": "enforce-section",

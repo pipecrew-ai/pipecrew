@@ -40,9 +40,9 @@ Two runners, two jobs. **Script tests sit beside the behaviour levels; a script 
 
 ## Cards: one per feature
 
-### What is a card?
+### What is an evaluation card?
 
-**A card is a test sheet for one feature of the plugin.** It says in one sentence what the feature
+**An evaluation card (card for short) is a test sheet for one feature of the plugin.** It says in one sentence what the feature
 promises, and lists the checks that prove the promise still holds on real runs.
 
 Think of an inspection sheet for one part of a car: "the brakes stop the car within 40 m" — and

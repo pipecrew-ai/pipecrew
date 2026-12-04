@@ -2,9 +2,9 @@
 
 Plugin-**development** tool, not a user skill. Why it is shaped this way: [`docs/design/evaluation.md`](../../docs/design/evaluation.md).
 
-## What is a card?
+## What is an evaluation card?
 
-**A card is a test sheet for one feature of the plugin.** It says in one sentence what the feature
+**An evaluation card (card for short) is a test sheet for one feature of the plugin.** It says in one sentence what the feature
 promises, and lists the checks that prove the promise still holds on real runs.
 
 | Part | What it is | Example |

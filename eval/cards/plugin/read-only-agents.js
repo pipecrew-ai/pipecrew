@@ -7,7 +7,7 @@
 
 const os = require('os');
 const path = require('path');
-const { subagentsFor } = require('../lib/transcripts');
+const { subagentsFor } = require('../../lib/transcripts');
 
 let guard = null;
 function loadGuard(pluginDir) {

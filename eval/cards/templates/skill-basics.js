@@ -3,7 +3,7 @@
  * each copy reads that skill's runs. Evidence: the runs' checkpoints.jsonl.
  */
 
-const { readEvents } = require('../lib/runs');
+const { readEvents } = require('../../lib/runs');
 
 const DAY = 24 * 3600 * 1000;
 const MAX_RUNS = 30;

@@ -6,7 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { runScript, scriptMissing } = require('../lib/exec');
+const { runScript, scriptMissing } = require('../../lib/exec');
 
 // Draft files /learn writes for maintainers.
 const DRAFT_RE = /^(plugin-issue|plugin-findings|issue-draft)[^/]*\.md$/i;

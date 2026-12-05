@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Tests for the evaluation runner (eval/evaluate.js), the card validator
- * (eval/lib/cards.js) and the shipped cards' check functions (eval/checks/*.js).
+ * (eval/lib/cards.js) and the shipped cards' check functions (eval/cards/{folder}/{card}.js).
  * Zero deps: node eval/evaluate.test.js
  */
 
@@ -9,18 +9,18 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { validateCard, loadCards } = require('./lib/cards');
+const { validateCard, loadCards, folderErrors } = require('./lib/cards');
 const { cmpVersion } = require('./lib/runs');
-const { judgeTotals, judgeSessions, judgeStale } = require('./checks/token-report-per-run');
-const { judgeCoverage } = require('./checks/context-refresh-coverage');
-const { judgeAll } = require('./checks/memory-numbers');
-const { judgeTools, judgeBlocks, readAgent } = require('./checks/agent-basics');
-const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('./checks/skill-basics');
-const { hasPrs, approvedPush, notedApproval, judgePush } = require('./checks/push-needs-approval');
-const { judgeDrafts, DRAFT_RE } = require('./checks/issue-drafts-leak-free');
-const versions = require('./checks/requirements-versioned');
-const readOnly = require('./checks/read-only-agents');
-const memory = require('./checks/memory-redacted');
+const { judgeTotals, judgeSessions, judgeStale } = require('./cards/deliver/token-report-per-run');
+const { judgeCoverage } = require('./cards/deliver/context-refresh-coverage');
+const { judgeAll } = require('./cards/plugin/memory-numbers');
+const { judgeTools, judgeBlocks, readAgent } = require('./cards/templates/agent-basics');
+const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('./cards/templates/skill-basics');
+const { hasPrs, approvedPush, notedApproval, judgePush } = require('./cards/plugin/push-needs-approval');
+const { judgeDrafts, DRAFT_RE } = require('./cards/plugin/issue-drafts-leak-free');
+const versions = require('./cards/deliver/requirements-versioned');
+const readOnly = require('./cards/plugin/read-only-agents');
+const memory = require('./cards/plugin/memory-redacted');
 const bashGuard = require('../scripts/troubleshooter-bash-guard');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
@@ -51,23 +51,22 @@ function makeRun(parent, id, { skill = 'deliver', version, ts, finished = true, 
   return d;
 }
 
-/** A cards dir + checks dir holding the given cards and a probe module per card. */
+/** A cards dir holding the given cards, each with a probe module beside it (checksDir = the same dir). */
 function fixtureCards(cards) {
   const root = dir('cards');
   fs.mkdirSync(path.join(root, 'cards'));
-  fs.mkdirSync(path.join(root, 'checks'));
   for (const c of cards) {
     fs.writeFileSync(path.join(root, 'cards', `${c.id}.card.json`), JSON.stringify(c));
     // Each probe reports how many runs it got.
     const fns = c.checks.filter(k => k.type === 'script').map(k =>
       `exports.${k.script} = async (runs) => ({ verdict: 'pass', summary: 'got ' + runs.length + ' run(s): ' + runs.map(r => r.id).join(',') });`);
-    fs.writeFileSync(path.join(root, 'checks', `${c.id}.js`), fns.join('\n'));
+    fs.writeFileSync(path.join(root, 'cards', `${c.id}.js`), fns.join('\n'));
   }
-  return { cardsDir: path.join(root, 'cards'), checksDir: path.join(root, 'checks') };
+  return { cardsDir: path.join(root, 'cards'), checksDir: path.join(root, 'cards') };
 }
 
 function run(args, fx) {
-  const extra = fx ? ['--cards-dir', fx.cardsDir, '--checks-dir', fx.checksDir] : [];
+  const extra = fx ? ['--cards-dir', fx.cardsDir] : [];
   const r = spawnSync(process.execPath, [RUNNER, ...extra, ...args], { encoding: 'utf8' });
   return { code: r.status, out: r.stdout || '', err: r.stderr || '' };
 }
@@ -109,9 +108,37 @@ for (const [name, mutate, expect] of bad) {
 }
 
 test('validator: the shipped cards all load', () => {
-  const { cards, errors } = loadCards(path.join(__dirname, 'cards'), path.join(__dirname, 'checks'));
+  const { cards, errors } = loadCards(path.join(__dirname, 'cards'));
   assert(!errors.length, errors.join('; '));
   assert(cards.length >= 5, `expected ≥5 cards, got ${cards.length}`);
+  const loose = cards.filter(c => !c.folder).map(c => c.id);
+  assert(!loose.length, `shipped cards must sit in a folder: ${loose.join(', ')}`);
+});
+
+test('validator: folder rules — templates, plugin, skill folders', () => {
+  const chk = (o) => ({ id: 'c', type: 'script', pass_when: 'x', script: 'f', ...o });
+  const card = (checks, extra = {}) => ({ id: 'k', title: 't', promise: 'p', checks, ...extra });
+  const skillChk = chk({ level: 'skill', skill: 'deliver' });
+  const plugChk = chk({ level: 'plugin', promise: 'safety', reads: 'deliver' });
+  assert(!folderErrors(card([skillChk]), '').length, 'root: no rule');
+  assert(!folderErrors(card([skillChk, plugChk]), 'deliver').length, 'skill folder: skill checks + plugin checks reading it');
+  assert(folderErrors(card([chk({ level: 'skill', skill: 'learn' })]), 'deliver').length === 1, 'skill folder: another skill');
+  assert(folderErrors(card([chk({ level: 'plugin', promise: 'cost' })]), 'deliver').length === 1, 'skill folder: plugin check not reading it');
+  assert(!folderErrors(card([plugChk]), 'plugin').length, 'plugin folder: plugin checks');
+  assert(folderErrors(card([skillChk]), 'plugin').length === 1, 'plugin folder: a skill check');
+  assert(!folderErrors(card([chk({ level: 'agent' })], { applies_to: 'agents' }), 'templates').length, 'templates: template card');
+  assert(folderErrors(card([skillChk]), 'templates').length === 1, 'templates: not a template');
+  assert(folderErrors(card([chk({ level: 'agent' })], { applies_to: 'agents' }), 'plugin').length >= 1, 'template outside templates/');
+  // The loader applies the rules and resolves the module beside a nested card.
+  const root = dir('folders');
+  fs.mkdirSync(path.join(root, 'learn'));
+  fs.writeFileSync(path.join(root, 'learn', 'k.card.json'), JSON.stringify(card([skillChk])));
+  fs.writeFileSync(path.join(root, 'learn', 'k.js'), 'exports.f = async () => ({ verdict: "pass", summary: "" });');
+  const r = loadCards(root);
+  assert(r.errors.length === 1 && /learn\/k\.card\.json: check c: learn\/ holds checks about the learn skill/.test(r.errors[0]), r.errors.join('; '));
+  fs.writeFileSync(path.join(root, 'learn', 'k.card.json'), JSON.stringify(card([chk({ level: 'skill', skill: 'learn' })])));
+  const ok = loadCards(root);
+  assert(!ok.errors.length && ok.cards[0].folder === 'learn' && typeof ok.cards[0].checks[0].fn === 'function', ok.errors.join('; '));
 });
 
 test('runner: invalid cards → exit 2, every problem listed', () => {

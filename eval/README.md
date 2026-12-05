@@ -55,8 +55,8 @@ eval/
 │   └── 09-eval-runner-tests.js    (Layer 2) evaluate.test.js + lib/*.test.js
 ├── evaluate.js                    feature-card runner (real runs) — see cards/README.md
 ├── evaluate.test.js
-├── cards/                         one {feature}.card.json per plugin feature
-├── checks/                        script-check functions, one file per card
+├── cards/                         {folder}/{feature}.card.json + its {feature}.js check code
+│                                  (folders: templates/, plugin/, one per skill — see cards/README.md)
 ├── lib/                           card validator, run discovery, views, refs.js (related sets),
 │                                  targets.js (template expansion), transcripts.js (subagent transcripts),
 │                                  coverage.js (coverage block), judge.js (ai checks: claude -p, Sonnet 5.5)

@@ -1,5 +1,5 @@
 /**
- * Load and validate evaluation cards (eval/cards/*.card.json).
+ * Load and validate evaluation cards (eval/cards/{folder}/*.card.json, check code beside each card).
  *
  * The contract is eval/schemas/card.schema.json. This is a small hand-written
  * validator for exactly the rules that schema uses (zero npm deps). Allowed
@@ -112,21 +112,60 @@ function validateCheck(c, appliesTo = null) {
 }
 
 /**
- * Load every *.card.json in cardsDir; resolve script functions from checksDir.
- * Returns { cards, errors } — errors are "file: problem" strings across ALL cards.
+ * Folder rules (folders are for browsing; the runner derives nothing from them, so these keep
+ * them honest). folder = first path segment under cards/, '' at the root.
+ *   templates/ ⇔ the card has applies_to
+ *   plugin/    → every check is level plugin
+ *   {skill}/   → every check is skill-level for that skill, or plugin-level reading it
  */
-function loadCards(cardsDir, checksDir) {
+function folderErrors(card, folder) {
+  if (!folder) return [];
+  const errs = [];
+  if (folder === 'templates') {
+    if (!card.applies_to) errs.push('templates/ holds only template cards (with "applies_to")');
+    return errs;
+  }
+  if (card.applies_to) errs.push('a template card (with "applies_to") belongs in templates/');
+  for (const c of card.checks) {
+    if (folder === 'plugin') {
+      if (c.level !== 'plugin') errs.push(`check ${c.id}: plugin/ holds only plugin-level checks (this one is ${c.level})`);
+    } else {
+      const about = c.level === 'skill' ? c.skill : c.level === 'plugin' ? c.reads : null;
+      if (about !== folder) errs.push(`check ${c.id}: ${folder}/ holds checks about the ${folder} skill (this one is about ${about || c.level})`);
+    }
+  }
+  return errs;
+}
+
+/** Every *.card.json under dir, as paths relative to it (forward slashes), sorted. */
+function walkCards(dir, rel = '') {
+  const out = [];
+  for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+    const r = rel ? `${rel}/${e.name}` : e.name;
+    if (e.isDirectory()) out.push(...walkCards(dir, r));
+    else if (e.name.endsWith('.card.json')) out.push(r);
+  }
+  return out.sort();
+}
+
+/**
+ * Load every *.card.json under cardsDir (any folder depth); each card's script functions come
+ * from the {id}.js beside it. Returns { cards, errors } — errors are "path: problem" strings
+ * across ALL cards. Each card gets `folder` (first path segment, '' at the root).
+ */
+function loadCards(cardsDir) {
   const errors = [];
   let files;
   try {
-    files = fs.readdirSync(cardsDir).filter(f => f.endsWith('.card.json')).sort();
+    files = walkCards(cardsDir);
   } catch (e) {
     return { cards: [], errors: [`cannot read cards dir ${cardsDir} (${e.message})`] };
   }
   const cards = [];
   const ids = new Map();
   for (const f of files) {
-    const stem = f.slice(0, -'.card.json'.length);
+    const stem = path.posix.basename(f).slice(0, -'.card.json'.length);
+    const folder = f.includes('/') ? f.split('/')[0] : '';
     let card;
     try {
       card = JSON.parse(fs.readFileSync(path.join(cardsDir, f), 'utf8'));
@@ -136,17 +175,18 @@ function loadCards(cardsDir, checksDir) {
     }
     const errs = validateCard(card, stem);
     if (!errs.length && ids.has(card.id)) errs.push(`duplicate card id (also in ${ids.get(card.id)})`);
+    if (!errs.length) errs.push(...folderErrors(card, folder));
 
-    // Resolve script functions.
+    // Resolve script functions from the module beside the card.
     if (!errs.length) {
       const scriptChecks = card.checks.filter(c => c.type === 'script');
       if (scriptChecks.length) {
-        const modPath = path.join(checksDir, `${card.id}.js`);
+        const modRel = path.posix.join(path.posix.dirname(f), `${card.id}.js`);
         let mod = null;
-        try { mod = require(modPath); } catch (e) { errs.push(`cannot load ${path.basename(modPath)} (${e.message.split('\n')[0]})`); }
+        try { mod = require(path.join(cardsDir, modRel)); } catch (e) { errs.push(`cannot load ${modRel} (${e.message.split('\n')[0]})`); }
         if (mod) {
           for (const c of scriptChecks) {
-            if (typeof mod[c.script] !== 'function') errs.push(`check ${c.id}: ${card.id}.js exports no function "${c.script}"`);
+            if (typeof mod[c.script] !== 'function') errs.push(`check ${c.id}: ${modRel} exports no function "${c.script}"`);
             else c.fn = mod[c.script];
           }
         }
@@ -154,7 +194,7 @@ function loadCards(cardsDir, checksDir) {
     }
 
     if (errs.length) for (const e of errs) errors.push(`${f}: ${e}`);
-    else { ids.set(card.id, f); cards.push(card); }
+    else { ids.set(card.id, f); card.folder = folder; cards.push(card); }
   }
   return { cards, errors };
 }
@@ -166,4 +206,4 @@ function targetLabel(c) {
   return c.promise;
 }
 
-module.exports = { validateCard, loadCards, targetLabel, SCHEMA };
+module.exports = { validateCard, loadCards, folderErrors, targetLabel, SCHEMA };

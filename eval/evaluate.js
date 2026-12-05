@@ -2,10 +2,10 @@
 /**
  * Evaluation runner (plugin-development tool — NOT a shipped user skill). ADR-006.
  *
- * Runs the feature cards in eval/cards/*.card.json against real run artifacts and
+ * Runs the feature cards in eval/cards/{folder}/*.card.json against real run artifacts and
  * writes one results file (eval/schemas/results.schema.json). The terminal table and
  * the --markdown checklist are views of that file. The runner holds no feature
- * knowledge: cards say what to check, eval/checks/{card}.js says how.
+ * knowledge: cards say what to check, the {card}.js beside each card says how.
  *
  * Usage:
  *   node eval/evaluate.js --runs <dir> [--runs <dir> ...] [--since <tag>] [--release]
@@ -79,7 +79,6 @@ function parseArgs(argv) {
     else if (f === '--no-write') a.write = false;
     else if (f === '--cutoff') a.cutoff = val(++i, f);
     else if (f === '--cards-dir') a.cardsDir = val(++i, f);
-    else if (f === '--checks-dir') a.checksDir = val(++i, f);
     else if (f === '--plugin-dir') a.pluginDir = val(++i, f);
     else if (f === '--json') a.json = true;
     else if (f === '--explain') a.explain = val(++i, f);
@@ -170,14 +169,13 @@ async function evaluateCheck(card, check, ctx) {
   const args = parseArgs(process.argv.slice(2));
   const pluginDir = path.resolve(args.pluginDir || REPO);
   const cardsDir = args.cardsDir || path.join(__dirname, 'cards');
-  const checksDir = args.checksDir || path.join(__dirname, 'checks');
 
   const outDir = args.out || path.join(os.homedir(), '.claude', 'pipecrew', 'eval', 'results');
   if (args.write && insideRepo(outDir)) usage(`--out ${outDir} is inside the plugin repo; results hold local paths — write them elsewhere`);
   if (args.markdown && insideRepo(args.markdown)) usage(`--markdown ${args.markdown} is inside the plugin repo; write it elsewhere`);
 
   // Cards
-  const { cards, errors } = loadCards(cardsDir, checksDir);
+  const { cards, errors } = loadCards(cardsDir);
   if (errors.length) {
     console.error('evaluate: invalid cards:');
     for (const e of errors) console.error(`  - ${e}`);

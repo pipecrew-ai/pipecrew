@@ -6,7 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { subagentsFor } = require('../lib/transcripts');
+const { subagentsFor } = require('../../lib/transcripts');
 
 // Harness tools every subagent may use regardless of its frontmatter.
 const HARNESS = new Set(['SubagentHandback', 'TodoWrite', 'ToolSearch']);

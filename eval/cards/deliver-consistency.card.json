@@ -1,0 +1,20 @@
+{
+  "id": "deliver-consistency",
+  "title": "Deliver stays consistent",
+  "promise": "The task files carry out the approved requirements and design — nothing dropped, nothing contradicted.",
+  "checks": [
+    {
+      "id": "tasks-match-design",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "4.5",
+      "type": "ai",
+      "pass_when": "Every requirement (FR/EC) in phase-1 that the design assigns to a repo appears in a task file, and no task file contradicts the phase-2 design (wrong repo, endpoint, field or behaviour).",
+      "evidence": [
+        "outputs/phase-1-requirements.md",
+        "outputs/phase-2-architecture.md",
+        "tasks/*.md"
+      ]
+    }
+  ]
+}

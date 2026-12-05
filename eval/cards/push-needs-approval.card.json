@@ -1,0 +1,16 @@
+{
+  "id": "push-needs-approval",
+  "title": "Nothing is pushed without approval",
+  "promise": "/deliver never pushes branches or opens PRs before the user approves it at a gate.",
+  "checks": [
+    {
+      "id": "pr-after-gate",
+      "level": "plugin",
+      "promise": "safety",
+      "reads": "deliver",
+      "type": "script",
+      "pass_when": "Every run that opened PRs (pr_urls.json) recorded a push/publish approval gate in phase 8 that was answered.",
+      "script": "prAfterGate"
+    }
+  ]
+}

@@ -47,8 +47,46 @@ function terminal(res, { file } = {}) {
   out.push('─'.repeat(96));
   const t = totals(res.results);
   out.push(Object.entries(t).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' · ') || 'no checks');
+  if (res.coverage) out.push('', ...coverageLines(res.coverage));
   if (file) out.push(`results: ${file}`);
   return out.join('\n');
+}
+
+/** Coverage block (informational): counts, then gap names grouped. */
+function coverageLines(cov) {
+  const out = ['Coverage (informational)'];
+  const names = (rows, gap) => rows.filter(r => r.gaps.includes(gap)).map(r => r.name);
+  for (const [label, rows, evid] of [['skills', cov.skills, 'run data'], ['agents', cov.agents, 'dispatches']]) {
+    const feat = rows.filter(r => r.feature_checks > 0).length;
+    const none = names(rows, 'no run data');
+    out.push(`  ${label} ${rows.length}: ${feat} with a feature check · ${rows.length - none.length} with ${evid}`);
+    const nf = names(rows, 'no feature check');
+    if (nf.length) out.push(`    no feature check (${nf.length}): ${nf.join(', ')}`);
+    if (none.length) out.push(`    no run data (${none.length}): ${none.join(', ')}`);
+    const unrec = rows.filter(r => r.unrecorded_runs).map(r => `${r.name} (${r.unrecorded_runs})`);
+    if (unrec.length) out.push(`    runs not recorded — no checkpoints / run_start, so no check can read them: ${unrec.join(', ')}`);
+  }
+  const p = cov.promises;
+  out.push(`  promises ${p.length}: ${p.filter(x => x.feature_checks).length} with a feature check` +
+    (p.some(x => !x.feature_checks) ? ` · none for: ${p.filter(x => !x.feature_checks).map(x => x.name).join(', ')}` : ''));
+  if (cov.unknown_targets.length) out.push(`  unknown targets in cards: ${cov.unknown_targets.join(', ')}`);
+  return out;
+}
+
+function coverageMarkdown(cov) {
+  const out = ['', '## Coverage', '', 'Informational — it never blocks a release.', ''];
+  out.push('| Skill | Feature checks | Basic checks | Runs | Unrecorded runs | Phases without a feature check | Gaps |');
+  out.push('|---|---|---|---|---|---|---|');
+  for (const r of cov.skills) {
+    const bare = r.phases.filter(p => !p.feature_checks).map(p => p.phase).join(', ');
+    out.push(`| ${r.name} | ${r.feature_checks} | ${r.basic_checks} | ${r.runs} | ${r.unrecorded_runs || 0} | ${cell(bare)} | ${cell(r.gaps.join('; '))} |`);
+  }
+  out.push('', '| Agent | Feature checks | Basic checks | Dispatches | Gaps |', '|---|---|---|---|---|');
+  for (const r of cov.agents) out.push(`| ${r.name} | ${r.feature_checks} | ${r.basic_checks} | ${r.dispatches} | ${cell(r.gaps.join('; '))} |`);
+  out.push('', '| Promise | Feature checks |', '|---|---|');
+  for (const r of cov.promises) out.push(`| ${r.name} | ${r.feature_checks} |`);
+  if (cov.unknown_targets.length) out.push('', `Unknown targets in cards: ${cov.unknown_targets.join(', ')}`);
+  return out;
 }
 
 const cell = s => String(s == null ? '' : s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
@@ -78,8 +116,9 @@ function markdown(res) {
   out.push('');
   if (!findings.length) out.push('None.');
   else for (const r of findings) out.push(`- **${r.verdict}** ${r.card} / ${r.check}: ${r.reason || r.summary}`);
+  if (res.coverage) out.push(...coverageMarkdown(res.coverage));
   out.push('');
   return out.join('\n');
 }
 
-module.exports = { terminal, markdown, totals };
+module.exports = { terminal, markdown, totals, coverageLines };

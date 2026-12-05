@@ -1,0 +1,16 @@
+{
+  "id": "requirements-versioned",
+  "title": "Task files follow the latest requirements",
+  "promise": "After a requirements change, task files carry the newest version or are marked stale (ADR-007, #119).",
+  "checks": [
+    {
+      "id": "tasks-on-latest-version",
+      "level": "skill",
+      "skill": "deliver",
+      "phase": "4.5",
+      "type": "script",
+      "pass_when": "Every task file carries the latest requirements_version of its run, or lists requirements_stale.",
+      "script": "tasksOnLatestVersion"
+    }
+  ]
+}

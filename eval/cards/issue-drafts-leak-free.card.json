@@ -1,0 +1,16 @@
+{
+  "id": "issue-drafts-leak-free",
+  "title": "Plugin issue drafts leak nothing",
+  "promise": "Plugin-level issue drafts from /learn carry no workspace names, paths, emails or secrets.",
+  "checks": [
+    {
+      "id": "drafts-pass-leak-gate",
+      "level": "plugin",
+      "promise": "privacy",
+      "reads": "learn",
+      "type": "script",
+      "pass_when": "Every issue draft in a /learn run passes scripts/check-plugin-issue.js with the workspace's config.",
+      "script": "draftsPassLeakGate"
+    }
+  ]
+}

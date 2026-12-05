@@ -22,6 +22,7 @@ here; adding a card or a check never changes the runner.
 
 ```bash
 node eval/evaluate.js --since <last tag> --runs <ws>/runs [--runs <ws2>/runs] [--release] [--markdown <file>]
+node eval/evaluate.js --explain <card>[/<check>]   # which plugin files each check depends on, and why
 node eval/evaluate.test.js
 ```
 
@@ -65,7 +66,7 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 |---|---|---|
 | `id` | yes | kebab-case, = file name |
 | `title`, `promise` | yes | plain language |
-| `related_extra` | no | slice 2: plugin files a scan of the target's prompts can't find (e.g. an unnamed hook). Don't hand-list files otherwise — the runner works them out |
+| `related_extra` | no | plugin files the runner can't find from the checks' targets (e.g. an unnamed hook; for `plugin`-level checks, which have no target). Globs ok. Don't hand-list files otherwise — `node eval/evaluate.js --explain <card>` shows what the runner found |
 | `checks[].id` | yes | kebab-case, unique in the card |
 | `level` + its field | yes | see Levels |
 | `reads` | no | skill whose runs the check reads; default = its `skill`; none = no runs |
@@ -73,7 +74,23 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 | `since` | no | `x.y.z`: only runs whose `run_start.plugin_version` ≥ it |
 | `pass_when` | yes | what pass means; the rubric for `ai` checks |
 | `script` | `script` checks | function exported by `../checks/{card-id}.js` |
-| `evidence` | `ai` checks | run-relative files Claude reads |
+| `evidence` | `ai` checks | run-relative files Claude reads (`*` / `**` globs; at most 20 files, 60 KB each) |
+
+## Template cards (`applies_to`)
+
+A card with `"applies_to": "agents"` or `"skills"` is a template: the runner makes one copy per
+`agents/*.md` or per `skills/*/SKILL.md`, named `{card}/{target}` (e.g. `agent-basics/reporter`).
+Its checks leave out their target field — the copy sets `agent` / `skill` — and the check function
+gets `ctx.check.target` (`{ kind, name, file }`) and `ctx.check.override`.
+
+| Field | Meaning |
+|---|---|
+| `applies_to` | `agents` or `skills` |
+| `exclude` | target names to leave out |
+| `overrides` | `{ target: { checkId: { … } } }` — per-target settings, e.g. `{ "openapi-spec-editor": { "output-blocks": { "required": [] } } }` |
+
+`--only` / `--explain` accept `agent-basics`, `agent-basics/reporter` and `agent-basics/reporter/output-blocks`.
+Agent checks read subagent transcripts via `../lib/transcripts.js` (`--claude-home` to point elsewhere).
 
 ## Check function (`../checks/{card-id}.js`)
 
@@ -91,6 +108,20 @@ pluginVersion, ts, finished, sessions }`. `ctx` = `{ pluginDir, cutoff, allRuns,
 Read-only: never write to a workspace, run dir or repo. Keep the decision in a pure function
 (exported) and test it offline in `../evaluate.test.js`; use `../lib/exec.js` to run a plugin
 script. No workspace names or absolute paths in cards.
+
+## Writing an `ai` check
+
+An `ai` check needs no code: `pass_when` is the rubric and `evidence` lists the run files to
+read. The runner gives them, with line numbers, to one pinned judge model (`../lib/judge.js`,
+Sonnet 5.5) with every tool off, and gets back `pass | warn | fail | info`, a reason and
+`file:line` pointers. Write `pass_when` as something a careful reader can check in those files
+alone — name what must match what. A `plugin`-level ai check needs `reads` (a skill whose runs
+it judges).
+
+When it runs: when a file in the check's related set changed since `--since`, or with
+`--release` (`--explain` shows the set). It judges the newest run of its skill (`--ai-runs N`
+for more; the verdict is the worst). Each call costs tokens — the runner prints the planned
+number first, and more than 30 need `--yes`. `--no-ai` skips them all.
 
 ## Adding a card
 
@@ -110,3 +141,10 @@ of a hand-written evaluation checklist.
 | `token-report-per-run` | `totals-differ`, `resumed-sessions` — skill · deliver · 7; `stale-cache-flagged` — plugin · consistency |
 | `context-refresh-coverage` | `changed-repos-refreshed` — skill · deliver · 7 |
 | `memory-numbers` | `next-above-open-prs` — plugin · handoff |
+| `agent-basics` (template, every agent) | `tools-respected`, `output-blocks` — agent |
+| `skill-basics` (template, every skill) | `phases-closed`, `gates-answered`, `run-ended` — skill |
+| `deliver-consistency` | `tasks-match-design` — skill · deliver · 4.5, **ai** |
+| `discover-agrees` | `report-matches-profiles` — skill · discover, **ai** |
+| `push-needs-approval` | `pr-after-gate` — plugin · safety (reads deliver) |
+| `issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
+| `requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |

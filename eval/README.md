@@ -51,12 +51,16 @@ eval/
 │   ├── 01-templates-parse.js      (Layer 1) all templates/blocks/*.example.json parse
 │   ├── 02-script-refs-resolve.js  (Layer 1) {plugin_dir}/scripts/X.js refs point to real files
 │   ├── 03-template-refs-resolve.js (Layer 1) templates/blocks/X.example.json refs are real
-│   └── 04-co-located-tests.js     (Layer 2) aggregates scripts/*.test.js
+│   ├── 04-co-located-tests.js     (Layer 2) aggregates scripts/*.test.js
+│   └── 09-eval-runner-tests.js    (Layer 2) evaluate.test.js + lib/*.test.js
 ├── evaluate.js                    feature-card runner (real runs) — see cards/README.md
 ├── evaluate.test.js
 ├── cards/                         one {feature}.card.json per plugin feature
 ├── checks/                        script-check functions, one file per card
-├── lib/                           card validator, run discovery, views
+├── lib/                           card validator, run discovery, views, refs.js (related sets),
+│                                  targets.js (template expansion), transcripts.js (subagent transcripts),
+│                                  coverage.js (coverage block), judge.js (ai checks: claude -p, Sonnet 5.5)
+├── related-ignore.json            files never added to a related set (starts empty)
 └── schemas/                       card + results JSON Schemas
 ```
 

@@ -49,8 +49,9 @@ const allFiles = SEARCH_DIRS.flatMap(d => walk(d));
 // Two forms:
 //   A. {plugin_dir}/skills/<name>[/<anything>]      — always a real reference
 //   B. skills/<name>/<at-least-one-more-segment>    — path-shaped, not prose
-const REF_RE_QUALIFIED = /\{plugin_dir\}\/skills\/([a-zA-Z0-9_-]+)(?:\/[a-zA-Z0-9_./-]*)?/g;
-const REF_RE_PATH      = /(?<![a-zA-Z0-9_./-])skills\/([a-zA-Z0-9_-]+)\/[a-zA-Z0-9_./-]+/g;
+const { PATTERNS } = require('../lib/refs'); // shared with the related-set walk (ADR-006 § 9)
+const REF_RE_QUALIFIED = new RegExp(PATTERNS.skillQualified.source, PATTERNS.skillQualified.flags);
+const REF_RE_PATH      = new RegExp(PATTERNS.skillPath.source, PATTERNS.skillPath.flags);
 
 const refs = new Map(); // skill-name -> [{ file, line, raw }]
 function record(name, file, line, raw) {

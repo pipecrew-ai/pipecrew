@@ -144,7 +144,7 @@ summary, a reason for anything that isn't a pass, and short evidence pointers
 
 ## Which changes make an `ai` check run
 
-*Slice 2.* Scanning which files changed is free (`git diff` + a string match). What the related set
+*Built (slice 2).* Scanning which files changed is free (`git diff` + a string match). What the related set
 saves is **judge tokens**: it decides which `ai` checks run between releases. A hand-written list
 would miss the rules and templates a prompt pulls in, and go stale when a prompt starts using a new
 one. So the runner works it out for each check, every time:
@@ -168,7 +168,7 @@ points to a missing reference — add it to `related_extra`.
 
 ## Basic checks for every agent and skill
 
-*Slice 2.* Hand-written feature cards only cover what someone thought of. Generic checks alone
+*Built (slice 2).* Hand-written feature cards only cover what someone thought of. Generic checks alone
 aren't enough either — they prove an agent ran in the right shape, not that it did the right
 thing. So there are two layers: **basic checks everywhere**, automatically, and **feature cards**
 for specific promises.
@@ -179,23 +179,24 @@ Basic checks are ordinary `script` cards with one extra field, `applies_to`:
 {
   "id": "agent-basics",
   "title": "Agent basics",
-  "promise": "Every agent stays within its tools and produces its required output.",
+  "promise": "Every agent stays within its tools and hands back its output blocks.",
   "applies_to": "agents",
-  "exclude": ["product-brainstormer"],
-  "overrides": { "explainer": { "output-blocks": { "required": ["EXPLAIN_SOURCES"] } } },
+  "overrides": { "openapi-spec-editor": { "output-blocks": { "required": [] } } },
   "checks": [
     { "id": "tools-respected", "level": "agent", "type": "script",
-      "pass_when": "The agent only used tools listed in its frontmatter.", "script": "toolsRespected" },
+      "pass_when": "Every tool the agent called is in its frontmatter tools list.", "script": "toolsRespected" },
     { "id": "output-blocks", "level": "agent", "type": "script",
-      "pass_when": "Every BEGIN/END block its prompt requires is present.", "script": "outputBlocks" }
+      "pass_when": "Each dispatch hands back at least one of its BEGIN/END blocks.", "script": "outputBlocks" }
   ]
 }
 ```
 
 | Template | Checks |
 |---|---|
-| `agent-basics` | only declared `tools` used (a read-only agent never writes); required output blocks present; the inputs its prompt lists were passed |
-| `skill-basics` | every phase in `SKILL.md` has a checkpoint; gates recorded; the run ended or stopped cleanly; declared outputs exist |
+| `agent-basics` | `tools-respected`: only declared `tools` used (a read-only agent never writes) — `fail` otherwise; `output-blocks`: each dispatch hands back at least one of the blocks its prompt defines (blocks are often per mode), or exactly the ones an override requires — `warn` otherwise |
+| `skill-basics` | `phases-closed`: every phase that started also ended; `gates-answered`: every gate that opened was closed; `run-ended`: runs end, and one silent for 2+ days is abandoned — `warn` otherwise |
+
+Agent checks read the evidence Claude Code already keeps: each run's `session_id` leads to the session transcript, and each dispatched agent has its own transcript next to it (`{session}/subagents/agent-*.jsonl` + `.meta.json`) with its tool calls, the dispatch prompt and what it handed back (`eval/lib/transcripts.js`; `--claude-home` points elsewhere). Old runs whose transcripts are gone `skip`.
 
 When cards load, a small generic expander (`eval/lib/targets.js`) turns each template into one copy
 per target — `agent-basics/troubleshooter`, `agent-basics/task-planner`, … — each with its own
@@ -206,12 +207,15 @@ register. The check functions receive the target and read what to check from its
 
 ## Coverage
 
-*Slice 2.* Every evaluation adds a coverage table — skills (and phases) and agents × checks — that
-shows two different gaps:
+*Built (slice 2).* Every evaluation adds a coverage block — skills (and their phases), agents and
+plugin promises × checks — to the results JSON, the terminal view and the `--markdown` checklist.
+It's computed over all cards, whatever `--only` selected, and shows three different gaps:
 
-- **No specific check:** only the basic checks cover it. This is the to-do list for feature cards.
-- **No run data:** checks exist, but no real run to evaluate. More cards won't fix this; real runs
-  (or the canary run, slice 4) will.
+- **No feature check:** only the basic checks cover it. This is the to-do list for feature cards.
+- **No run data:** no real run (or, for an agent, no dispatch transcript) to evaluate. More cards
+  won't fix this; real runs (or the canary run, slice 4) will.
+- **Runs not recorded:** the skill *has* run, but its run folders have no `checkpoints.jsonl` or no
+  `run_start`, so no check can read them. The fix is in the skill's observability, not in eval.
 
 It's informational, not a release blocker.
 
@@ -251,11 +255,12 @@ The release step is part of the release ritual in [`CLAUDE.md`](../../CLAUDE.md)
 - A finding on real data becomes a check so it can't silently come back.
 - The coverage table shows where feature cards are still missing.
 
-Slice 2 starts with about ten feature cards for the main skills, beside the five from slice 1:
+Slice 2 planned about ten feature cards for the main skills, beside the five from slice 1. Five are
+built (✓); the other five wait for run data the skill doesn't record yet (see Coverage):
 
 | Skill | Promise to check |
 |---|---|
-| `/deliver` | requirements → design → tasks stay consistent; every task has a review; nothing pushed without approval |
+| `/deliver` | ✓ requirements → design → tasks stay consistent (ai); ✓ nothing pushed without approval; ✓ task files follow the latest requirements version (#119) |
 | `/learn` | only approved findings are applied; plugin issue drafts contain no workspace names |
 | `/discover` | config, platform.md and the generated agents agree |
 | `/review` | every finding points to a real file and line |
@@ -263,12 +268,16 @@ Slice 2 starts with about ten feature cards for the main skills, beside the five
 | `/troubleshoot` | never runs a mutating command |
 | `/patch` | stays small; bounces bigger work to `/deliver` |
 
+✓ also: `/learn` issue drafts pass the leak gate; `/discover` report matches its repo profiles (ai).
+Waiting: `/learn` approved-only (approvals aren't recorded in the run), `/review`, `/explain`,
+`/troubleshoot` (no checkpoints — runs not recorded), `/patch` (no declared size limit to check).
+
 ## What exists and what's next
 
 | Slice | Content | State |
 |---|---|---|
 | 1 | Card + results schemas, runner, version gating, results JSON, table and checklist views, 5 cards (all `script`) | built |
-| 2 | `ai` checks (one fixed judge model), computed related sets, basic-check templates for every agent and skill, the coverage table, starter feature cards, a requirements-versioning card | next |
+| 2 | `ai` checks (judge: Sonnet 5.5, pinned), computed related sets, basic-check templates for every agent and skill, the coverage table, five starter feature cards, a requirements-versioning card | built |
 | 3 | Agent replay: re-run one agent on a past run's inputs with the old and the new prompt, compare | design open |
 | 4 | Plugin-level safety / privacy cards, plus a small purpose-built canary `/deliver` run | later |
 | 5 | A UI over the results files and cards | later |

@@ -32,7 +32,9 @@ changes what it checks. The check code sits beside its card as `{id}.js`.
 | `{skill}/` (`deliver/`, `discover/`, …) | cards about one skill: skill checks for it, or plugin checks that read its runs | `deliver/task-files-faithful` |
 | `plugin/` | plugin-wide promises (safety, privacy, cost, handoff, consistency), all checks plugin-level | `plugin/read-only-agents` |
 
-A skill gets its folder with its first card. The loader enforces the rules above (a card in the
+Each folder has a `README.md` that says what it covers, what belongs there and what doesn't,
+which cards it holds, and what isn't covered yet; a test fails if one is missing. A skill
+gets its folder, and that README, with its first card. The loader enforces the rules above (a card in the
 wrong folder is a card error), and card ids stay unique across all folders.
 
 ```bash

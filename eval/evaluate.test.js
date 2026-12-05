@@ -113,6 +113,8 @@ test('validator: the shipped cards all load', () => {
   assert(cards.length >= 5, `expected ≥5 cards, got ${cards.length}`);
   const loose = cards.filter(c => !c.folder).map(c => c.id);
   assert(!loose.length, `shipped cards must sit in a folder: ${loose.join(', ')}`);
+  const noDoc = [...new Set(cards.map(c => c.folder))].filter(f => !fs.existsSync(path.join(__dirname, 'cards', f, 'README.md')));
+  assert(!noDoc.length, `each card folder needs a README.md saying what it covers: ${noDoc.join(', ')}`);
 });
 
 test('validator: folder rules — templates, plugin, skill folders', () => {

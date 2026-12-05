@@ -55,7 +55,7 @@ eval/
 │   └── 09-eval-runner-tests.js    (Layer 2) evaluate.test.js + lib/*.test.js
 ├── evaluate.js                    feature-card runner (real runs) — see cards/README.md
 ├── evaluate.test.js
-├── cards/                         {folder}/{feature}.card.json + its {feature}.js check code
+├── cards/                         {folder}/{feature}.card.json + its {feature}.js check code + README.md per folder
 │                                  (folders: templates/, plugin/, one per skill — see cards/README.md)
 ├── lib/                           card validator, run discovery, views, refs.js (related sets),
 │                                  targets.js (template expansion), transcripts.js (subagent transcripts),

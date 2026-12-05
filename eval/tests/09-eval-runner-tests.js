@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Layer 2 — the evaluation runner's own tests (eval/evaluate.test.js and eval/lib/*.test.js)
+ * Layer 2 — the evaluation runner's own tests (eval/evaluate.test.js, eval/lib/*.test.js and
+ * eval/rehearsal/run.test.js)
  * pass. Keeps the card runner inside the free pre-push gate (ADR-006).
  */
 
@@ -11,7 +12,8 @@ const { spawnSync } = require('child_process');
 
 const EVAL = path.resolve(__dirname, '..');
 const files = [path.join(EVAL, 'evaluate.test.js'),
-  ...fs.readdirSync(path.join(EVAL, 'lib')).filter(f => f.endsWith('.test.js')).sort().map(f => path.join(EVAL, 'lib', f))];
+  ...fs.readdirSync(path.join(EVAL, 'lib')).filter(f => f.endsWith('.test.js')).sort().map(f => path.join(EVAL, 'lib', f)),
+  path.join(EVAL, 'rehearsal', 'run.test.js')];
 
 let passed = 0, failed = 0;
 for (const f of files) {

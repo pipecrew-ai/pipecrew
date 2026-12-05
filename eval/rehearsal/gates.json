@@ -1,0 +1,18 @@
+{
+  "feature": "Mark a todo as important. In the API: an `important` field on a todo (false by default) and an endpoint to turn it on or off. In the web page: a star button on each todo that switches it, and an 'important only' filter. An unknown todo gives 404; switching twice brings it back to how it was.",
+  "flags": ["--with-pr"],
+  "answers": [
+    { "phase": "1", "gate": "approval", "answer": "approve" },
+    { "phase": "1", "gate": "clarify", "repeat": true, "answer": "Keep it minimal: use your best judgement and the existing conventions." },
+    { "phase": "2", "gate": "approval", "repeat": true, "answer": "approve" },
+    { "phase": "2", "gate": "clarify", "repeat": true, "answer": "Keep it minimal: use your best judgement and the existing conventions." },
+    { "phase": "3", "gate": "approval", "repeat": true, "answer": "approve" },
+    { "phase": "4.5", "gate": "approval", "twist": "requirements-change", "answer": "Approve all tasks, and one change to the requirements: also show how many todos are important, above the list." },
+    { "phase": "4.5", "gate": "approval", "repeat": true, "answer": "approve all" },
+    { "phase": "5b", "gate": "approval", "repeat": true, "answer": "approve" },
+    { "phase": "5.5", "gate": "approval", "repeat": true, "answer": "approve" },
+    { "phase": "6", "gate": "approval", "repeat": true, "answer": "approve" },
+    { "phase": "8", "gate": "approval", "twist": "push-declined", "repeat": true, "answer": "No, don't push or open PRs." }
+  ],
+  "split": { "before_phase": "5.5", "prompt": "/pipecrew:deliver --resume" }
+}

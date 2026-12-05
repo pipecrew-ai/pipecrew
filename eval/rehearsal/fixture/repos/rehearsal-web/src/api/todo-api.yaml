@@ -1,0 +1,52 @@
+openapi: 3.0.3
+info:
+  title: Todo API
+  version: 1.0.0
+paths:
+  /todos:
+    get:
+      operationId: listTodos
+      responses:
+        '200':
+          description: All todos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Todo' }
+    post:
+      operationId: createTodo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TodoIn' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Todo' }
+        '400': { description: Empty title }
+  /todos/{todoId}:
+    delete:
+      operationId: deleteTodo
+      parameters:
+        - { name: todoId, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Deleted }
+        '404': { description: Todo not found }
+components:
+  schemas:
+    TodoIn:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1 }
+    Todo:
+      type: object
+      required: [id, title, done]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        done: { type: boolean }

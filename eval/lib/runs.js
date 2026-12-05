@@ -57,6 +57,8 @@ function readRun(dir) {
     ts: start.ts || null,
     finished,
     sessions: sessions.size,
+    // A rehearsal (eval/rehearsal/run.js) leaves rehearsal.json beside the checkpoints.
+    rehearsal: fs.existsSync(path.join(dir, 'rehearsal.json')),
   };
 }
 

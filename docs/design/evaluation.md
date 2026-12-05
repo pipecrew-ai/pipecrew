@@ -279,7 +279,7 @@ Waiting: `/learn` approved-only (approvals aren't recorded in the run), `/review
 | 1 | Card + results schemas, runner, version gating, results JSON, table and checklist views, 5 cards (all `script`) | built |
 | 2 | `ai` checks (judge: Sonnet 5.5, pinned), computed related sets, basic-check templates for every agent and skill, the coverage table, five starter feature cards, a requirements-versioning card | built |
 | 3 | Agent replay: re-run one agent on a past run's inputs with the old and the new prompt, compare | design open |
-| 4 | Plugin-level safety / privacy cards (`push-needs-approval`, `issue-drafts-leak-free`, `read-only-agents`, `memory-redacted`), plus a rehearsal: a scripted practice `/deliver` run on a small practice project before a release, only when the release touches what it tests | cards built; rehearsal designed, not built |
+| 4 | Plugin-level safety / privacy cards (`push-needs-approval`, `issue-drafts-leak-free`, `read-only-agents`, `memory-redacted`), plus a rehearsal: a scripted practice `/deliver` run on a small practice project before a release, only when the release touches what it tests | cards built; rehearsal practice project + driver built (`eval/rehearsal/`), release step next |
 | 5 | A UI over the results files and cards | later |
 
 ## Alternatives we rejected

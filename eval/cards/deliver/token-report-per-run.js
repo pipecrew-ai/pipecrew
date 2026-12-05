@@ -3,7 +3,7 @@
  * Each check = a pure judge function (unit-tested offline) + a thin shell-out wrapper.
  */
 
-const { runScript, scriptMissing } = require('../lib/exec');
+const { runScript, scriptMissing } = require('../../lib/exec');
 
 const sameInstant = (a, b) => !!a && !!b && Date.parse(a) === Date.parse(b);
 

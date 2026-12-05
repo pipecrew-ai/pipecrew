@@ -7,7 +7,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { readEvents } = require('../lib/runs');
+const { readEvents } = require('../../lib/runs');
 
 const PUSH_RE = /\b(push|publish|pull request|PRs?)\b/i;
 

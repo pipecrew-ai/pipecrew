@@ -18,7 +18,24 @@ and **how it decides** (type: a small script, or Claude judging against `pass_wh
 
 A card is not a unit test (those test one script with fake data), not tied to one file, and not
 code — it's a JSON file in this folder. The runner (`../evaluate.js`) loads every `*.card.json`
-here; adding a card or a check never changes the runner.
+here, in any sub-folder; adding a card or a check never changes the runner.
+
+## Where a card goes
+
+Cards sit in folders by what they are about. Folders are for people browsing: the runner takes
+no meaning from them (level, promise, skill and phase stay in the card), so moving a card never
+changes what it checks. The check code sits beside its card as `{id}.js`.
+
+| Folder | Holds | Example |
+|---|---|---|
+| `templates/` | template cards (`applies_to`), run for every agent or skill | `agent-basics`, `skill-basics` |
+| `{skill}/` (`deliver/`, `discover/`, …) | cards about one skill: skill checks for it, or plugin checks that read its runs | `deliver/task-files-faithful` |
+| `plugin/` | plugin-wide promises (safety, privacy, cost, handoff, consistency), all checks plugin-level | `plugin/read-only-agents` |
+
+Each folder has a `README.md` that says what it covers, what belongs there and what doesn't,
+which cards it holds, and what isn't covered yet; a test fails if one is missing. A skill
+gets its folder, and that README, with its first card. The loader enforces the rules above (a card in the
+wrong folder is a card error), and card ids stay unique across all folders.
 
 ```bash
 node eval/evaluate.js --since <last tag> --runs <ws>/runs [--runs <ws2>/runs] [--release] [--markdown <file>]
@@ -73,7 +90,7 @@ script wrong on real data, add that data as a fixture to the script's unit test.
 | `type` | yes | `script` (a function decides, always runs) or `ai` (Claude judges; slice 2) |
 | `since` | no | `x.y.z`: only runs whose `run_start.plugin_version` ≥ it |
 | `pass_when` | yes | what pass means; the rubric for `ai` checks |
-| `script` | `script` checks | function exported by `../checks/{card-id}.js` |
+| `script` | `script` checks | function exported by the `{card-id}.js` beside the card |
 | `evidence` | `ai` checks | run-relative files Claude reads (`*` / `**` globs; at most 20 files, 60 KB each) |
 
 ## Template cards (`applies_to`)
@@ -92,7 +109,7 @@ gets `ctx.check.target` (`{ kind, name, file }`) and `ctx.check.override`.
 `--only` / `--explain` accept `agent-basics`, `agent-basics/reporter` and `agent-basics/reporter/output-blocks`.
 Agent checks read subagent transcripts via `../lib/transcripts.js` (`--claude-home` to point elsewhere).
 
-## Check function (`../checks/{card-id}.js`)
+## Check function (`{card-id}.js` beside the card)
 
 ```js
 exports.totalsDiffer = async (runs, ctx) => ({
@@ -126,7 +143,7 @@ number first, and more than 30 need `--yes`. `--no-ai` skips them all.
 ## Adding a card
 
 1. Name the feature and its promise. Pick each check's level and type.
-2. Write `{id}.card.json`; for script checks, write `../checks/{id}.js`.
+2. Pick its folder (above). Write `{folder}/{id}.card.json`; for script checks, write `{folder}/{id}.js` beside it.
 3. Add tests; run `node eval/evaluate.test.js`, then the runner on real runs.
 
 Sources of new cards: each release's fixes (a card per fixed issue or feature), and open rows
@@ -136,17 +153,17 @@ of a hand-written evaluation checklist.
 
 | Card | Checks |
 |---|---|
-| `plan-cost` | `plan-persist-tokens` — plugin · cost |
-| `task-files-faithful` | `enforce-section` — skill · deliver · 4.5 |
-| `token-report-per-run` | `totals-differ`, `resumed-sessions` — skill · deliver · 7; `stale-cache-flagged` — plugin · consistency |
-| `context-refresh-coverage` | `changed-repos-refreshed` — skill · deliver · 7 |
-| `memory-numbers` | `next-above-open-prs` — plugin · handoff |
+| `plugin/plan-cost` | `plan-persist-tokens` — plugin · cost |
+| `deliver/task-files-faithful` | `enforce-section` — skill · deliver · 4.5 |
+| `deliver/token-report-per-run` | `totals-differ`, `resumed-sessions` — skill · deliver · 7; `stale-cache-flagged` — plugin · consistency |
+| `deliver/context-refresh-coverage` | `changed-repos-refreshed` — skill · deliver · 7 |
+| `plugin/memory-numbers` | `next-above-open-prs` — plugin · handoff |
 | `agent-basics` (template, every agent) | `tools-respected`, `output-blocks` — agent |
 | `skill-basics` (template, every skill) | `phases-closed`, `gates-answered`, `run-ended` — skill |
-| `deliver-consistency` | `tasks-match-design` — skill · deliver · 4.5, **ai** |
-| `discover-agrees` | `report-matches-profiles` — skill · discover, **ai** |
-| `push-needs-approval` | `pr-after-gate` — plugin · safety (reads deliver) |
-| `issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
-| `read-only-agents` | `no-writes` — plugin · safety (reads every run's agent transcripts) |
-| `memory-redacted` | `committed-memory-clean` — plugin · privacy (each memory workspace's committed files) |
-| `requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |
+| `deliver/deliver-consistency` | `tasks-match-design` — skill · deliver · 4.5, **ai** |
+| `discover/discover-agrees` | `report-matches-profiles` — skill · discover, **ai** |
+| `plugin/push-needs-approval` | `pr-after-gate` — plugin · safety (reads deliver) |
+| `plugin/issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
+| `plugin/read-only-agents` | `no-writes` — plugin · safety (reads every run's agent transcripts) |
+| `plugin/memory-redacted` | `committed-memory-clean` — plugin · privacy (each memory workspace's committed files) |
+| `deliver/requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |

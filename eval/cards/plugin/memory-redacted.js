@@ -9,7 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { runScript, scriptMissing } = require('../lib/exec');
+const { runScript, scriptMissing } = require('../../lib/exec');
 
 const DIRS = ['context', 'agents', 'history', 'testcases'];
 

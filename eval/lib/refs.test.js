@@ -6,6 +6,7 @@
  */
 
 const fs = require('fs');
+const { loadCards } = require('./cards');
 const os = require('os');
 const path = require('path');
 const { seeds, refsIn, relatedSet, explain, touches } = require('./refs');
@@ -168,7 +169,7 @@ test('real plugin: each card\'s former related files are in its computed sets', 
   };
   const misses = [];
   for (const [id, exp] of Object.entries(expected)) {
-    const card = JSON.parse(fs.readFileSync(path.join(cardsDir, `${id}.card.json`), 'utf8'));
+    const card = loadCards(cardsDir).cards.find(c => c.id === id);
     const union = new Set();
     let globs = [];
     for (const check of card.checks) {

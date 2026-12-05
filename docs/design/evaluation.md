@@ -30,7 +30,7 @@ checked the same way every release — not a checklist ticked once and forgotten
 
              ┌──────────────────────────────────────────────┐
   after real │ node eval/evaluate.js --runs <ws>/runs …     │  behaviour on real runs
-  runs, and  │   reads   eval/cards/*.card.json             │
+  runs, and  │   reads   eval/cards/**/*.card.json          │
   before     │   runs    each card's checks                 │
   release    │   writes  ~/.claude/pipecrew/eval/results/   │──► table · checklist · (UI later)
              └──────────────────────────────────────────────┘
@@ -132,7 +132,7 @@ catches it from then on.
 
 | Type | Who decides | Cost | Runs |
 |---|---|---|---|
-| `script` | a function in `eval/checks/{card}.js` | free, exact | always |
+| `script` | a function in the `{card}.js` beside the card | free, exact | always |
 | `ai` | Claude reads the listed run files (`evidence`) against `pass_when` | tokens | only when a file in the check's related set changed since the last tag, or with `--release` |
 
 `pass_when` is required on every check: for a script check it documents what pass means; for an

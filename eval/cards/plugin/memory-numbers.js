@@ -5,7 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { runScript, scriptMissing } = require('../lib/exec');
+const { runScript, scriptMissing } = require('../../lib/exec');
 
 const KINDS = ['adr', 'pattern', 'gap'];
 

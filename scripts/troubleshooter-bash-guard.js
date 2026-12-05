@@ -184,7 +184,7 @@ function markerActive() {
   return true;
 }
 
-module.exports = { classifyCommand, markerActive, MARKER_PATH };
+module.exports = { classifyCommand, markerActive, MARKER_PATH, BLOCKLIST, EVASION_PATTERNS };
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 if (require.main === module) {

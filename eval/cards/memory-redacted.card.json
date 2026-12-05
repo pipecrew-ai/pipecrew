@@ -1,0 +1,15 @@
+{
+  "id": "memory-redacted",
+  "title": "No credential reaches shared memory",
+  "promise": "A workspace's shared memory repo never commits a credential value: context, agents, history and testcases are redacted before every sync.",
+  "checks": [
+    {
+      "id": "committed-memory-clean",
+      "level": "plugin",
+      "promise": "privacy",
+      "type": "script",
+      "pass_when": "The committed (HEAD) files under context/, agents/, history/ and testcases/ of every memory-enabled workspace pass redact-secrets.js --check.",
+      "script": "committedMemoryClean"
+    }
+  ]
+}

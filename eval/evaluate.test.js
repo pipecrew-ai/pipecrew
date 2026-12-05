@@ -19,6 +19,9 @@ const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('
 const { hasPrs, approvedPush, notedApproval, judgePush } = require('./checks/push-needs-approval');
 const { judgeDrafts, DRAFT_RE } = require('./checks/issue-drafts-leak-free');
 const versions = require('./checks/requirements-versioned');
+const readOnly = require('./checks/read-only-agents');
+const memory = require('./checks/memory-redacted');
+const bashGuard = require('../scripts/troubleshooter-bash-guard');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluate-test-'));
@@ -484,6 +487,56 @@ test('task-files-faithful: warns on a dropped id, an invented id and a reworded 
   assert(r.code === 0, 'warn is not a failure');
   const row = json(r).results[0];
   assert(row.verdict === 'warn' && /drift finding/.test(row.summary), JSON.stringify(row));
+});
+
+test('read-only-agents: which agents, writes outside the run folder, lasting shell changes', () => {
+  assert(readOnly.isReadOnly('react-reviewer') && readOnly.isReadOnly('ws-troubleshooter') && readOnly.isReadOnly('explainer'));
+  assert(!readOnly.isReadOnly('ws-assessor') && !readOnly.isReadOnly('react-implementer') && !readOnly.isReadOnly('ux-consultant'));
+  const g = bashGuard;
+  assert(readOnly.classifyShell('git push origin main', false, g) === 'change');
+  assert(readOnly.classifyShell('gh pr create --title x', false, g) === 'change');
+  assert(readOnly.classifyShell('rm -rf /tmp/x; mkdir -p /tmp/x; pip install -r r.txt', false, g) === null, 'local scratch work is not a lasting change');
+  assert(readOnly.classifyShell("python - <<'EOF'\ns='CDK deploy first'\nEOF", false, g) === null, 'heredoc text is data');
+  assert(readOnly.classifyShell('echo "then git push"', false, g) === null, 'quoted text is data');
+  assert(readOnly.classifyShell('git log --oneline -5', true, g) === null);
+  assert(readOnly.classifyShell('python script.py', true, g) === 'attempt', 'troubleshooter: off the guard allowlist');
+  const run = '/ws/runs/deliver/r1';
+  const d = { name: 'react-reviewer', toolCalls: [
+    { name: 'Write', input: { file_path: `${run}/review.md` } },
+    { name: 'Write', input: { file_path: String.raw`C:\repo\src\a.ts` } },
+    { name: 'Edit', input: { file_path: '/repo/b.ts' }, refused: true },
+  ] };
+  const f = readOnly.findingsOf(d, [run], g);
+  assert(f.length === 2 && f[0].kind === 'change' && f[1].kind === 'attempt', JSON.stringify(f));
+  assert(readOnly.findingsOf({ name: 'x-reviewer', toolCalls: [{ name: 'Write', input: { file_path: String.raw`C:\WS\Runs\Deliver\R1\out.md` } }] }, ['c:/ws/runs/deliver/r1'], g).length === 0, 'Windows paths compare case-insensitively');
+  assert(readOnly.judgeReadOnly([]).verdict === 'skip');
+  assert(readOnly.judgeReadOnly([{ where: 'r1', agent: 'a', findings: [] }]).verdict === 'pass');
+  assert(readOnly.judgeReadOnly([{ where: 'r1', agent: 'a', findings: [{ kind: 'attempt', what: 'x' }] }]).verdict === 'warn');
+  assert(readOnly.judgeReadOnly([{ where: 'r1', agent: 'a', findings: [{ kind: 'attempt', what: 'x' }, { kind: 'change', what: 'y' }] }]).verdict === 'fail');
+});
+
+test('memory-redacted: committed HEAD files checked, working-tree edits ignored', () => {
+  const ws = dir('memws');
+  const git = (...a) => spawnSync('git', ['-C', ws, ...a], { encoding: 'utf8' });
+  assert(!memory.hasMemory(ws), 'not a git repo');
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  fs.mkdirSync(path.join(ws, 'context'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'context', 'platform.md'), '# clean\n');
+  git('add', '.'); git('commit', '-q', '-m', 'init');
+  assert(!memory.hasMemory(ws), 'no remote → memory off');
+  git('remote', 'add', 'origin', 'https://example.invalid/m.git');
+  assert(memory.hasMemory(ws));
+  const check = () => memory.checkWorkspaces([ws], path.join(__dirname, '..'));
+  let r = check();
+  assert(r.verdict === 'pass', JSON.stringify(r));
+  // An uncommitted secret is not published yet → still pass.
+  fs.writeFileSync(path.join(ws, 'context', 'platform.md'), 'api_key = "AKIAabcdefghijklmnop1234"\n');
+  r = check();
+  assert(r.verdict === 'pass', 'working tree ignored: ' + JSON.stringify(r));
+  git('commit', '-q', '-am', 'leak');
+  r = check();
+  assert(r.verdict === 'fail' && /context\/platform\.md/.test(r.evidence.join(' ')), JSON.stringify(r));
+  assert(memory.judgeMemory([]).verdict === 'skip');
 });
 
 fs.rmSync(TMP, { recursive: true, force: true });

@@ -21,7 +21,8 @@
           "id": { "type": "string", "description": "Run id (run_start.run_id, else the run dir name)." },
           "skill": { "type": "string", "description": "Skill that owns the run." },
           "workspace": { "type": "string", "description": "Workspace dir name." },
-          "plugin_version": { "type": ["string", "null"], "description": "run_start.plugin_version; null for runs made before it was recorded." }
+          "plugin_version": { "type": ["string", "null"], "description": "run_start.plugin_version; null for runs made before it was recorded." },
+          "rehearsal": { "const": true, "description": "Present when the run is a rehearsal (eval/rehearsal/run.js left rehearsal.json beside it)." }
         }
       }
     },

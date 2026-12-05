@@ -269,7 +269,7 @@ async function evaluateCheck(card, check, ctx) {
     date: new Date().toISOString(),
     plugin_version: pluginVersion,
     since: args.since || null,
-    runs: discovered.runs.map(r => ({ id: r.id, skill: r.skill, workspace: path.basename(r.workspaceDir), plugin_version: r.pluginVersion })),
+    runs: discovered.runs.map(r => ({ id: r.id, skill: r.skill, workspace: path.basename(r.workspaceDir), plugin_version: r.pluginVersion, ...(r.rehearsal ? { rehearsal: true } : {}) })),
     ignored_runs: discovered.ignored,
     results,
     // Informational, over ALL cards whatever --only selected; never changes the exit code.

@@ -23,7 +23,8 @@ function totals(results) {
 function runsBySkill(runs) {
   const by = {};
   for (const r of runs) by[r.skill] = (by[r.skill] || 0) + 1;
-  return Object.entries(by).map(([s, n]) => `${n} ${s}`).join(', ') || 'none';
+  const rh = runs.filter(r => r.rehearsal).length;
+  return (Object.entries(by).map(([s, n]) => `${n} ${s}`).join(', ') || 'none') + (rh ? ` · ${rh} rehearsal` : '');
 }
 
 function terminal(res, { file } = {}) {

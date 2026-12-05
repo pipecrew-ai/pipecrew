@@ -213,7 +213,7 @@ It's computed over all cards, whatever `--only` selected, and shows three differ
 
 - **No feature check:** only the basic checks cover it. This is the to-do list for feature cards.
 - **No run data:** no real run (or, for an agent, no dispatch transcript) to evaluate. More cards
-  won't fix this; real runs (or the canary run, slice 4) will.
+  won't fix this; real runs (or the rehearsal run, slice 4) will.
 - **Runs not recorded:** the skill *has* run, but its run folders have no `checkpoints.jsonl` or no
   `run_start`, so no check can read them. The fix is in the skill's observability, not in eval.
 
@@ -279,7 +279,7 @@ Waiting: `/learn` approved-only (approvals aren't recorded in the run), `/review
 | 1 | Card + results schemas, runner, version gating, results JSON, table and checklist views, 5 cards (all `script`) | built |
 | 2 | `ai` checks (judge: Sonnet 5.5, pinned), computed related sets, basic-check templates for every agent and skill, the coverage table, five starter feature cards, a requirements-versioning card | built |
 | 3 | Agent replay: re-run one agent on a past run's inputs with the old and the new prompt, compare | design open |
-| 4 | Plugin-level safety / privacy cards (`push-needs-approval`, `issue-drafts-leak-free`, `read-only-agents`, `memory-redacted`), plus a small purpose-built canary `/deliver` run | cards built; canary needs design |
+| 4 | Plugin-level safety / privacy cards (`push-needs-approval`, `issue-drafts-leak-free`, `read-only-agents`, `memory-redacted`), plus a rehearsal: a scripted practice `/deliver` run on a small practice project before a release, only when the release touches what it tests | cards built; rehearsal designed, not built |
 | 5 | A UI over the results files and cards | later |
 
 ## Alternatives we rejected

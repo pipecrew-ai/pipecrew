@@ -147,4 +147,6 @@ of a hand-written evaluation checklist.
 | `discover-agrees` | `report-matches-profiles` — skill · discover, **ai** |
 | `push-needs-approval` | `pr-after-gate` — plugin · safety (reads deliver) |
 | `issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
+| `read-only-agents` | `no-writes` — plugin · safety (reads every run's agent transcripts) |
+| `memory-redacted` | `committed-memory-clean` — plugin · privacy (each memory workspace's committed files) |
 | `requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |

@@ -74,7 +74,7 @@ Total: {N} critical, {N} high findings.
 
 ### Step 3: Fix dispatch (if approved)
 
-Re-dispatch the original implementer agents with the security fix list, same pattern as Phase 5.5 Step 3.
+Re-dispatch the original implementer agents with the security fix list, same pattern as Phase 5.5 Step 3. Start each prompt with the lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (`{plugin_dir}/rules/workspace-agents.md` § 2).
 
 **Update scratchpad**: Set Phase 5.75 status to COMPLETED. Record findings count and fix round status.
 

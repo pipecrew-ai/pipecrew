@@ -47,6 +47,8 @@ Lane picker: product feature across repos → `/deliver`. Known mechanical fix c
 
 Skills orchestrate multi-agent pipelines; for a single consultation, analysis, or report, dispatch the agent itself with the Agent tool (`subagent_type` below). The `<slug>-*` agents are the workspace's own — use the concrete names listed in each workspace block above.
 
+When you dispatch a `<slug>-*` agent, or any implementer or reviewer, start the prompt with the dispatch lines its workspace block above gives. `<role>` is the agent name without the `<slug>-` prefix.
+
 | Need | Agent (`subagent_type`) |
 |---|---|
 | Technical design or architecture opinion | `pipecrew:solution-architect` (`MODE: brainstorm` for consultations) |

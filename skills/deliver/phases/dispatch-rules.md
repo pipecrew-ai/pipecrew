@@ -31,14 +31,17 @@ The `spec_policy` column reflects what each implementer ACCEPTS (and `code-first
 
 When the table above does NOT list a plugin-shipped implementer for a type (e.g., `type: rails`, `type: phoenix`, `type: go`, `type: other`, or any future stack the user declares in their config), resolve the implementer via this chain, in order:
 
-1. **Workspace-local implementer** — check `{agents_dir}/{workspace_slug}-{type}-implementer.md`, where `{agents_dir}` is the harness user-level agents dir (`node {plugin_dir}/scripts/workspace-root.js --agents-dir` → `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). If it exists, dispatch with `subagent_type: {workspace_slug}-{type}-implementer`. These are generated during `/discover` Phase C Step 3.25 (interactive gate, option (a) Generate) by filling `templates/agents/generic-implementer.md.template` with the repo's actual conventions, tailored to the workspace.
+1. **Workspace-local implementer** — check `{agents_dir}/{workspace_slug}-{type}-implementer.md`, where `{agents_dir}` is the harness user-level agents dir (`node {plugin_dir}/scripts/workspace-root.js --agents-dir` → `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). If it exists and `{workspace_slug}-{type}-implementer` is an available `subagent_type` in this session, dispatch with `subagent_type: {workspace_slug}-{type}-implementer`. These are generated during `/discover` Phase C Step 3.25 (interactive gate, option (a) Generate) by filling `templates/agents/generic-implementer.md.template` with the repo's actual conventions, tailored to the workspace.
 2. **Mapped agent** — if step 1 misses, check `{workspace_root}/{slug}/agents/type-map.json` (written by Phase C Step 3.25 when the user chose option (c) Map). If `type-map.json[{type}]` is set, dispatch with that `subagent_type`. This lets the user redirect an unsupported type to an existing agent without generating a new one.
 3. **Plugin-shipped implementer** — already resolved via the table above. This step exists in the chain only for completeness.
-4. **Hand-write noted** — if the `/discover` Phase C Step 3.25 scratchpad records decision `hand-write` for this type (check `## Custom-Agent Decisions` in the most recent discover scratchpad), emit a prominent warning:
+4. **Hand-write noted** — if the `/discover` Phase C Step 3.25 scratchpad records decision `hand-write` for this type (check `## Custom-Agent Decisions` in the most recent discover scratchpad) and `{workspace_root}/{slug}/agents/{type}-implementer.md` does not exist, emit a prominent warning (fill every `{…}` token, except `{workspace_root}` and `{plugin_dir}` on the "In it" line, which stay literal):
    ```
    Warning: no implementer for type '{type}' — marked hand-write during /discover.
    An agent must be authored before this type can be dispatched.
-   Place it at {agents_dir}/{workspace_slug}-{type}-implementer.md and re-run.
+   Write it at {workspace_root}/{slug}/agents/{type}-implementer.md with frontmatter name: {slug}-{type}-implementer.
+   In it, write paths with the literal tokens {workspace_root} and {plugin_dir}, never an absolute path.
+   Publish it: node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
+   Then re-run in a new session.
    ```
    Then fall through to step 5 only if the user explicitly confirms to continue anyway.
 5. **Generic fallback** — dispatch `subagent_type: general-purpose` with a preamble that points the agent at:
@@ -47,13 +50,15 @@ When the table above does NOT list a plugin-shipped implementer for a type (e.g.
    - 2-3 existing features to match conventions
    - the Known Anti-Patterns section in the task body
 
-   This is a last resort — quality is lower than a workspace-local agent. Log a warning to the scratchpad and suggest the user run `/discover --resume --workspace={slug}` to publish a per-workspace agent for this type.
+   If `{workspace_root}/{slug}/agents/{type}-implementer.md` exists, the prompt's third line, right after the `workspace_root:` / `plugin_dir:` lines, is `Read and behave as the agent defined at {workspace_root}/{slug}/agents/{type}-implementer.md, then:` (`{plugin_dir}/rules/workspace-agents.md` § 3).
+
+   This is a last resort — quality is lower than a workspace-local agent. Log a warning to the scratchpad. If `{workspace_root}/{slug}/agents/{type}-implementer.md` exists, suggest the user run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` to publish it (it loads in the next session). Otherwise suggest generating a per-workspace agent for this type per `{plugin_dir}/rules/workspace-agents.md` § 5.
 
 **When a workspace-local agent exists for a type that ALSO has a plugin agent** (e.g., the user generated `dal-spring-boot-implementer` to override some default behavior): prefer the workspace-local one. Workspace customization wins over plugin defaults. Log the override so the user can audit.
 
 The orchestrator:
 1. **Creates the worktree itself** with `Bash` before dispatching: `cd {repo_path} && git worktree add ../{repo-name}-{feature-slug} -b feature/{feature-slug}`.
-2. **Launches the agent** via `Agent` tool with `subagent_type` set to the resolved agent (per the fallback chain above) and a prompt pointing at the task file + worktree path.
+2. **Launches the agent** via `Agent` tool with `subagent_type` set to the resolved agent (per the fallback chain above) and a prompt that starts with the lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (`{plugin_dir}/rules/workspace-agents.md` § 2), then points at the task file + worktree path.
 3. **Runs multiple agents in parallel** by issuing multiple `Agent` tool calls in a single message (only for tasks targeting different repos — same-repo tasks run sequentially).
 4. **All changes MUST land in the feature worktree**, never on the main branch.
 

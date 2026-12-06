@@ -459,7 +459,7 @@ These files are owned by other skills and have their own refresh/update paths:
 | File | Owned by | Refresh path |
 |---|---|---|
 | `{workspace_root}/{slug}/config.json` | `/discover` | `/discover --resume` |
-| `{workspace_root}/{slug}/agents/*.md` | `/discover` Phase C | `/discover --resume` + manual edit |
+| `{workspace_root}/{slug}/agents/*.md` | `/discover` Phase C | Manual edit that keeps the `{workspace_root}` and `{plugin_dir}` tokens, then `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` |
 | `{workspace_root}/{slug}/history/learn-log.md` | `/pipecrew:learn` | Append-only; no refresh |
 | `{workspace_root}/{slug}/context/audit-findings.md` | `/discover` Phase C | `/discover --resume` |
 | `{repo_path}/agent-context/.refresh-state.json` (committed baseline) | this skill (Step 4.5) + seeded by `/discover` + advanced by `/deliver` | Auto-managed via `scripts/refresh-state.js`; delete the file to force a full audit on next run. Commit it with the doc edits. |

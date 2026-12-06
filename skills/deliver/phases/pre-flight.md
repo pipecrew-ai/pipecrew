@@ -225,13 +225,12 @@ contracts, and tech-stack divergences. For production features, running
 
 **Step 1.6: Warn on missing soft artifacts (do not stop).**
 
-Check and warn — each one degrades quality in a specific way, but none blocks the run. First resolve the harness user-level agents dir (harness-specific: `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor): `AGENTS_DIR=$(node {plugin_dir}/scripts/workspace-root.js --agents-dir)`.
+Check and warn — each one degrades quality in a specific way, but none blocks the run.
 
 | Artifact | Check | Warning if missing |
 |---|---|---|
 | Repo context file (one per repo in `config.repos`) | `test -f {repo.path}/AGENTS.md \|\| test -f {repo.path}/CLAUDE.md` (canonical `AGENTS.md`; legacy workspaces have only `CLAUDE.md`) | "⚠ {repo} missing AGENTS.md — Phase 5 implementer will re-derive conventions from code (3-5× more tokens per dispatch). Run `/discover --resume --workspace={slug}` to generate it." |
-| Workspace product-owner agent | `test -f "$AGENTS_DIR/{slug}-product-owner.md"` | "⚠ Workspace product-owner agent not published — Phase 1 will fall back to `general-purpose` with a preamble. Quality degrades. Run `/discover --resume --workspace={slug}` to publish." |
-| Workspace assessor agent | `test -f "$AGENTS_DIR/{slug}-assessor.md"` | "⚠ Workspace assessor agent not published — Phase 6 will fall back to `general-purpose`. Run `/discover --resume --workspace={slug}` to publish." |
+| Workspace agents | `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug} --dry-run` (read-only — pre-flight never publishes), plus `test -f {workspace_root}/{slug}/agents/product-owner.md` and `test -f {workspace_root}/{slug}/agents/assessor.md` | Any `would-publish:` line → "⚠ Workspace agents not published or out of date: {roles}. Unpublished ones run as a fallback (`general-purpose` for the product-owner and assessor). Run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`, then `node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/config.json` — they load in the next session." Each `not-portable:`, `bad-name:` or `conflict:` line → "⚠ {that line}". Exit 2 (no `agents/` dir), or `product-owner.md` / `assessor.md` missing from it → "⚠ Workspace {role} agent not generated — Phase 1 / Phase 6 have no agent definition to run. Generate it per `{plugin_dir}/rules/workspace-agents.md` § 5." |
 | `context/audit-findings.md` | `test -f {workspace_root}/{slug}/context/audit-findings.md` | "ℹ audit-findings.md not present — Phase 4.5 `## Known Anti-Patterns` will use plugin stack catalog only. If this workspace was onboarded before audit findings existed, run `/discover --resume` to generate." |
 
 Print all warnings at once as a grouped block so the user sees the full health check, then continue:
@@ -241,11 +240,12 @@ Pre-flight health check:
   ✓ config.json
   ✓ context/platform.md
   ⚠ abvi-publisher-service/CLAUDE.md — missing (implementer will re-derive conventions)
-  ⚠ Workspace product-owner agent — not published (fallback: general-purpose)
+  ⚠ Workspace agents product-owner, assessor — not published or out of date (unpublished: general-purpose fallback)
   ℹ context/audit-findings.md — not present
 
 {N} soft warnings. /deliver will proceed with degraded quality on those points.
-Run `/discover --resume --workspace={slug}` to fix at any time.
+Run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` to publish the workspace agents (they load in the next session).
+Run `/discover --resume --workspace={slug}` to generate the other missing artifacts at any time.
 ```
 
 Only stop if a HARD artifact (config.json, platform.md) is missing. Soft artifacts produce warnings and proceed.

@@ -678,11 +678,11 @@ If the same repo is targeted by multiple findings and/or CF-n items, group them 
 
 Use the canonical `TYPE_TO_AGENT` mapping in `{plugin_dir}/skills/deliver/phases/dispatch-rules.md` § "Agent Dispatch (TYPE_TO_AGENT mapping)". Same fallback chain applies:
 
-1. Workspace-local override at `{slug}-{type}-implementer.md` in the harness user-level agents dir (`~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor) — prefer if present.
+1. Workspace-local override `{slug}-{type}-implementer` — prefer it if it is an available `subagent_type` in this session.
 2. Plugin-shipped implementer from the table.
-3. `general-purpose` with the standard preamble — last resort.
+3. `general-purpose` — last resort. If `{workspace_root}/{slug}/agents/{type}-implementer.md` exists, use the canonical-copy fallback of `{plugin_dir}/rules/workspace-agents.md` § 3: the line `Read and behave as the agent defined at {workspace_root}/{slug}/agents/{type}-implementer.md, then:` follows the prompt's `workspace_root:` and `plugin_dir:` lines. Tell the user to run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`. A published agent loads from the next session.
 
-If the type has no plugin agent AND no workspace-local override (e.g., `type: api-collections`), skip that repo's bundle and tell the user — there is no implementer to dispatch.
+If the type has no plugin agent AND no workspace-local override or canonical copy (e.g., `type: api-collections`), skip that repo's bundle and tell the user — there is no implementer to dispatch.
 
 #### 6.5.3 — Resolve the target branch per repo
 
@@ -729,6 +729,11 @@ For each queued bundle, dispatch via `Agent` tool with the resolved `subagent_ty
 **description**: "Fix round on {repo_name} — {N} findings from /learn"
 
 **Prompt body** (literal — substitute placeholders):
+
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+{if 6.5.2 step 3 canonical-copy fallback:}
+Read and behave as the agent defined at {workspace_root}/{slug}/agents/{type}-implementer.md, then:
 
 You are dispatched as a fix-round implementer following a /pipecrew:learn run on the
 {workspace.name} workspace. The user just approved {M} workspace/repo durable doc updates

@@ -150,7 +150,7 @@ follow your four-tier scan process.
 
 ## What this skill does NOT do
 
-- **Does not run other `/discover` phases** — no `platform.md` refresh, no per-repo `agent-context/` updates, no agent re-publishing. Use `/discover --resume` if those need refreshing too.
+- **Does not run other `/discover` phases** — no `platform.md` refresh, no per-repo `agent-context/` updates, no agent re-publishing. Use `/discover --resume` if `platform.md` or `agent-context/` need refreshing. To re-publish workspace agents, run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`.
 - **Does not edit MMD files inline** — diagrams are always rewritten as a whole; partial diff edits aren't safe with Mermaid.
 - **Does not render diagrams to images** — Mermaid source is the artifact; rendering is the consumer's job (GitHub renders inline, IDE plugins render previews, the site-view UI renders them, etc.).
 - **Does not require `/discover` to have run** — code-scan mode reads repos directly. Workspace mode does require `platform.md`.

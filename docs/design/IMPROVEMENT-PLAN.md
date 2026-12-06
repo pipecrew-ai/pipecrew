@@ -13,7 +13,7 @@
 **Proposal**.
 - Add **AsyncAPI** support to `openapi-spec-editor` (or a sibling `asyncapi-spec-editor`) for event payloads. The DAL workspace already has SQS events — they should have contracts.
 - Promote **state machines** to a first-class artifact. Small YAML format: states + transitions + triggers. Generated Mermaid diagrams for humans, guards for implementers. `solution-architect` writes it; reviewers check entity status fields match it.
-- Add **UI contract** awareness: the `ux-consultant` already produces an IMPLEMENTATION_SPEC, but it's prose. Consider a structured block (component name, props, i18n keys, states) that `react-feature-implementer` consumes as a machine input.
+- Add **UI contract** awareness: the `ux-consultant` already produces an IMPLEMENTATION_SPEC, but it's prose. Consider a structured block (component name, props, i18n keys, states) that `react-implementer` consumes as a machine input.
 - Leave DB migrations alone for now — Liquibase is already the spec. But add a reviewer rule: "if an entity gains a `nullable=false` column without a Liquibase NOT NULL constraint, flag it" (we hit this exact case in the contract-status refactor).
 
 **Trigger**. When a feature spans SQS/events *and* a parallel mock needs to know event shapes, the lack of AsyncAPI bites first. State machines next when a third status enum appears.

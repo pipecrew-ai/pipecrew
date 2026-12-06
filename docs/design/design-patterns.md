@@ -49,9 +49,9 @@ Every task file has YAML frontmatter (`id`, `repo`, `fr_refs`, `status: todo→d
 
 Per-stack anti-patterns live in the plugin (`anti-patterns/{type}.md`). The `task-planner` filters them per task and injects relevant bullets into each task file's `## Known Anti-Patterns` section. Implementer doesn't load anti-patterns; they read their task file. Same pattern for FR/EC filtering — the planner pulls only the FR/EC bullets relevant to THIS task's repo into THIS task's file.
 
-## 9. Workspace agents as system-prompt baked
+## 9. Workspace agents: placeholders filled at generation, context read at dispatch
 
-`{slug}-product-owner`, `{slug}-assessor`, `{slug}-troubleshooter` — domain context is **baked into the system prompt at agent-publish time** (Phase C). (The UX consultant is the exception: it uses the base `pipecrew:ux-consultant`, which reads the workspace design system at dispatch rather than baking it in.) Subsequent dispatches don't re-inject domain. Prompt-cache benefits across the run, plus the agent's identity carries the workspace's vocabulary without per-call data injection.
+`{slug}-product-owner`, `{slug}-assessor`, `{slug}-troubleshooter` are generated at `/discover` Phase C Step 3. Generation fills only the `{{…}}` placeholders: workspace slug, workspace name, template version, and the assessor's quality standards. No domain context goes into the agent file. The agents read `platform.md` at dispatch: the product-owner at every dispatch, the assessor when its dispatch names it (standalone `/assess`), the troubleshooter after `observability.json` when an incident needs cross-repo tracing. Generated `{type}-implementer` and `{type}-reviewer` agents (stacks the plugin ships no agent for) get their stack guidance filled into placeholders at generation (Phase C Step 3.25), never at publish. Publish only copies the tokenized file to `{agents_dir}`. The UX consultant is not generated: it is the base `pipecrew:ux-consultant`, which reads the workspace design system at dispatch. No generated file holds a machine path: `{workspace_root}` and `{plugin_dir}` stay tokens. Every workspace-agent, implementer and reviewer dispatch starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (`{plugin_dir}/rules/workspace-agents.md` §2). Domain knowledge stays as fresh as `platform.md`, and one agent file works on every machine.
 
 ## 10. Scratchpad (state) vs checkpoints.jsonl (event log)
 
@@ -90,7 +90,7 @@ The pipeline is sequenced: Phase 1 → gate → 2 → gate → 3 → gate → 4.
 
 ## 3. Per-stack agent specialization
 
-Twelve implementer agents (one per stack) instead of one polyglot agent. Each has stack-specific invariants (Spring Boot's "@RestController + GlobalExceptionHandler"; React's "spec → typed → React Query → Component" flow; CDK's stage/regionSuffix pattern). Polyglot would lose this discipline. Same for reviewers (4 stack-specific code reviewers).
+Twelve implementer agents (one per stack) instead of one polyglot agent. Each has stack-specific invariants (Spring Boot's "@RestController + GlobalExceptionHandler"; React's "spec → typed → React Query → Component" flow; CDK's stage/regionSuffix pattern). Polyglot would lose this discipline. Same for reviewers (10 stack-specific `{type}-reviewer` agents).
 
 ## 4. Three-mode agent contract (planner, openapi-spec-editor, feedback-learner)
 
@@ -120,14 +120,14 @@ The assessor agent diagnoses cross-repo issues but **doesn't fix anything**. It 
 
 ## 9. Standalone fix-round-only invocation
 
-`/learn` (and Phase 5.5 fix rounds) re-dispatch the same Phase 5 implementer agents but with a **fix-list** instead of a task file. Same agent, different prompt structure. Avoids parallel "implementer" and "fixer" agent definitions; the implementer agent's R6 (scope discipline) keeps it from over-reaching.
+`/learn` (and Phase 5.5 fix rounds) re-dispatch the same Phase 5 implementer agents but with a **fix-list** instead of a task file. Same agent, different prompt structure. Both prompts start with the `workspace_root:` and `plugin_dir:` lines. Avoids parallel "implementer" and "fixer" agent definitions; the implementer agent's R6 (scope discipline) keeps it from over-reaching.
 
 ## 10. Workspace-published vs plugin-shipped agent split
 
-- **Plugin-shipped**: stack-specific (spring-boot-api-implementer, react-code-reviewer, security-consultant, schema-implementer). Stack knowledge doesn't change per workspace.
-- **Workspace-published**: domain-specific (`{slug}-product-owner`, `{slug}-assessor`). Generated at `/discover` Phase C from a template + the workspace's actual platform.md. Published to `~/.claude/agents/` so Claude Code resolves them as first-class subagent types.
+- **Plugin-shipped**: stack-specific (spring-boot-implementer, react-reviewer, security-consultant, schema-implementer). Stack knowledge doesn't change per workspace.
+- **Workspace-published**: domain-specific (`{slug}-product-owner`, `{slug}-assessor`). Generated at `/discover` Phase C by filling a template's `{{…}}` placeholders; they read the workspace's `platform.md` at dispatch. Published by `/discover` Phase C and `/join` (`scripts/workspace-agents.js publish`) to `~/.claude/agents/` (`~/.cursor/agents/` under Cursor) so the harness resolves them as first-class subagent types.
 
-Plus a **fallback chain**: if a workspace agent isn't found, dispatch falls back to `general-purpose` with a preamble that reads `{workspace_root}/{slug}/agents/{role}.md`. Hand-edits to workspace agents persist; users can customize without forking the plugin.
+Plus a **fallback chain**: if a workspace agent isn't found, dispatch falls back to `general-purpose` with a preamble that reads `{workspace_root}/{slug}/agents/{role}.md`. The preamble starts with the same `workspace_root:` and `plugin_dir:` lines as every workspace-agent dispatch. Hand-edits to the canonical copy persist; publish them with `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`. A published agent loads from the next session. Users can customize without forking the plugin.
 
 ## 11. Deferred work as a first-class artifact
 
@@ -158,7 +158,7 @@ The escape hatch (`--auto-fix-mechanical`) is conservative by design — the saf
 
 ## 16. Workspace-tier scaffold pattern
 
-`/discover` produces the durable workspace scaffold (`config.json` + `context/platform.md` + `agents/` + repo `CLAUDE.md`). All other skills consume that scaffold. The scaffold is created **once**; `/learn` and `/context-refresh` keep it current; `/discover --resume` re-runs it. Bootstrap-and-evolve, not bootstrap-every-run.
+`/discover` produces the durable workspace scaffold (`config.json` + `context/platform.md` + `agents/` + repo `CLAUDE.md`). All other skills consume that scaffold. The scaffold is created **once**; `/learn` and `/context-refresh` keep it current; `/discover --resume` finishes an interrupted onboarding. Bootstrap-and-evolve, not bootstrap-every-run.
 
 ## 17. Two-author pattern (script + LLM)
 

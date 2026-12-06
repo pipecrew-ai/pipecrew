@@ -114,6 +114,6 @@ feature-pipeline/
 
 - Agent files: `{stack}-{role}.md` (e.g., `nestjs-implementer.md`)
 - Skill files: `skills/{name}/SKILL.md` with `phases/` subdirectory if large
-- Templates: `*.template` extension, `{{DOUBLE_BRACE}}` placeholders
+- Templates: `*.template` extension, `{{DOUBLE_BRACE}}` placeholders. In `templates/agents/`, the single-brace `{workspace_root}` and `{plugin_dir}` are runtime tokens: generated agents keep them verbatim; no template holds an absolute path
 - Zero external dependencies — pure Node stdlib for scripts
 - All agents use `model: sonnet` except security-consultant (opus) and reporter (haiku)

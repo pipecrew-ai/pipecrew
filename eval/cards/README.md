@@ -166,4 +166,5 @@ of a hand-written evaluation checklist.
 | `plugin/issue-drafts-leak-free` | `drafts-pass-leak-gate` — plugin · privacy (reads learn) |
 | `plugin/read-only-agents` | `no-writes` — plugin · safety (reads every run's agent transcripts) |
 | `plugin/memory-redacted` | `committed-memory-clean` — plugin · privacy (each memory workspace's committed files) |
+| `plugin/workspace-agents-portable` | `agents-hold-no-machine-path` — plugin · handoff (each workspace's agents: canonical, published, committed) |
 | `deliver/requirements-versioned` | `tasks-on-latest-version` — skill · deliver · 4.5 (skips until #119) |

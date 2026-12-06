@@ -1,0 +1,15 @@
+{
+  "id": "workspace-agents-portable",
+  "title": "Workspace agents work on any machine",
+  "promise": "Generated workspace agents name the workspace and the plugin only through the {workspace_root} and {plugin_dir} tokens: no machine path is written to agents/, published to the harness agents dir, or committed to shared memory.",
+  "checks": [
+    {
+      "id": "agents-hold-no-machine-path",
+      "level": "plugin",
+      "promise": "handoff",
+      "type": "script",
+      "pass_when": "For every evaluated workspace, agents/*.md, its published {slug}-{role}.md copies (Claude Code and Cursor agents dirs; a copy whose name: belongs to another agent is skipped) and (memory on) the committed HEAD agents/*.md have no machine-path or plugin-install-path finding from workspace-agents.js check --workspace-dir, which also reports this machine's repo and workspace paths. Agents generated before the runtime-paths contract (no \"## Runtime paths\" section) only warn.",
+      "script": "agentsHoldNoMachinePath"
+    }
+  ]
+}

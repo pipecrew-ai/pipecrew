@@ -32,11 +32,14 @@ Launch the workspace's product-owner agent. Onboarding published it to the harne
 **Tool**: `Agent`
 **subagent_type**: `{slug}-product-owner` (substitute the actual workspace slug, e.g., `dal-product-owner`)
 
-**Fallback**: if `{slug}-product-owner.md` does not exist in the harness user-level agents dir (workspace was onboarded with an older plugin version that did not publish agents), warn the user and fall back to `subagent_type: general-purpose` with the prompt `"Read and behave as the agent defined at {workspace_root}/{slug}/agents/product-owner.md, then:"` prepended to the task prompt below. Also suggest the user re-run `/discover --resume --workspace={slug}` to publish the workspace agents.
+**Fallback**: if `{slug}-product-owner` is not an available `subagent_type` in this session (not published, or published after the session started), warn the user and fall back to `subagent_type: general-purpose` with the line `Read and behave as the agent defined at {workspace_root}/{slug}/agents/product-owner.md, then:` placed right after the `workspace_root:` and `plugin_dir:` lines that start the task prompt below (`{plugin_dir}/rules/workspace-agents.md` § 3). Also suggest the user run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` to publish the workspace agents; they load in the next session. If `{workspace_root}/{slug}/agents/product-owner.md` does not exist either, dispatch `general-purpose` without that line, and warn that the workspace product-owner was never generated (generate it per `{plugin_dir}/rules/workspace-agents.md` § 5).
 
 **Build the prompt dynamically from the workspace config** — do NOT hardcode service names, spec paths, or assume a frontend exists.
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 Analyze this feature request.
 
 Feature: {feature description}
@@ -76,7 +79,7 @@ Now: produce the requirements document for the feature above.
 
 **After the product-owner returns its final requirements** (clarifying-question loop, if any, resolved per CRITICAL RULE 8) — write and validate the artifact **before** the approval gate, so the user approves the saved document, not a chat paraphrase, and a bad index is caught before they approve:
 
-**Step 1 — verify the document is on disk.** The product-owner writes `{run_dir}/outputs/phase-1-requirements.md` itself per its dispatch contract — verify the file exists, is non-trivial, and contains the section delimiters. If it's missing (the agent returned the full document instead — a legacy-template workspace agent), write its returned document to that path yourself and log a warning suggesting `/discover --resume --workspace={slug}` to regenerate the workspace agents. Either way the file must exist before the gate, not after it — the user approves the saved document, not a chat paraphrase.
+**Step 1 — verify the document is on disk.** The product-owner writes `{run_dir}/outputs/phase-1-requirements.md` itself per its dispatch contract — verify the file exists, is non-trivial, and contains the section delimiters. If it's missing (the agent returned the full document instead — a legacy-template workspace agent), write its returned document to that path yourself and log a warning suggesting the user regenerate the workspace agents per `{plugin_dir}/rules/workspace-agents.md` § 5. Either way the file must exist before the gate, not after it — the user approves the saved document, not a chat paraphrase.
 
 **Step 2 — materialize + validate the requirements index (still before the gate).** Split the structured block into its own file — the same pattern Phase 2 uses for the architecture blocks, reusing the same generic script — and verify it materialized:
 

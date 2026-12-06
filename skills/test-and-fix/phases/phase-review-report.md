@@ -18,6 +18,8 @@ The fixes broke {K} previously-passing cases: {ids}.
 
 Emit `phase_start` (`phase: "review"`). Per touched repo with a reviewer in TYPE_TO_AGENT (none, e.g. `node-mock` → skip, note it), dispatch the reviewer, all in one message · description `"Review — {repo}"`:
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
 repo_path: {worktree path}
 diff_base: {the commit the worktree branched from}
 feature_summary: Fixes for failing acceptance cases of {feature}: {case ids}
@@ -25,7 +27,7 @@ requirements: {fixed cases' covers ids + Then lines}
 Also check, and report as CRITICAL: any change that special-cases test data, ids, fixtures or environment names;
 loosens a validation, check or assertion; or hides an error instead of fixing it.
 ```
-Critical findings → `gate.js --phase=review --gate=fix-round` → `Apply one fix round for {N} critical findings? (yes / no)`. Yes → one implementer per affected repo with the findings as `fix_list` (marker check from `phase-fix-loop.md` Step 6.1 first), then re-run the affected case ids once (`rounds/review-verify`). No second review. Emit `phase_end`.
+Critical findings → `gate.js --phase=review --gate=fix-round` → `Apply one fix round for {N} critical findings? (yes / no)`. Yes → one implementer per affected repo with the findings as `fix_list`, its prompt starting with the lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (marker check from `phase-fix-loop.md` Step 6.1 first), then re-run the affected case ids once (`rounds/review-verify`). No second review. Emit `phase_end`.
 
 ### Step 3: Commit
 

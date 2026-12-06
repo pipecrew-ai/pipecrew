@@ -24,8 +24,8 @@ Output: `config.json`, `platform.md`, per-repo `CLAUDE.md`, domain agents.
 - **Phase 4.5** — implementation plan + context budget → **gate**
 - **Phase 5 (parallel)**:
   - **5a** Backend: `spring-boot` / `nestjs` / `fastapi` / `flask` / `django` / `python-worker` (one per service)
-  - **5b** Frontend: `ux-consultant` → **gate** → `react-feature-implementer` / `nextjs-implementer`
-  - **5c** Mock: `mock-endpoint-implementer`
+  - **5b** Frontend: `ux-consultant` → **gate** → `react-implementer` / `nextjs-implementer`
+  - **5c** Mock: `mock-implementer`
   - **5d** Infra: `cdk-stack-implementer` / `terraform-implementer`
 - **Phase 5.5** — per-repo reviewer (Haiku, `effort: high`) → if critical → **gate** → fix-round
 - **Phase 5.75** — `security-consultant` (triggered or `--force-security-review`)
@@ -97,7 +97,7 @@ The above are plugin-wide patterns. The list below is the concrete set of change
 | **Spec gap analysis section** (CRITICAL) | Forces architect to flag spec drift explicitly before designing on top of it. |
 | **Breaking-change authorization gate** | Contract changes require explicit "BREAKING — authorized" annotation. Default refuses breaking changes. |
 
-### Reviewers (`spring-boot-`, `react-`, `nestjs-`, `nextjs-code-reviewer.md`)
+### Reviewers (`spring-boot-`, `react-`, `nestjs-`, `nextjs-reviewer.md`)
 
 | Addition | Why it matters |
 |---|---|
@@ -113,7 +113,7 @@ The above are plugin-wide patterns. The list below is the concrete set of change
 |---|---|
 | `effort: high` | Security review needs to reason about adversarial input + data flow paths — single-pass surface scans miss the interesting bugs. |
 
-### Implementers (all 11: `spring-boot-`, `nestjs-`, `fastapi-`, `flask-`, `django-`, `python-worker-`, `react-`, `nextjs-`, `mock-endpoint-`, `cdk-stack-`, `terraform-implementer.md`)
+### Implementers (all 11: `spring-boot-`, `nestjs-`, `fastapi-`, `flask-`, `django-`, `python-worker-`, `react-`, `nextjs-`, `mock-`, `cdk-stack-`, `terraform-implementer.md`)
 
 | Addition | Why it matters |
 |---|---|

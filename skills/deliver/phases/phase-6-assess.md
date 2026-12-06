@@ -43,13 +43,16 @@ Do NOT pass requirements or architecture files in the prompt. The assessor is fo
 
 #### Dispatch
 
-Launch the `{slug}-assessor` agent (published by onboarding Phase C Step 3 to the harness user-level agents dir — `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). If it does not exist, fall back to `subagent_type: general-purpose` with a preamble that reads `{workspace_root}/{slug}/agents/assessor.md` — and log a warning prompting `/discover --resume --workspace={slug}` to publish workspace agents.
+Launch the `{slug}-assessor` agent (published by onboarding Phase C Step 3 to the harness user-level agents dir — `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). If `{slug}-assessor` is not an available `subagent_type` in this session (not published, or published after the session started), fall back to `subagent_type: general-purpose` with the line `Read and behave as the agent defined at {workspace_root}/{slug}/agents/assessor.md, then:` placed right after the `workspace_root:` and `plugin_dir:` lines that start the prompt below (`{plugin_dir}/rules/workspace-agents.md` § 3) — and log a warning prompting `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` to publish workspace agents (they load in the next session). If `{workspace_root}/{slug}/agents/assessor.md` does not exist either, dispatch `general-purpose` without that line, and warn that the workspace assessor was never generated (generate it per `{plugin_dir}/rules/workspace-agents.md` § 5).
 
 **Tool**: `Agent`
 **subagent_type**: `{slug}-assessor` (substitute actual slug, e.g., `dal-assessor`)
 **description**: `"Cross-repo assessment — {feature-slug}"`
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 Assess cross-repo integration for feature "{feature_summary}".
 
 IMPLEMENTATION TASK STATUSES:
@@ -166,9 +169,12 @@ Run the servers against the **Phase 5 feature worktrees** (so the new code is wh
 
 **Step 6.5c — Start servers, wait for ready, then verify.** Start the mock (if `backend:"mock"`) and the frontend dev server as **background** Bash processes (`run_in_background: true`). Poll `base_url + ready_path` until it answers (cap ~60s); if it never comes up, skip to Step 6.5e with reason `app-failed-to-start` and include the last server log lines.
 
-Once up, dispatch the assessor in **browser-verification mode** (the `{slug}-assessor` already ran the static pass; this is a focused second dispatch with the live URLs — it has the chrome-devtools MCP tools available). Prompt skeleton:
+Once up, dispatch the assessor in **browser-verification mode** (the `{slug}-assessor` already ran the static pass; this is a focused second dispatch with the live URLs — it has the chrome-devtools MCP tools available). If `{slug}-assessor` is not an available `subagent_type` in this session (not published, or published after the session started), use the same `general-purpose` fallback as the first pass. Prompt skeleton:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are doing LIVE BROWSER verification for feature "{feature_summary}" using the chrome-devtools MCP tools (navigate_page, take_screenshot, evaluate_script, list_console_messages, list_network_requests, click, fill, etc.).
 
 The app is running:
@@ -207,13 +213,16 @@ Emit `agent_start`/`agent_end` for the browser-verification dispatch like any ot
 
 **If the assessor found cross-repo issues not caught by Phase 5.5** (static OR the Step 6.5 live verification), ask: "Should I dispatch fix-round agents to address these?"
 
-If yes, dispatch fixes via the **same `Agent` tool pattern as Phase 5** — one `Agent` call per repo that has fixes, all in a single assistant message so they run in parallel. Use the same generic implementer agents (`spring-boot-implementer`, `react-implementer`, `cdk-stack-implementer`, `mock-implementer`). **Include the requirement reference (FR-X / EC-X) from the assessor's fix assignment** in each fix prompt so the agent can map fixes back to requirements.
+If yes, dispatch fixes via the **same `Agent` tool pattern as Phase 5** — one `Agent` call per repo that has fixes, all in a single assistant message so they run in parallel. Use the implementer Phase 5 used for each repo (resolved per `dispatch-rules.md`, e.g. `spring-boot-implementer` or `{slug}-{type}-implementer`). If Phase 5 dispatched a repo's implementer as `general-purpose` with a `Read and behave as the agent defined at {workspace_root}/{slug}/agents/{type}-implementer.md, then:` line, put that line right after the two header lines of its fix prompt (`{plugin_dir}/rules/workspace-agents.md` § 3). **Include the requirement reference (FR-X / EC-X) from the assessor's fix assignment** in each fix prompt so the agent can map fixes back to requirements.
 
 Fixes must be applied to the existing feature worktrees from Phase 5 — never on main. If a worktree is missing (cleanup happened), recreate it with `Bash`: `cd {repo_path} && git worktree add ../{repo-name}-{feature-slug} feature/{feature-slug}`. If `--no-worktrees` was passed, apply fixes on the current branch of each repo.
 
 **Fix prompt template** (use for every fix dispatch):
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are applying fixes in the {tech-type} worktree at {worktree_path} (branch: feature/{feature-slug}). Work directly in this worktree — do NOT create a new worktree or switch branches.
 
 First read {worktree_path}/CLAUDE.md to confirm the repo's conventions.
@@ -239,7 +248,7 @@ Report: files modified (with what changed), test results, FR/EC coverage map (wh
 Do not touch any other feature or make any changes outside this fix list.
 ```
 
-Wait for all fix dispatches to complete. If there were critical cross-repo issues, re-run the assessor (same `Agent` call as the first pass) to verify the fixes.
+Wait for all fix dispatches to complete. If there were critical cross-repo issues, re-run the assessor (same `Agent` call as the first pass, `workspace_root:` / `plugin_dir:` lines included) to verify the fixes.
 
 **Update scratchpad**: Set Phase 6 Status to COMPLETED. Record score and fix rounds.
 

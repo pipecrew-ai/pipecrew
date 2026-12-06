@@ -18,7 +18,7 @@ The first positional token is the **subcommand** (defaults to `status` if omitte
 |---|---|---|
 | `status` (default) | Freshness (last change + who), behind/ahead of origin, unpushed commits, dirty tree, sync mode | no |
 | `pull` | `fetch` + `pull --rebase` to the team's latest; refuses over a dirty tree | local only (fast-forwards) |
-| `sync` | redact → regenerate `config.portable.json` → commit → rebase → publish per `sync_mode`; retries a previously-failed push | yes |
+| `sync` | tokenize + check `agents/` → redact → regenerate `config.portable.json` → commit → rebase → publish per `sync_mode`; retries a previously-failed push | yes |
 | `enable` | Turn memory on for an existing workspace: bootstrap the private repo (or attach a remote), set `config.workspace.memory`, do the first sync | yes |
 
 ---
@@ -29,7 +29,7 @@ The first positional token is the **subcommand** (defaults to `status` if omitte
 - This skill is a thin wrapper over `node {plugin_dir}/scripts/sync-memory.js`. The script is the engine — do not reimplement redaction, rebase, or PR routing here.
 - **Never weaken privacy.** A memory remote MUST be private (`visibility: private`). If a user passes a remote that resolves to a public repo, STOP and ask — never push.
 - **Never fail loudly on network.** `status` and `pull` are warn-only; a fetch failure reports "remote not reachable" and uses the local copy. Match the script's behavior — do not treat an offline machine as an error.
-- **Redaction is mandatory and lives in the script.** Every `sync`/`enable` path runs through `sync-memory.js`, which redacts before committing. Do not bypass it with a raw `git commit`.
+- **Redaction and the agent path check are mandatory and live in the script.** Every `sync`/`enable` path runs through `sync-memory.js`, which tokenizes and checks `agents/` and redacts before committing. Do not bypass it with a raw `git commit`.
 
 ### Step 1: Resolve workspace + subcommand
 
@@ -56,6 +56,12 @@ node {plugin_dir}/scripts/sync-memory.js pull {workspace_root}/{slug}
 ```
 Relay the freshness line. If the tree is dirty the script skips the pull (it won't clobber local edits) and says so — tell the user to `sync` their pending changes first, then pull.
 
+Then re-publish the agents so the published copies match `agents/`:
+```bash
+node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
+```
+It rewrites only the copies that differ and prints `unchanged:` for the rest. Relay its result. A published agent loads from the next session. For each `conflict:` line (exit 4, or exit 3 when a file was also skipped), show the target and ask before re-running with `--force`.
+
 ### Step 4 — `sync` (publish pending changes / retry a failed push)
 
 Use this when `status` shows unpushed commits or a dirty tree (e.g. an earlier automatic sync committed locally but the push failed offline), or when the user hand-edited a durable doc and wants it shared.
@@ -68,6 +74,7 @@ node {plugin_dir}/scripts/sync-memory.js {workspace_root}/{slug} \
 - Default `--message` to `"memory-sync: manual update"` if the user didn't supply one.
 - `--checkpoint=manual` labels any PR branch (`memory/manual-<sha>`).
 - The script picks commit-vs-PR from `sync_mode` + what changed; relay whether it pushed to `main` or opened a PR. If it reports a `gh pr create` failure, the branch is still pushed — tell the user to open the PR manually (give them the branch name).
+- If the script prints `WARN … not synced` lines for files in `agents/`, those files still hold a machine path. The sync left them unchanged and did not commit them; it committed everything else. Relay their `file:line` findings and the fix: replace each listed path by hand with the token `{workspace_root}` or `{plugin_dir}`, or with a repo-relative path, then re-run `sync`.
 
 ### Step 5 — `enable` (turn memory on for an existing workspace)
 
@@ -98,7 +105,7 @@ This is the standalone path so the user does **not** have to re-run `/discover` 
    node {plugin_dir}/scripts/sync-memory.js {workspace_root}/{slug} \
      --message "memory-sync: enable + first sync ({slug})" --checkpoint=enable
    ```
-   The first commit creates `main`, so it's a direct push regardless of `sync_mode`. Relay the result; on push failure, the commit is local — surface the warning and the fix (auth / create the remote), don't fail.
+   The first commit creates `main`, so it's a direct push regardless of `sync_mode`. Relay the result; on push failure, the commit is local — surface the warning and the fix (auth / create the remote), don't fail. Relay any `WARN … not synced` lines for `agents/` as in Step 4.
 
 ### Step 6: Report
 

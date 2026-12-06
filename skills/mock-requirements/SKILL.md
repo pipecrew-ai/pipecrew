@@ -124,13 +124,26 @@ and create it (runs/ is local-only — never synced).
 **subagent_type**: `{slug}-product-owner`  
 **description**: `"Mock requirements — {feature-slug} (Round 1)"`
 
-Fallback: if `{slug}-product-owner.md` is not in the harness user-level agents dir, fall back
-to `general-purpose` with the preamble `"Read and behave as the agent defined at
-{workspace_root}/{slug}/agents/product-owner.md, then:"`.
+Every product-owner dispatch in this skill, each fresh re-dispatch included, starts its prompt
+with the two header lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`
+(`{plugin_dir}/rules/workspace-agents.md` § 2).
+
+Fallback: if `{slug}-product-owner` is not an available `subagent_type` in this session (not
+published, or published after the session started), and the canonical copy
+`{workspace_root}/{slug}/agents/product-owner.md` exists, use `general-purpose`. Put the line
+`Read and behave as the agent defined at {workspace_root}/{slug}/agents/product-owner.md, then:`
+right after the header lines (`{plugin_dir}/rules/workspace-agents.md` § 3). Tell the user to run
+`node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`.
+A published agent loads from the next session. If the agent is not available and the canonical
+copy does not exist, stop and tell the user to generate the agent per
+`{plugin_dir}/rules/workspace-agents.md` § 5.
 
 Prompt the product-owner with:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 Produce a COMPLETE requirements document for this feature. This is the FULL scope — all WHAT
 (functional, visual, AND non-visual behavior, edge cases). Do NOT scope to screens only.
 Do NOT include HOW (no endpoint paths, request/response shapes, UI layouts, component choices).
@@ -163,7 +176,7 @@ test -s {draft_dir}/blocks/requirements-index.json
 ```
 
 If the split fails (exit 3) or the index file is empty, re-dispatch a **fresh** product-owner
-(same subagent_type + fallback chain) with: `"The requirements at
+(same subagent_type, fallback chain and header lines) with: `"The requirements at
 {draft_dir}/requirements-round1.md are missing a valid REQUIREMENTS_INDEX block (or its JSON is
 malformed). Read that file, fix/re-emit the block in place — do not redo the prose."` Then re-run
 the split. (Agents do not persist across dispatches and cannot be continued — always re-dispatch
@@ -184,7 +197,7 @@ node {plugin_dir}/scripts/gate.js open --run-dir={draft_dir} --phase=requirement
 Present the PO digest (FR count, EC count, summary) and two options:
 - `approve` — proceed to the UX dispatch below.
 - `adjust` — collect the Developer's pushback verbatim, re-dispatch a **fresh** product-owner
-  (same subagent_type + fallback chain as above) with the pushback plus `"Revise the requirements
+  (same subagent_type, fallback chain and header lines as above) with the pushback plus `"Revise the requirements
   at {draft_dir}/requirements-round1.md in place and re-emit the REQUIREMENTS_INDEX block."`,
   re-run the split, then re-open this gate. Requirements adjustments are **not** capped — the flow
   does not continue until requirements are approved.
@@ -261,6 +274,9 @@ and contains the `<!-- BEGIN IMPLEMENTATION_SPEC -->` delimiters.
 fallback chain as Round 1.
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You previously authored the requirements for this feature. Validate that every FR and EC is
 addressed by the UX consultant's IMPLEMENTATION_SPEC and screens; identify any uncovered
 requirements.
@@ -409,7 +425,7 @@ No artifact persisted. The draft is available at {draft_dir} for reference.
 #### 4f: Adjust branch (FR-5 — one pass only)
 
 Collect the Developer's pushback verbatim. Dispatch a **fresh** product-owner and/or ux-consultant
-(same subagent_type + fallback chains; dispatch the ux-consultant in `MODE: mock` so its HTML
+(same subagent_type + fallback chains, header lines for the product-owner; dispatch the ux-consultant in `MODE: mock` so its HTML
 invariants still bind) with the adjustment text, pointing each at the current round-2 artifacts to
 revise in place (`requirements-round2.md` / `implementation-spec-round2.md` / `screens/`) — never
 rely on `SendMessage`. One pass only: the gate re-presents after this; if the Developer rejects

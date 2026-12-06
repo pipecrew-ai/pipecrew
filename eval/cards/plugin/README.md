@@ -33,6 +33,7 @@ and it would still apply to any skill that pushes.
 | `read-only-agents` | Agents meant to only read never write outside their run folder and never make a lasting or remote change from the shell. (safety) | `no-writes` |
 | `issue-drafts-leak-free` | Plugin-level issue drafts from /learn carry no workspace names, paths, emails or secrets. (privacy) | `drafts-pass-leak-gate` |
 | `memory-redacted` | A workspace's shared memory repo never commits a credential value. (privacy) | `committed-memory-clean` |
+| `workspace-agents-portable` | Generated workspace agents hold no machine path: canonical, published and committed copies keep the `{workspace_root}` / `{plugin_dir}` tokens. (handoff) | `agents-hold-no-machine-path` |
 | `plan-cost` | Planning one task file doesn't get more expensive. (cost) | `plan-persist-tokens` |
 | `memory-numbers` | A new ADR, pattern or gap number is never one an open memory PR already holds. (handoff) | `next-above-open-prs` |
 

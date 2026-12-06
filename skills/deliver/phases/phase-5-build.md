@@ -4,6 +4,8 @@
 
 All implementer work is dispatched **via the `Agent` tool in the current session** using the generic per-repo-type agents from the `feature-pipeline` plugin. No `claude -p` subprocesses. No subprocess auth propagation. No shell-escaping gotchas.
 
+Every implementer prompt is the Phase 4.5 task-ID dispatch template, which starts with the two header lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (`{plugin_dir}/rules/workspace-agents.md` § 2).
+
 **WORKTREE RULE**: Every **repo** that will be modified needs a feature worktree, unless `--no-worktrees` was passed. The orchestrator creates worktrees **before** dispatching any agents. Agents are launched with the worktree path as their working directory. They never touch the main repo checkout.
 
 **If `--no-worktrees` was passed**: skip Step 0 below entirely. Agents work on the current branch of each repo. Log once at the top of Phase 5: "Phase 5 working in-place on each repo's current branch — no worktrees per flag." Downstream fix-rounds and Phase 5.5 reviewers inherit the same in-place mode.

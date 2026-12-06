@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
  * Layer 1 — every `{plugin_dir}/scripts/X.js` reference in agents/, skills/,
- * and docs/ points to a file that actually exists in scripts/.
+ * rules/, templates/ and docs/ points to a file that actually exists in scripts/.
  *
  * Why this matters: these references are dispatch-time contracts. The
- * orchestrator substitutes `{plugin_dir}` and runs `node {path}`. A typo
+ * caller resolves `{plugin_dir}` (generated workspace agents get it from the
+ * `plugin_dir:` dispatch line) and runs `node {path}`. A typo
  * in an agent prompt becomes a runtime failure deep in a `/deliver` run.
  * Catching it here turns it into a CI-time failure.
  */
@@ -15,7 +16,7 @@ const path = require('path');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(PLUGIN_ROOT, 'scripts');
-const SEARCH_DIRS = ['agents', 'skills', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
+const SEARCH_DIRS = ['agents', 'skills', 'rules', 'templates', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
 
 let passed = 0, failed = 0;
 function test(name, fn) {

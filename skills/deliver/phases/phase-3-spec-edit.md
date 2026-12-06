@@ -77,6 +77,9 @@ Build an ordered list of `(repo_key, absolute_repo_path, [file_targets])` tuples
 **prompt template**:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are applying contract (schema) changes for feature "{feature_summary}".
 
 AFFECTED CONTRACTS (in edit order — contracts that are referenced by other contracts come first):

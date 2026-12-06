@@ -147,7 +147,9 @@ const ALLOWLIST = [
   /^curl\s+(?:[^|;&]*\s)?-X\s+(GET|HEAD|OPTIONS)\s+(?:[^|;&]*\s)?(?:https?:\/\/)?(localhost|127\.0\.0\.1|::1|0\.0\.0\.0)\b/i,
   /^curl\s+(?:[^|;&]*\s)?(?:https?:\/\/)?(localhost|127\.0\.0\.1|::1|0\.0\.0\.0)\b/i,
   /^(dig|nslookup|host|ping(\s+-[cnW]\s+\d+)+|traceroute|tracepath|mtr\s+--report)\b/,
-  /^node\s+\S*\b(extract-block|extract-observability|validate-observability|validate-config|validate-checkpoints|validate-claude-md)\.js\b/,
+  // The script path may be quoted: plugin dirs can contain spaces (rules/workspace-agents.md).
+  // It must be the script itself: no node option (-e, --eval=…), nothing after the .js name.
+  /^node\s+(?:"(?!-)[^"]*[\\/]|'(?!-)[^']*[\\/]|(?![-"'])\S*[\\/])?(extract-block|extract-observability|validate-observability|validate-config|validate-checkpoints|validate-claude-md)\.js["']?(?:\s|$)/,
 ];
 
 // ── Pure classifier: command string → { allow, reason } ─────────────────────
@@ -158,6 +160,8 @@ function classifyCommand(cmd) {
   normalized = normalized.replace(/^(?:bash|sh|zsh)\s+-c\s+['"]?/, '');
 
   for (const p of EVASION_PATTERNS) if (p.re.test(normalized)) return { allow: false, reason: p.reason };
+  // `git -C <repo> <cmd>` is classified as `git <cmd>`. The repo path holds no shell syntax.
+  normalized = normalized.replace(/^git\s+-C\s+(?:"[^"$`\\]*"|'[^']*'|[^\s"'$`;&|<>()\\]+)\s+/i, 'git ');
   for (const p of BLOCKLIST) if (p.re.test(normalized)) return { allow: false, reason: p.reason };
   for (const p of ALLOWLIST) if (p.test(normalized)) return { allow: true, reason: null };
   return { allow: false, reason: 'command did not match the read-only allowlist' };

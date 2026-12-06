@@ -98,7 +98,7 @@ Three follow-ups so the troubleshooter has the full picture:
 Anything wrong in the extracted log_destinations table I should fix or remove?
 ```
 
-Apply the user's answers to the draft JSON. The user may also flag missing rows ("we have a Kafka consumer in `infra/kafka/` you didn't pick up") — add those manually, marking `source: "user-supplied"` for the `source` field so a future `/discover --refresh` doesn't try to drift-check them.
+Apply the user's answers to the draft JSON. The user may also flag missing rows ("we have a Kafka consumer in `infra/kafka/` you didn't pick up") — add those manually, marking `source: "user-supplied"` for the `source` field so a future `/discover --refresh-observability` doesn't try to drift-check them.
 
 **Step 3: Validate**
 

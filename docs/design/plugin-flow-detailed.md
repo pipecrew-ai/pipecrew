@@ -23,10 +23,10 @@ Every `/deliver` invocation gets its own dir. Same skeleton for every workspace.
 │       └── ADR-NNN-<slug>.md            ← one file per ADR
 ├── history/                             ← durable workspace history (not auto-loaded)
 │   └── learn-log.md                     ← appended by /learn
-├── agents/                              ← workspace-specific agents (published to ~/.claude/agents)
-│   ├── {slug}-product-owner.md
-│   ├── {slug}-assessor.md
-│   └── {slug}-troubleshooter.md
+├── agents/                              ← canonical copies (published as {slug}-{role}.md to ~/.claude/agents or ~/.cursor/agents)
+│   ├── product-owner.md
+│   ├── assessor.md
+│   └── troubleshooter.md
 ├── agent-memory/
 │   └── solution-architect/              ← rare architect-private notes (thin)
 └── runs/
@@ -294,21 +294,21 @@ The orchestrator never calls `claude -p`. All sub-agents launch via the `Agent` 
 
 ```
 TYPE_TO_AGENT (from phases/dispatch-rules.md):
-  api-service.spring-boot   → spring-boot-api-implementer
+  api-service.spring-boot   → spring-boot-implementer
   api-service.nestjs         → nestjs-implementer
   api-service.fastapi        → fastapi-implementer
   api-service.flask          → flask-implementer
   api-service.django         → django-implementer
   worker.python              → python-worker-implementer
-  frontend.react             → react-feature-implementer
+  frontend.react             → react-implementer
   frontend.nextjs            → nextjs-implementer
-  mock-server                → mock-endpoint-implementer
+  mock-server                → mock-implementer
   infrastructure.cdk         → cdk-stack-implementer
   infrastructure.terraform   → terraform-implementer
   contract                   → schema-implementer
 ```
 
-Workspace-specific agents resolve by slug-prefix: `{slug}-product-owner`, `{slug}-assessor`, `{slug}-troubleshooter`. Published to `~/.claude/agents/` by `/discover` Phase C Step 3. **Fallback** if not found: `general-purpose` with a preamble that reads the canonical copy at `{workspace_root}/{slug}/agents/{role}.md`. The UX consultant is **not** slug-prefixed — it dispatches the base `pipecrew:ux-consultant` directly.
+Workspace-specific agents resolve by slug-prefix: `{slug}-product-owner`, `{slug}-assessor`, `{slug}-troubleshooter`. Published to `{agents_dir}/{slug}-{role}.md` (`~/.claude/agents/` or `~/.cursor/agents/`) by `/discover` Phase C and `/join` (`workspace-agents.js publish`). Every dispatch of a workspace agent, and every implementer or reviewer dispatch, starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` on two lines (`{plugin_dir}/rules/workspace-agents.md` §2). **Fallback** if not found: `general-purpose` with a preamble that starts with the same two lines, then reads the canonical copy at `{workspace_root}/{slug}/agents/{role}.md`. The UX consultant is **not** slug-prefixed — it dispatches the base `pipecrew:ux-consultant` directly.
 
 ### Task file contract (Phase 4.5 → Phase 5)
 
@@ -318,7 +318,7 @@ Frontmatter schema:
 ```yaml
 ---
 id: {feature-slug}-{6char-suffix}
-agent: spring-boot-api-implementer
+agent: spring-boot-implementer
 repo: publisher-svc
 worktree: /abs/path/publisher-svc-bulk-upload
 spec_policy: api-first

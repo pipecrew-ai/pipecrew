@@ -7,6 +7,11 @@
  * same cross-repo knowledge. This script is the end-to-end sync called at the
  * learning checkpoints (/discover, /learn, /context-refresh, /deliver-if-changed):
  *
+ *   0. agents   — rewrite known machine paths in agents/*.md to the
+ *                 {workspace_root} / {plugin_dir} tokens (workspace-agents.js);
+ *                 a file that still holds a machine path is held back: left
+ *                 as it is, kept out of the commit, reported as WARN lines
+ *                 (MANDATORY).
  *   1. redact   — run redact-secrets.js over the committed-tracked text so no
  *                 credential value ever reaches git history (MANDATORY).
  *   2. portable — regenerate config.portable.json from the local config.json
@@ -100,14 +105,52 @@ if (git(['rev-parse', '--is-inside-work-tree']).status !== 0) {
 // Resolve sync mode: --sync-mode flag > config.workspace.memory.sync_mode > "commit".
 const syncMode = resolveSyncMode();
 
+// --- 0.5 agents/ must be machine-independent (MANDATORY, rules/workspace-agents.md) ---
+// Tokenize each agent. A file that still holds a machine path is held back: it is not
+// rewritten and stays out of the commit, so the rest of the memory still syncs.
+// Runs before redaction, whose long-token rule can rewrite a path segment.
+const heldBack = [];
+{
+  const agentsDir = path.join(wsDir, 'agents');
+  if (fs.existsSync(agentsDir)) {
+    const wa = require('./workspace-agents');
+    const opts = wa.wsOpts(wsDir);
+    for (const file of wa.agentFiles([agentsDir])) {
+      const rel = `agents/${path.basename(file)}`;
+      const before = fs.readFileSync(file, 'utf8');
+      const { text, count } = wa.tokenizeText(before, opts);
+      const leaks = wa.scanText(text, { kinds: ['machine-path', 'plugin-install-path'], knownPaths: opts.knownPaths });
+      if (leaks.length) {
+        heldBack.push(rel);
+        for (const f of leaks) warn(`${rel}:${f.line}: ${f.kind}: ${f.match}`);
+        continue;
+      }
+      if (count && text !== before) {
+        fs.writeFileSync(file, text);
+        console.log(`sync-memory: ${rel}: ${count} machine path(s) replaced with tokens`);
+      }
+    }
+    if (heldBack.length) {
+      warn(`not synced: ${heldBack.join(', ')} — replace the listed paths with {workspace_root}, {plugin_dir} or a repo-relative path, then sync again (rules/workspace-agents.md)`);
+    }
+  }
+}
+
 // --- 1. redact (MANDATORY) — never commit a credential value ---
 const redactScript = path.join(__dirname, 'redact-secrets.js');
 for (const sub of ['context', 'agents', 'history', 'testcases']) {
   const p = path.join(wsDir, sub);
   if (!fs.existsSync(p)) continue;
-  const r = spawnSync('node', [redactScript, p, '--quiet'], { encoding: 'utf8' });
-  if (r.status !== 0) { console.error(`sync-memory: redaction failed on ${sub}: ${r.stderr}`); process.exit(2); }
-  if (r.stdout) process.stdout.write(r.stdout);
+  // Held-back agents are not committed and stay as they are: redact the other entries one by one.
+  const targets = sub === 'agents' && heldBack.length
+    ? fs.readdirSync(p).filter((f) => !heldBack.includes(`agents/${f}`)).map((f) => path.join(p, f))
+    : [p];
+  for (const t of targets) {
+    const r = spawnSync('node', [redactScript, t, '--quiet'], { encoding: 'utf8' });
+    if (r.status !== 0) { console.error(`sync-memory: redaction failed on ${sub}: ${r.stderr}`); process.exit(2); }
+    // A per-file run prints its summary only when it redacted something.
+    if (r.stdout && (t === p || !/ redacted 0 /.test(r.stdout))) process.stdout.write(r.stdout);
+  }
 }
 
 // --- 1.5 backfill repo_url from git remotes (owner-side, best-effort) ---
@@ -152,6 +195,8 @@ if (fs.existsSync(giPath)) {
 const toStage = ALLOW.filter((rel) => fs.existsSync(path.join(wsDir, rel)));
 // `-A` scoped to each pathspec so deletions within the durable dirs are captured too.
 if (toStage.length) git(['add', '-A', '--', ...toStage]);
+// A held-back agent stays out of the commit, also when it was staged before.
+if (heldBack.length) git(['reset', '-q', '--', ...heldBack]);
 const staged = git(['diff', '--cached', '--name-only']).stdout.trim();
 if (!staged) { console.log('sync-memory: nothing changed — no commit'); process.exit(0); }
 
@@ -171,6 +216,22 @@ console.log(`sync-memory: committed — ${message}`);
 
 if (NO_PUSH) { console.log('sync-memory: --no-push, leaving commit local'); process.exit(0); }
 if (!hasRemote) { warn('no remote configured — commit left local (set a private remote at bootstrap)'); process.exit(0); }
+
+// Held-back agents/ changes are still in the tree: set them aside so the rebase and the
+// PR path's `reset --hard` run on a clean tree, and put them back on every exit below.
+let stashed = false;
+if (heldBack.length && git(['status', '--porcelain', '--', ...heldBack]).stdout.trim()) {
+  const s = git(['stash', 'push', '--include-untracked', '-q', '-m', 'pipecrew: held-back agents', '--', ...heldBack]);
+  if (s.status !== 0) { warn(`could not set the held-back agents/ files aside (${s.stderr.trim()}) — commit is local; fix them, then sync again`); process.exit(0); }
+  stashed = true;
+}
+function done() {
+  if (stashed) {
+    const pop = git(['stash', 'pop', '-q']);
+    if (pop.status !== 0) warn(`the held-back agents/ files are in the git stash (${pop.stderr.trim()}) — run: git -C "${wsDir}" stash pop`);
+  }
+  process.exit(0);
+}
 
 // --- 4. rebase the fresh commit onto the team's latest (tree is clean now) ---
 let rebaseConflict = false;
@@ -199,12 +260,12 @@ if (usePR) {
   const sha = (git(['rev-parse', '--short', 'HEAD']).stdout || 'wip').trim(); // suffix from the commit (no Date.now)
   const prBranch = `memory/${safeCp}-${sha}`;
   const co = git(['checkout', '-b', prBranch]);
-  if (co.status !== 0) { warn(`could not create branch ${prBranch} (${co.stderr.trim()}) — commit is on ${branch} locally`); process.exit(0); }
+  if (co.status !== 0) { warn(`could not create branch ${prBranch} (${co.stderr.trim()}) — commit is on ${branch} locally`); done(); }
   const pushB = git(['push', '-u', 'origin', prBranch]);
   if (pushB.status !== 0) {
     warn(`push of ${prBranch} failed (${pushB.stderr.trim()}) — branch is local; resolve auth and re-run`);
     git(['checkout', branch]);
-    process.exit(0);
+    done();
   }
   const clashNote = numberCollisionNote();
   const gh = spawnSync('gh', ['pr', 'create', '--base', branch, '--head', prBranch,
@@ -220,17 +281,17 @@ if (usePR) {
   const restoreCo = git(['checkout', branch]);
   if (restoreCo.status !== 0) {
     warn(`could not restore to ${branch} after PR push — HEAD is still on ${prBranch}; run 'git checkout ${branch}' manually`);
-    process.exit(0);
+    done();
   }
   git(['reset', '--hard', `origin/${branch}`]);
-  process.exit(0);
+  done();
 }
 
 // --- 5b. direct-commit path ---
 const p = git(['push', 'origin', branch]);
-if (p.status !== 0) { warn(`push failed (${p.stderr.trim()}) — commit is local; resolve auth/divergence and re-run`); process.exit(0); }
+if (p.status !== 0) { warn(`push failed (${p.stderr.trim()}) — commit is local; resolve auth/divergence and re-run`); done(); }
 console.log(`sync-memory: pushed ${branch} -> origin`);
-process.exit(0);
+done();
 
 // ===================== helpers =====================
 
@@ -339,8 +400,9 @@ function longestCommonDir(paths) {
 }
 
 // `pull` subcommand: read the team's latest memory at run pre-flight. Warn-only —
-// never blocks the run. Refuses if there are local uncommitted changes that a
-// rebase could clobber (leaves them for the next sync to publish).
+// never blocks the run. Refuses if tracked files have uncommitted changes that a
+// rebase could clobber (leaves them for the next sync to publish). Untracked files
+// (e.g. a held-back new agent) do not block it: git refuses to overwrite them.
 function pullCmd(dir) {
   if (!dir || !fs.existsSync(dir)) { console.error('Usage: sync-memory.js pull <workspace-dir>'); return 2; }
   const g = (args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
@@ -355,7 +417,7 @@ function pullCmd(dir) {
     return 0;
   }
   if (g(['rev-parse', '--verify', `origin/${br}`]).status !== 0) return 0; // nothing remote yet
-  const dirty = g(['status', '--porcelain']).stdout.trim().length > 0;
+  const dirty = g(['status', '--porcelain', '--untracked-files=no']).stdout.trim().length > 0;
   if (dirty) {
     console.error('sync-memory: WARN local memory has uncommitted changes — skipping pre-flight pull (next sync will reconcile)');
     return 0;

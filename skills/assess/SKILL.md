@@ -52,11 +52,16 @@ Assess anyway? (yes / no)
 ### Step 4: Dispatch the assessor
 
 **Tool**: `Agent`
-**subagent_type**: `dal-assessor` (or `{workspace}-assessor` if a workspace-specific one exists at `{workspace_root}/{slug}/agents/assessor.md`)
+**subagent_type**: `{slug}-assessor` if it is an available `subagent_type` in this session. If `{slug}-assessor` is not an available `subagent_type` in this session (not published, or published after the session started), and the canonical copy `{workspace_root}/{slug}/agents/assessor.md` exists, `general-purpose` with the fallback line in the prompt (`{plugin_dir}/rules/workspace-agents.md` § 3). Tell the user to run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`. A published agent loads from the next session. Otherwise, stop and tell the user to generate the agent per `{plugin_dir}/rules/workspace-agents.md` § 5.
 **description**: `"Cross-repo assessment — {branch}"`
-**prompt**:
+**prompt** (starts with the two header lines, `{plugin_dir}/rules/workspace-agents.md` § 2):
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+{if general-purpose fallback:}
+Read and behave as the agent defined at {workspace_root}/{slug}/agents/assessor.md, then:
+
 Assess the feature on branch '{branch}' across these repos:
 
 {for each repo with the branch:}
@@ -95,7 +100,7 @@ Run this when the branch set includes a repo with `role: "frontend"` (frontend i
    - missing → inform the user, ask to install (`node {plugin_dir}/scripts/ensure-mcp.js install --name=chrome-devtools --cmd="npx -y chrome-devtools-mcp@latest" --scope=local`). The install needs a Claude Code restart to load — tell the user and let them choose: continue without browser verification this run (re-run `/assess --branch={branch} --browser-verify` after restarting), or restart now and re-run. Do not install silently.
    - `cli_available:false` → skip with a one-line note.
 2. **Run the app**: read an optional `config.workspace.frontend_verify` block (frontend_cmd / base_url / backend=mock|backend / mock_cmd / ready_path / routes); else infer the frontend `dev` command + the mock `start` command from each repo's `package.json` / `CLAUDE.md`. Start them as background processes against the branch's checkouts and poll `base_url` until ready (cap ~60s). If the run command can't be determined or the app won't start, skip with a recorded reason.
-3. **Dispatch the assessor in browser-verification mode** with the live `Frontend:`/`Backend:` URLs and an FR→use-case list — it uses the chrome-devtools MCP tools (`navigate_page`, `click`, `fill`, `take_screenshot`, `list_console_messages`, `list_network_requests`) to exercise each use-case, asserting no error-level console messages and that each action's network call hits the right path with the spec-shaped body and the expected status (a happy-path 4xx/5xx is a CRITICAL gap).
+3. **Dispatch the assessor in browser-verification mode** (same `subagent_type` and prompt start as Step 4) with the live `Frontend:`/`Backend:` URLs and an FR→use-case list — it uses the chrome-devtools MCP tools (`navigate_page`, `click`, `fill`, `take_screenshot`, `list_console_messages`, `list_network_requests`) to exercise each use-case, asserting no error-level console messages and that each action's network call hits the right path with the spec-shaped body and the expected status (a happy-path 4xx/5xx is a CRITICAL gap).
 4. **Tear down** the servers you started. Fold the verdict (`VERIFIED` / `ISSUES-FOUND` / `COULD-NOT-VERIFY`) into the final report; `ISSUES-FOUND` with a happy-path 4xx/5xx or white-screen means the score cannot be PASS.
 
 ### Step 5: Present the report

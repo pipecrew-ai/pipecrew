@@ -72,9 +72,12 @@ node {plugin_dir}/scripts/write-review-diff.js --worktree={repo_path} --base={ba
 **Tool**: `Agent`
 **subagent_type**: `{reviewer-agent}`
 **description**: `"Review — {repo-name} — {branch}"`
-**prompt**:
+**prompt** (starts with the two header lines, `{plugin_dir}/rules/workspace-agents.md` § 2; in repo-path mode, with no workspace resolved, omit the `workspace_root:` line):
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are reviewing code in the repo at {repo_path}, branch {branch}.
 Diff base: {base_branch}.
 

@@ -89,9 +89,14 @@ const fwd = (p) => p.replace(/\\/g, '/');
 function blockBegin(slug, dir) { return `<!-- pipecrew:workspace ${slug} dir="${fwd(dir)}" -->`; }
 function blockEnd(slug) { return `<!-- /pipecrew:workspace ${slug} -->`; }
 
-/** Render one workspace's block: absolute pointers + concrete agent names. */
+/**
+ * Render one workspace's block: absolute pointers + concrete agent names + the dispatch
+ * lines (rules/workspace-agents.md). The plugin dir stays a pointer: a path written here
+ * would go stale at the next plugin upgrade.
+ */
 function renderBlock(slug, workspaceDir) {
   const d = fwd(workspaceDir);
+  const root = fwd(path.dirname(workspaceDir));
   return [
     blockBegin(slug, d),
     `### ${slug}`,
@@ -99,6 +104,7 @@ function renderBlock(slug, workspaceDir) {
     `- Workspace agents: \`${slug}-product-owner\` · \`${slug}-assessor\` · \`${slug}-troubleshooter\``,
     `- Runs: \`${d}/runs/\` · institutional memory: \`${d}/history/\``,
     `- Before editing any repo: read that repo's own \`AGENTS.md\` (else \`CLAUDE.md\`) and follow its pre-edit rules (required reading, declarations). Small and one-line edits are not exempt.`,
+    `- Dispatching a \`${slug}-*\` agent, or any implementer or reviewer: start the prompt with \`workspace_root: ${root}\` and \`plugin_dir: <PipeCrew plugin dir>\` (Claude Code: the \`installPath\` of \`pipecrew@pipecrew\` in \`~/.claude/plugins/installed_plugins.json\`; leave the line out if you cannot find it). If \`${slug}-<role>\` is not an available \`subagent_type\` in this session and \`${d}/agents/<role>.md\` exists, dispatch \`general-purpose\` with a third line: \`Read and behave as the agent defined at ${d}/agents/<role>.md, then:\`, and tell the user to run \`node <PipeCrew plugin dir>/scripts/workspace-agents.js publish --workspace-dir=${d}\` (the agent loads from the next session).`,
     blockEnd(slug),
   ].join('\n');
 }

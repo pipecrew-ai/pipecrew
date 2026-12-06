@@ -51,6 +51,7 @@ for (const [label, text, kind] of [
   ['backslashes after a token', 'node {plugin_dir}\\scripts\\extract-block.js', 'backslash-path'],
   ['unfilled placeholder', 'name: {{WORKSPACE_SLUG}}-assessor', 'unfilled-placeholder'],
   ['leftover {slug} token', 'Read {workspace_root}/{slug}/context/platform.md', 'slug-token'],
+  ['leftover {slug} in an agent name', 'Publish to ~/.claude/agents/{slug}-assessor.md', 'slug-token'],
 ]) {
   test(`scan flags: ${label}`, () => assert(kinds(text).includes(kind), `kinds: ${kinds(text)}`));
 }
@@ -68,6 +69,9 @@ for (const [label, text] of [
   ['root-level routes', 'GET /Users/{id}, /Users/.search, /home/settings, /home/:section and /Users/42/groups'],
   ['routes inside a path', 'import feed from "@/home/feed/latest"; see app/(home)/home/feed/page.tsx'],
   ['server paths', 'cat /etc/acme/config.json /srv/acme/context/x.md /var/log/acme/app.log'],
+  ['route parameters named slug', 'GET /api/articles/{slug} and @router.get("/products/{slug}")'],
+  ['a repo dir named plugins/cache', 'Cache adapters live in `src/plugins/cache/redis.ts`.'],
+  ['regex escapes before a colon', String.raw`Times match ^\d\d:\d\d$ and \w:\s`],
 ]) {
   test(`scan allows: ${label}`, () => eq(kinds(text).join(','), ''));
 }
@@ -174,6 +178,26 @@ test('another machine\'s workspace path is rewritten only when the file exists h
   eq(tok('cat /home/bob/pc/acme/context/platform.md', o), 'cat {workspace_root}/acme/context/platform.md');
   const repo = 'cat /home/bob/work/acme/mocks/handlers.ts';
   eq(tok(repo, o), repo);
+});
+test('a confirmed root brings its optional files along', () => {
+  const ws = path.join(dir('confirmed'), 'acme');
+  put(path.join(ws, 'context', 'platform.md'), 'x');
+  eq(tok('Read /home/bob/pc/acme/context/platform.md and /home/bob/pc/acme/context/audit-findings.md (if present); not /home/bob/work/acme/mocks/h.ts', { slug: 'acme', workspaceDir: ws }),
+    'Read {workspace_root}/acme/context/platform.md and {workspace_root}/acme/context/audit-findings.md (if present); not /home/bob/work/acme/mocks/h.ts');
+});
+test('punctuation after a plugin version or a dir is kept', () => {
+  eq(tok('(plugin at ~/.claude/plugins/cache/pipecrew/pipecrew/1.2.3) and [p](~/.claude/plugins/cache/pipecrew/pipecrew/1.2.3), then reload. Installed at ~/.claude/plugins/cache/pipecrew/pipecrew/9.9.9.'),
+    '(plugin at {plugin_dir}) and [p]({plugin_dir}), then reload. Installed at {plugin_dir}.');
+});
+test('this machine\'s dir in Git Bash or WSL form, or before a period', () => {
+  const o = { slug: 'acme', workspaceDirs: ['C:/Users/Jane Doe/ws/acme'] };
+  eq(tok('Read /c/Users/Jane Doe/ws/acme/context/p.md and /mnt/c/Users/Jane Doe/ws/acme/config.json. It lives at C:/Users/Jane Doe/ws/acme.', o),
+    'Read {workspace_root}/acme/context/p.md and {workspace_root}/acme/config.json. It lives at {workspace_root}/acme.');
+});
+test('scan reports a UNC repo path in either slash style', () => {
+  const known = ['\\\\wsl.localhost\\Ubuntu\\home\\jane\\code\\acme-api'];
+  const t = 'cd \\\\wsl.localhost\\Ubuntu\\home\\jane\\code\\acme-api\\tests\nopen //wsl.localhost/Ubuntu/home/jane/code/acme-api/README.md\nnot //wsl.localhost/Ubuntu/home/jane/code/acme-api-v2';
+  eq(wa.scanText(t, { knownPaths: known }).map((f) => `${f.line}:${f.kind}`).join(','), '1:machine-path,2:machine-path');
 });
 test('a server path is never taken for a workspace root', () => {
   for (const t of ['cat /etc/acme/config.json', 'ls /srv/acme/context/', 'tail /var/log/acme/history/x.log']) eq(tok(t, { slug: 'acme' }), t);
@@ -322,6 +346,7 @@ test('sync-memory: tokenizes agents/, holds back a leftover machine path, commit
   assert(synced.includes('`{workspace_root}/acme/context/platform.md`'), 'agent not tokenized');
   assert(!synced.includes(token) && synced.includes('[REDACTED-'), 'synced agent not redacted: ' + synced);
   eq(fs.readFileSync(g, 'utf8'), leaky, 'held-back file was rewritten');
+  assert(!/agents\/(?:assessor|product-owner)\.md:\d+/.test(r.stderr), 'clean agents warned: ' + r.stderr);
   const wholeDirs = ['context', 'history', 'testcases'].filter(d => fs.existsSync(path.join(ws, d))).length;
   eq((r.stdout.match(/ redacted 0 /g) || []).length, wholeDirs, 'per-file runs print empty summaries: ' + r.stdout);
   const tracked = git(ws, 'ls-files');
@@ -349,6 +374,45 @@ test('sync-memory: a held-back change survives the rebase onto the remote and is
   eq(git(ws, 'stash', 'list').trim(), '', 'stash left behind');
   eq(git(remote, 'show', 'main:context/platform.md'), '# platform v2\n');
   assert(git(remote, 'show', 'main:agents/assessor.md').includes('{workspace_root}'), 'held-back change was pushed');
+});
+
+test('sync-memory: commits a file with a backslash path, with a warning that publish refuses it', () => {
+  const ws = memoryRepo(dir('sync-warn'));
+  put(path.join(ws, 'agents', 'troubleshooter.md'), agent('acme-troubleshooter', 'node "{plugin_dir}\\scripts\\extract-block.js" x'));
+  const r = sync(ws, '--no-push');
+  eq(r.status, 0, r.stdout + r.stderr);
+  assert(/WARN agents\/troubleshooter\.md:\d+: backslash-path: .*publish refuses this file/.test(r.stderr), r.stderr);
+  assert(git(ws, 'ls-files').includes('agents/troubleshooter.md'), 'file not committed');
+});
+
+test('sync-memory pull: fast-forwards around a held-back agent, refuses when the pull touches it', () => {
+  const root = dir('pull-heldback');
+  const remote = path.join(root, 'remote.git');
+  git(root, 'init', '-q', '--bare', remote);
+  const ws = memoryRepo(root);
+  git(ws, 'remote', 'add', 'origin', remote);
+  const a = put(path.join(ws, 'agents', 'assessor.md'), agent('acme-assessor', 'Read `{workspace_root}/acme/context/platform.md`.'));
+  put(path.join(ws, 'context', 'platform.md'), '# v1\n');
+  eq(sync(ws).status, 0);
+  const mate = path.join(root, 'mate');
+  git(root, 'clone', '-q', '-c', 'core.autocrlf=false', '-b', 'main', remote, mate);
+  for (const [k, v] of [['user.name', 'mate'], ['user.email', 'mate@example.invalid'], ['commit.gpgsign', 'false']]) git(mate, 'config', k, v);
+  const push = (file, text, msg) => { fs.writeFileSync(path.join(mate, file), text); git(mate, 'commit', '-q', '-am', msg); git(mate, 'push', '-q', 'origin', 'HEAD:main'); };
+  push('context/platform.md', '# v2\n', 'v2');
+  const leaky = agent('acme-assessor', 'cd C:/repos/x/src');
+  fs.writeFileSync(a, leaky);
+  assert(/not synced: agents\/assessor\.md/.test(sync(ws).stderr), 'agent not held back');
+  const pull = () => spawnSync(process.execPath, [SYNC, 'pull', ws], { encoding: 'utf8' });
+  const p1 = pull();
+  eq(p1.status, 0, p1.stderr);
+  assert(/pulled latest workspace memory .*left as is: agents\/assessor\.md/.test(p1.stdout), p1.stdout + p1.stderr);
+  eq(fs.readFileSync(path.join(ws, 'context', 'platform.md'), 'utf8'), '# v2\n');
+  eq(fs.readFileSync(a, 'utf8'), leaky, 'held-back change lost');
+  push('agents/assessor.md', agent('acme-assessor', 'Teammate edit.'), 'agent');
+  const p2 = pull();
+  eq(p2.status, 0, p2.stderr);
+  assert(/cannot pull past the held-back agents\/assessor\.md/.test(p2.stderr), p2.stdout + p2.stderr);
+  eq(fs.readFileSync(a, 'utf8'), leaky, 'held-back change overwritten');
 });
 
 // ── shipped templates ────────────────────────────────────────────────

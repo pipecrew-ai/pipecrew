@@ -125,7 +125,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
     Store the derived phase plan in the scratchpad's Architecture Flags section. Log: "Auto-detected phases: {list}. Skipped: {list with reasons}."
 
 3. **Pre-flight check** — verify all repo paths from the config exist on disk. Report missing repos and stop.
-3.5. **Pull shared memory** (only if `config.workspace.memory.enabled`) — read the team's latest workspace knowledge before planning: `node {plugin_dir}/scripts/sync-memory.js pull {workspace_root}/{slug}`. Warn-only: a dirty tree or fetch failure skips the pull (the run uses the local copy) and never blocks `/deliver`. Skip silently when memory is off.
+3.5. **Pull shared memory** (only if `config.workspace.memory.enabled`) — read the team's latest workspace knowledge before planning: `node {plugin_dir}/scripts/sync-memory.js pull {workspace_root}/{slug}`. Warn-only: a dirty tree or fetch failure skips the pull (the run uses the local copy) and never blocks `/deliver`. Skip silently when memory is off. If the pull reports `you were N commits behind`, re-run the Workspace agents row of pre-flight Step 1.6 (`publish --dry-run`) and print its warnings.
 4. **Per-run isolation.** Each feature run has its own directory under the workspace:
    ```
    {workspace_root}/{slug}/runs/deliver/

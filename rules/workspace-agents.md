@@ -57,9 +57,9 @@ Who runs it:
 
 - `/discover` Phase C runs `check`, then `publish`.
 - `/discover` incremental mode runs `tokenize`, then `publish`.
-- `/join` and `/memory-sync pull` run `publish`.
+- `/join` and `/memory-sync pull` run `publish` and `node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/config.json`, which writes the dispatch lines into the root `AGENTS.md`.
 - `/deliver` pre-flight runs `publish --dry-run`.
-- `scripts/sync-memory.js` tokenizes and checks `agents/` before every commit. A file that still holds a machine path is held back: the sync leaves it unchanged, prints its findings as `WARN … not synced` lines and commits everything else. Fix the listed lines, then sync again.
+- `scripts/sync-memory.js` tokenizes and checks `agents/` before every commit. A file that still holds a machine path is held back: the sync leaves it unchanged, prints its findings as `WARN … not synced` lines and commits everything else. Fix the listed lines, then sync again. Other findings are committed with a `WARN` line: `publish` refuses that file until they are fixed. A later `sync-memory.js pull` fast-forwards around held-back files unless the pull changes one of them.
 
 ## 5. Generating an agent
 

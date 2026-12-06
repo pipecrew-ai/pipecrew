@@ -18,8 +18,8 @@
  *   tokenize <file|dir>... [--workspace-dir=<ws>] [--plugin-dir=<dir>] [--dry-run]
  *       Rewrite known machine paths back to tokens, in place, with / separators:
  *         this machine's workspace dir, and another machine's
- *         <home, drive or mount>/<slug>/{context/,config.json,agents/,...} whose
- *         file exists in <ws>                                    -> {workspace_root}/<slug>/...
+ *         <home, drive or mount>/<slug>/{context/,config.json,agents/,...} once
+ *         one of that root's files exists in <ws>                -> {workspace_root}/<slug>/...
  *         this plugin's dir, any .../plugins/cache/pipecrew/pipecrew/<version>,
  *         .../plugins/marketplaces/pipecrew, and any dir whose scripts/ or
  *         templates/ file exists in this plugin                  -> {plugin_dir}
@@ -54,8 +54,8 @@ const WS_ENTRIES = 'context[\\\\/]|config(?:\\.portable)?\\.json|config\\.local\
 
 // A path starts at a drive letter, ~/, or a slash, right after a delimiter.
 const LEAD = '(?<![^\\s`\'"(\\[<=,;|*])';
-// A dir ends at a separator, the end of the line, or a delimiter.
-const AFTER_DIR = '(?=[\\\\/]|$|[\\s`\'")\\]>,;|])';
+// A dir ends at a separator, the end of the line, a delimiter, or sentence punctuation.
+const AFTER_DIR = '(?=[\\\\/]|$|[\\s`\'")\\]>,;|]|[.:!?](?:\\s|$))';
 // One separator: a slash, a backslash, or a JSON-escaped backslash pair.
 const SEP = '(?:\\\\\\\\|[\\\\/])';
 // The rest of a path after a rewritten dir: segments joined by the dir's own last separator (`rsep`).
@@ -76,8 +76,8 @@ const MACHINE_ROOT = '(?:' + DRIVE_ROOT + '|' + LEAD
   + '(?:~|\\/(?:home|Users)\\/[^\\s\\\\/`\'"{},;]+|\\/root|\\/mnt\\/[A-Za-z]|\\/[A-Za-z])(?=[\\\\/])' + MID + ')';
 
 const SCAN_RULES = [
-  // Drive-letter path, also JSON-escaped (C:\\Users).
-  { kind: 'machine-path', re: /(?<![A-Za-z0-9_])[A-Za-z]:(?:\\\\|[\\/])(?=[^\s\\/])/g },
+  // Drive-letter path, also JSON-escaped (C:\\Users); a regex escape such as \d:\d is not one.
+  { kind: 'machine-path', re: /(?<![A-Za-z0-9_\\])[A-Za-z]:(?:\\\\|[\\/])(?=[^\s\\/])/g },
   // Home dir of a user, only right after a delimiter: C:/Users/… (reported once, above) and
   // app/(home)/home/… do not match; route shapes such as /Users/{id}, /home/settings and /Users/42/… pass.
   { kind: 'machine-path', re: /(?<![^\s`'"(\[<=,;|*])\/(?:home|Users|root)\/(?!\d+\/)[\w.-]+\/(?=[^\s/])/g },
@@ -85,11 +85,13 @@ const SCAN_RULES = [
   { kind: 'machine-path', re: /(?<![\w.~:-])\/(?:mnt\/[A-Za-z]\/(?=[^\s/])|[A-Za-z]\/(?:Users|home)\/)/g },
   // Home-relative path into a non-dot dir (~/work/…); ~/.claude/… and other dot dirs pass.
   { kind: 'machine-path', re: /(?<![^\s`'"(\[<=,;|*])(?:~|\$HOME|\$\{HOME\}|%USERPROFILE%)[\\/](?=[\w-])/g },
-  { kind: 'plugin-install-path', re: /plugins(?:\\\\|[\\/])(?:cache|marketplaces)(?:\\\\|[\\/])/g },
+  // A harness install (.claude/plugins/cache/…); a repo's src/plugins/cache/ is not one.
+  { kind: 'plugin-install-path', re: /\.[\w-]+(?:\\\\|[\\/])plugins(?:\\\\|[\\/])(?:cache|marketplaces)(?:\\\\|[\\/])/g },
   // Backslash separators after a token do not resolve on macOS or Linux.
   { kind: 'backslash-path', re: /\{(?:workspace_root|plugin_dir)\}[\w.\/-]*\\[\w-][\w.-]+[\\/.]/g },
   { kind: 'unfilled-placeholder', re: /\{\{[A-Z][A-Z0-9_]*\}\}/g },
-  { kind: 'slug-token', re: /\{slug\}/g },
+  // A leftover {slug}; a route parameter (/articles/{slug}) is not one, an agent name ({slug}-assessor) is.
+  { kind: 'slug-token', re: /(?<![\w-]\/)\{slug\}|\{slug\}(?=-[a-z])/g },
 ];
 
 function norm(p) {
@@ -104,20 +106,26 @@ function escapeRe(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-// Regex source matching an absolute dir in any slash style; its last separator is captured as `rsep`.
-// Null for a dir with fewer than two segments below its root.
+// Regex source matching an absolute dir in any slash style, a drive path also in its Git Bash and
+// WSL forms; its last separator is captured as `rsep`. Null for a dir with fewer than two segments below its root.
 function dirSource(dir) {
   const segs = norm(dir).split('/');
   if (segs.length < 3) return null;
-  const last = escapeRe(segs.pop());
-  return segs.map(escapeRe).join(SEP) + '(?<rsep>' + SEP + ')' + last;
+  const parts = segs.map(escapeRe);
+  const drive = /^([A-Za-z]):$/.exec(segs[0]);
+  if (drive) parts[0] = `(?:${drive[1]}:|/(?:mnt/)?${drive[1]})`;
+  const last = parts.pop();
+  return parts.join(SEP) + '(?<rsep>' + SEP + ')' + last;
 }
 
 // Regex source for a known absolute dir in any slash style; a drive path also in its Git Bash
-// and WSL forms (/c/…, /mnt/c/…). Null for a relative or shallow path.
+// and WSL forms (/c/…, /mnt/c/…), a UNC path (\\host\share\…) in either slash style. Null for a relative or shallow path.
 function knownSource(dir) {
   const segs = norm(dir).split('/');
   const drive = /^([A-Za-z]):$/.exec(segs[0]);
+  if (segs[0] === '' && segs[1] === '' && segs.length > 4 && segs.slice(2).every(Boolean)) {
+    return SEP + SEP + segs.slice(2).map(escapeRe).join(SEP);
+  }
   if (segs.length < 3 || (segs[0] !== '' && !drive) || segs.slice(1).some((s) => !s)) return null;
   const rest = segs.slice(1).map(escapeRe).join(SEP);
   return (drive ? `(?:${drive[1]}:${SEP}|/(?:mnt/)?${drive[1]}/)` : SEP) + rest;
@@ -178,7 +186,7 @@ function scanText(text, { kinds, knownPaths = [] } = {}) {
 /**
  * Rewrite known machine paths to tokens.
  * opts: { slug, workspaceDir, workspaceDirs: [abs], pluginDirs: [abs], pluginRoot }
- * With workspaceDir, another machine's workspace path is rewritten only when its file exists there.
+ * With workspaceDir, another machine's workspace root is rewritten only once one of its files exists there.
  * Returns { text, count }.
  */
 function tokenizeText(text, opts = {}) {
@@ -209,16 +217,24 @@ function tokenizeText(text, opts = {}) {
 
   // 2. Any machine's pipecrew plugin install: cache (version-pinned) or marketplace clone.
   const PLUGIN_TAIL = '(?<rsep>' + SEP + ')plugins' + SEP + '(?:cache' + SEP + 'pipecrew' + SEP + 'pipecrew' + SEP
-    + '[^\\\\/\\s`\'"]+|marketplaces' + SEP + 'pipecrew)' + AFTER_DIR + TAIL;
+    + '[\\w.+-]*[\\w+]|marketplaces' + SEP + 'pipecrew)' + AFTER_DIR + TAIL;
   sub(new RegExp(ANY_ROOT + PLUGIN_TAIL, 'gm'), (...a) => '{plugin_dir}' + tailOf(a));
 
   // 3. Another machine's workspace root under a machine root, recognized by /<slug>/<workspace entry>.
-  //    A repo can share the slug's name, so with a known workspace dir the file must exist there.
+  //    A repo can share the slug's name, so with a known workspace dir a root is confirmed once one
+  //    of its paths names a file that exists there; its other paths (optional files too) follow it.
   if (slug) {
     const WS_TAIL = '(?<rsep>' + SEP + ')' + escapeRe(slug) + '(?=' + SEP + '(?:' + WS_ENTRIES + '))' + TAIL;
-    sub(new RegExp(MACHINE_ROOT + WS_TAIL, 'gm'), (...a) => {
-      const tail = tailOf(a);
-      if (opts.workspaceDir && !fs.existsSync(path.join(opts.workspaceDir, tail))) return a[0];
+    const re = new RegExp(MACHINE_ROOT + WS_TAIL, 'gm');
+    const rootOf = (m, g) => norm(m.slice(0, m.length - g.rsep.length - slug.length - g.tail.length)).toLowerCase();
+    const confirmed = new Set();
+    for (const m of opts.workspaceDir ? text.matchAll(re) : []) {
+      if (fs.existsSync(path.join(opts.workspaceDir, normTail(m.groups.tail)))) confirmed.add(rootOf(m[0], m.groups));
+    }
+    sub(re, (...a) => {
+      const g = a[a.length - 1];
+      const tail = normTail(g.tail);
+      if (opts.workspaceDir && !confirmed.has(rootOf(a[0], g)) && !fs.existsSync(path.join(opts.workspaceDir, tail))) return a[0];
       return `{workspace_root}/${slug}${tail}`;
     });
   }

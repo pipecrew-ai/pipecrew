@@ -163,6 +163,16 @@ expectDeny('git -C /home/u/repo commit -m x');
 expectDeny('git -C "/home/u/repo" reset --hard');
 expectDeny('git -C /x;rm log');
 expectDeny('git -C "a\\" log; git push; echo \\"" log');
+expectAllow('git -C "C:\\Users\\x\\repo" log --oneline');
+// -c sets config (hooks, pagers, aliases run code); shell expansion turns a -C word into more words
+expectDeny('git -c core.fsmonitor=x status');
+expectDeny('git -c "alias.log-x=!id" log-x');
+expectDeny('git -C {.,clean,-fdx,.} log');
+expectDeny('git -C * log');
+expectDeny('node \\--eval=x//extract-block.js');
+expectDeny('node "${x:--}-eval=x//extract-block.js"');
+expectDeny("node $'\\x2d'-eval=x//extract-block.js");
+expectDeny('node {-,-}-eval=x//extract-block.js');
 
 console.log('\n=== DENY: mutations the guard must catch ===\n');
 

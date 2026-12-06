@@ -252,7 +252,7 @@ Placeholders may appear more than once in a template (e.g., a shared slug refere
 After writing the agent files, check them:
 
 ```bash
-node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents
+node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}
 ```
 
 It must exit 0. On exit 3 it lists each machine path, unfilled `{{placeholder}}` and leftover `{slug}` token as `file:line`. Run `node {plugin_dir}/scripts/workspace-agents.js tokenize {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}`, then fix by hand each `file:line` it still lists. Re-run the check before publishing.
@@ -470,7 +470,7 @@ Self-check before returning:
 
 **On agent return**:
 1. Write the returned content to `{workspace_root}/{slug}/agents/{type}-implementer.md`
-2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-implementer.md` must exit 0. On exit 3, surface the listed lines and re-dispatch.
+2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-implementer.md --workspace-dir={workspace_root}/{slug}` must exit 0. On exit 3, surface the listed lines and re-dispatch.
 3. Publish to `{agents_dir}/{workspace_slug}-{type}-implementer.md`: `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` (exit codes and conflict handling as in Step 3). It publishes every `agents/*.md`, so one run after all generated agents exist is enough.
 4. Log one line: `Generated workspace implementer: {workspace_slug}-{type}-implementer (for {repo_list})`.
 
@@ -561,7 +561,7 @@ no absolute path anywhere in the file.
 
 **On agent return**:
 1. Write to `{workspace_root}/{slug}/agents/{type}-reviewer.md`
-2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-reviewer.md` must exit 0. On exit 3, surface the listed lines and re-dispatch.
+2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-reviewer.md --workspace-dir={workspace_root}/{slug}` must exit 0. On exit 3, surface the listed lines and re-dispatch.
 3. Publish to `{agents_dir}/{workspace_slug}-{type}-reviewer.md`: `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` (exit codes and conflict handling as in Step 3).
 4. Log: `Generated workspace reviewer: {workspace_slug}-{type}-reviewer`.
 

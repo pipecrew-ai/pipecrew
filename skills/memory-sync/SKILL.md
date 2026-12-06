@@ -54,13 +54,13 @@ Relay the one-line result. If `--json` was passed, add `--json` and surface the 
 ```bash
 node {plugin_dir}/scripts/sync-memory.js pull {workspace_root}/{slug}
 ```
-Relay the freshness line. If the tree is dirty the script skips the pull (it won't clobber local edits) and says so — tell the user to `sync` their pending changes first, then pull.
+Relay the freshness line. If the tree is dirty the script skips the pull (it won't clobber local edits) and names the files — tell the user to `sync` their pending changes first, then pull. Held-back `agents/` files do not block it unless the pull changes them; then replace their machine paths, sync, and pull again.
 
 Then re-publish the agents so the published copies match `agents/`:
 ```bash
 node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
 ```
-It rewrites only the copies that differ and prints `unchanged:` for the rest. Relay its result. A published agent loads from the next session. For each `conflict:` line (exit 4, or exit 3 when a file was also skipped), show the target and ask before re-running with `--force`.
+It rewrites only the copies that differ and prints `unchanged:` for the rest. Relay its result. A published agent loads from the next session. Then refresh the routing block in the root `AGENTS.md`, which tells plain sessions how to dispatch these agents: `node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/config.json`. For each `conflict:` line (exit 4, or exit 3 when a file was also skipped), show the target and ask before re-running with `--force`.
 
 ### Step 4 — `sync` (publish pending changes / retry a failed push)
 

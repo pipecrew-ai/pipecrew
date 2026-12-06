@@ -549,7 +549,7 @@ test('memory-redacted: committed HEAD files checked, working-tree edits ignored'
   const ws = dir('memws');
   const git = (...a) => spawnSync('git', ['-C', ws, ...a], { encoding: 'utf8' });
   assert(!memory.hasMemory(ws), 'not a git repo');
-  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); git('config', 'commit.gpgsign', 'false');
   fs.mkdirSync(path.join(ws, 'context'), { recursive: true });
   fs.writeFileSync(path.join(ws, 'context', 'platform.md'), '# clean\n');
   git('add', '.'); git('commit', '-q', '-m', 'init');
@@ -609,7 +609,7 @@ test('workspace-agents-portable: committed HEAD agents are checked when memory i
   fs.mkdirSync(path.join(ws, 'agents'), { recursive: true });
   fs.writeFileSync(path.join(ws, 'config.json'), '{"workspace":{"slug":"acme"}}');
   fs.writeFileSync(path.join(ws, 'agents', 'assessor.md'), '---\nname: acme-assessor\n---\n## Runtime paths\ncd /home/x/acme/agents\n');
-  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); git('config', 'commit.gpgsign', 'false');
   git('add', '.'); git('commit', '-q', '-m', 'init');
   git('remote', 'add', 'origin', 'https://example.invalid/m.git');
   fs.writeFileSync(path.join(ws, 'agents', 'assessor.md'), '---\nname: acme-assessor\n---\n## Runtime paths\nclean\n');

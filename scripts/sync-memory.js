@@ -119,12 +119,15 @@ const heldBack = [];
       const rel = `agents/${path.basename(file)}`;
       const before = fs.readFileSync(file, 'utf8');
       const { text, count } = wa.tokenizeText(before, opts);
-      const leaks = wa.scanText(text, { kinds: ['machine-path', 'plugin-install-path'], knownPaths: opts.knownPaths });
+      const findings = wa.scanText(text, { knownPaths: opts.knownPaths });
+      const leaks = findings.filter((f) => f.kind === 'machine-path' || f.kind === 'plugin-install-path');
       if (leaks.length) {
         heldBack.push(rel);
         for (const f of leaks) warn(`${rel}:${f.line}: ${f.kind}: ${f.match}`);
         continue;
       }
+      // Other findings are shared, but every machine's publish refuses the file until they are fixed.
+      for (const f of findings) warn(`${rel}:${f.line}: ${f.kind}: ${f.match} — publish refuses this file until it is fixed`);
       if (count && text !== before) {
         fs.writeFileSync(file, text);
         console.log(`sync-memory: ${rel}: ${count} machine path(s) replaced with tokens`);
@@ -228,7 +231,11 @@ if (heldBack.length && git(['status', '--porcelain', '--', ...heldBack]).stdout.
 function done() {
   if (stashed) {
     const pop = git(['stash', 'pop', '-q']);
-    if (pop.status !== 0) warn(`the held-back agents/ files are in the git stash (${pop.stderr.trim()}) — run: git -C "${wsDir}" stash pop`);
+    if (pop.status !== 0) {
+      warn(`could not put back ${heldBack.join(', ')}: the pulled memory changed them (${(pop.stderr || pop.stdout).trim()}). `
+        + `Your versions are kept in stash@{0} (a new file: git -C "${wsDir}" show "stash@{0}^3:<file>"; a changed one: git -C "${wsDir}" show "stash@{0}:<file>"). `
+        + `Merge them by hand, then run: git -C "${wsDir}" stash drop`);
+    }
   }
   process.exit(0);
 }
@@ -403,6 +410,8 @@ function longestCommonDir(paths) {
 // never blocks the run. Refuses if tracked files have uncommitted changes that a
 // rebase could clobber (leaves them for the next sync to publish). Untracked files
 // (e.g. a held-back new agent) do not block it: git refuses to overwrite them.
+// Modified held-back agents/ files only: fast-forwards around them, unless a pulled
+// commit touches one of them (git then refuses and changes nothing).
 function pullCmd(dir) {
   if (!dir || !fs.existsSync(dir)) { console.error('Usage: sync-memory.js pull <workspace-dir>'); return 2; }
   const g = (args) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8' });
@@ -417,22 +426,29 @@ function pullCmd(dir) {
     return 0;
   }
   if (g(['rev-parse', '--verify', `origin/${br}`]).status !== 0) return 0; // nothing remote yet
-  const dirty = g(['status', '--porcelain', '--untracked-files=no']).stdout.trim().length > 0;
-  if (dirty) {
-    console.error('sync-memory: WARN local memory has uncommitted changes — skipping pre-flight pull (next sync will reconcile)');
+  const behindBefore = countRev(g, `HEAD..origin/${br}`);
+  const pulled = (note = '') => {
+    const fresh = lastChange(g, br);
+    const behindNote = behindBefore > 0 ? `, you were ${behindBefore} commit${behindBefore === 1 ? '' : 's'} behind` : ', already up to date';
+    console.log(`sync-memory: pulled latest workspace memory (${br})${fresh ? ` — last change ${fresh.rel} (${fresh.subject})` : ''}${behindNote}${note}`);
+    return 0;
+  };
+  const dirty = g(['status', '--porcelain', '--untracked-files=no']).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
+  if (dirty.length) {
+    const agentsOnly = dirty.every((f) => f.startsWith('agents/'));
+    if (agentsOnly && g(['merge', '--ff-only', '-q', `origin/${br}`]).status === 0) return pulled(`; not synced, left as is: ${dirty.join(', ')}`);
+    console.error(agentsOnly
+      ? `sync-memory: WARN cannot pull past the held-back ${dirty.join(', ')} — skipping pre-flight pull; replace their machine paths (rules/workspace-agents.md), then sync`
+      : `sync-memory: WARN local memory has uncommitted changes (${dirty.join(', ')}) — skipping pre-flight pull (next sync will reconcile)`);
     return 0;
   }
-  const behindBefore = countRev(g, `HEAD..origin/${br}`);
   const r = g(['pull', '--rebase', 'origin', br]);
   if (r.status !== 0) {
     g(['rebase', '--abort']);
     console.error('sync-memory: WARN pre-flight pull --rebase failed — using local memory copy');
     return 0;
   }
-  const fresh = lastChange(g, br);
-  const behindNote = behindBefore > 0 ? `, you were ${behindBefore} commit${behindBefore === 1 ? '' : 's'} behind` : ', already up to date';
-  console.log(`sync-memory: pulled latest workspace memory (${br})${fresh ? ` — last change ${fresh.rel} (${fresh.subject})` : ''}${behindNote}`);
-  return 0;
+  return pulled();
 }
 
 // `status` subcommand: report freshness without mutating anything. Human line by

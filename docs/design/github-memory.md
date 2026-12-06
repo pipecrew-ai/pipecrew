@@ -42,7 +42,7 @@ No existing config reader changes — they keep reading the local absolute `conf
 
 Because the repo is shared, two machines can change memory between syncs. The sync routine handles this on both sides:
 
-- **Read (pre-flight).** `sync-memory.js pull <ws>` runs at the start of each `/discover` / `/deliver` / `/learn` / `/context-refresh` run: `fetch` + `pull --rebase`, so the run starts from the team's latest. It refuses to pull over a dirty local tree (the next sync reconciles instead) and warn-skips on any failure — a stale-but-local copy is better than a blocked run.
+- **Read (pre-flight).** `sync-memory.js pull <ws>` runs at the start of each `/discover` / `/deliver` / `/learn` / `/context-refresh` run: `fetch` + `pull --rebase`, so the run starts from the team's latest. It refuses to pull over a dirty local tree (the next sync reconciles instead), except that held-back `agents/` files are fast-forwarded around unless the pull changes them, and warn-skips on any failure — a stale-but-local copy is better than a blocked run.
 - **Write (rebase before publish).** Every sync commits first, then `fetch` + `rebase` its fresh commit onto `origin/<branch>` before pushing — so a sibling's push isn't warn-dropped on a non-fast-forward race.
 - **Conflict.** A rebase conflict in any mode **aborts and falls back to PR** — the commit is parked on a `memory/<checkpoint>-<sha>` branch and a human resolves it in GitHub. We never auto-resolve canon, and local `main` is reset back to `origin/main` so the next run starts clean.
 

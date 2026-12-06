@@ -39,7 +39,7 @@ If any are missing, regenerate from the template. (There is no workspace `ux-con
 Then check every agent file and probe the published copies:
 
 ```bash
-node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents
+node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}
 node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug} --dry-run
 ```
 

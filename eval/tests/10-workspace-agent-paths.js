@@ -68,12 +68,35 @@ test('every **subagent_type** label for a workspace agent has both path lines at
       if (!LABEL.test(l) || !WS_AGENT.test(lines.slice(i, i + 3).join(' '))) return;
       sites++;
       const pair = Array.from({ length: 25 }, (_, k) => i + 1 + k).some(j => pairAt(lines, j));
-      const prose = lines.slice(Math.max(0, i - 6), i + 7).some(x => PROSE.test(x));
-      if (!pair && !prose) bad.push(`${rel(f)}:${i + 1}`);
+      if (!pair) bad.push(`${rel(f)}:${i + 1}`);
     });
   }
   assert(sites >= 5, `only ${sites} labeled dispatch site(s) found — the scan drifted from the prompt wording`);
   assert(bad.length === 0, `no path lines at: ${bad.join(', ')}`);
+});
+
+// Every prompt template that sends the two lines today. A removed pair fails here; a new prompt raises the count.
+const MIN_PAIRS = {
+  'skills/assess/SKILL.md': 1,
+  'skills/deliver/phases/phase-1-requirements.md': 1,
+  'skills/deliver/phases/phase-3-spec-edit.md': 1,
+  'skills/deliver/phases/phase-4-plan.md': 1,
+  'skills/deliver/phases/phase-5.5-code-review.md': 3,
+  'skills/deliver/phases/phase-6-assess.md': 3,
+  'skills/learn/SKILL.md': 1,
+  'skills/mock-requirements/SKILL.md': 2,
+  'skills/review/SKILL.md': 1,
+  'skills/test-and-fix/phases/phase-fix-loop.md': 1,
+  'skills/test-and-fix/phases/phase-review-report.md': 1,
+  'skills/troubleshoot/SKILL.md': 1,
+};
+test('no prompt template lost its path lines', () => {
+  const bad = Object.entries(MIN_PAIRS).flatMap(([file, min]) => {
+    const found = skillFiles.find(({ f }) => rel(f) === file);
+    const n = found ? found.lines.filter((_, j) => pairAt(found.lines, j)).length : 0;
+    return n < min ? [`${file}: ${n} of ${min}`] : [];
+  });
+  assert(bad.length === 0, `path lines missing: ${bad.join(', ')}`);
 });
 
 test('every skill file with an implementer or reviewer **subagent_type** label passes both path lines', () => {

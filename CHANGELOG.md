@@ -16,6 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.27.2] - 2026-12-12
+
+### Internal
+- **Rehearsal for the evaluation system** (#125). `eval/rehearsal/` adds a small practice project
+  (a FastAPI API and a React page) and a driver that runs a scripted `/deliver` on it before a
+  release. The driver plays the user from outside, using a scripted answer for each gate. Twists
+  (a requirements change, a declined push gate, a resumed session) give the evaluation cards data
+  that real runs rarely produce. `evaluate.js` marks rehearsal runs in its results. Nothing in the
+  shipped skills or agents changes.
+- The practice `/deliver` run is now called a "rehearsal", not a "canary", in the evaluation
+  design doc (#124).
+
+### Release-gate note
+- `push-needs-approval/pr-after-gate` still fails on the same 2 historical dal-platform runs waived
+  in v1.27.1 (PRs published by the user after the run). Waived again.
+
 ## [1.27.1] - 2026-12-12
 
 ### Fixed

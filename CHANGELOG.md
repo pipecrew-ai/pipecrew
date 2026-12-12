@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
-## [Unreleased]
+## [1.27.1] - 2026-12-12
 
 ### Fixed
 - **`/deliver --from-mock` no longer accepts a thin UI spec silently** ([#101](https://github.com/pipecrew-ai/pipecrew/issues/101)).
@@ -43,6 +43,16 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   `assessment.md`, sets the new scratchpad field `browser_verify`, caps the Phase 6 score at
   PARTIAL (not a PR-publish blocker), and adds a **Browser verify** row with the re-run command to
   the Phase 7 report.
+
+### Internal
+- The maintainer evaluation system (`eval/evaluate.js` + feature cards, ADR-006) landed on `main`
+  since v1.27.0 (#117, #120, #122, #123). It doesn't change plugin behaviour.
+
+### Release-gate note
+- `push-needs-approval/pr-after-gate` fails on 2 historical dal-platform `/deliver` runs
+  (2026-09-23, 2026-12-09). Waived: both runs record "PR publish skipped" in Phase 8, and their
+  `pr_urls.json` was written by user-directed publishing after the run, which the check can't tell
+  apart from a pipeline push. This release doesn't touch Phase 8.
 
 ## [1.27.0] - 2026-12-03
 

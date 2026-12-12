@@ -198,12 +198,19 @@ apply the existing diff/keep gate. If there is no new frontend, skip B3 entirely
   and dispatch run exactly as in full mode, but the loop is over the new repos).
   Existing repos' docs are never touched.
 - **Domain agents** (product-owner / assessor / troubleshooter) already exist —
-  do NOT regenerate them. Leave the workspace `agents/` and the published
-  `~/.claude/agents/{slug}-*` copies as-is.
+  do NOT regenerate them. Run `tokenize`, then `publish`, on the existing
+  workspace `agents/` (`publish` refreshes the `{agents_dir}/{slug}-*` copies;
+  `{agents_dir}` = `node {plugin_dir}/scripts/workspace-root.js --agents-dir`):
+  ```bash
+  node {plugin_dir}/scripts/workspace-agents.js tokenize {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}
+  node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
+  ```
+  `tokenize` exit 3: fix by hand each line it still lists, then publish.
+  `publish` exit codes: `{plugin_dir}/rules/workspace-agents.md` § 4.
 - **Step 3.25 — custom-agent gate (incremental scope)**: run the gate only for
   **new repos' unsupported types**. Specifically: build the unsupported-types map
   from `new_repos` only (not from all repos in config). If a new repo introduces
-  a `type` that already has a `~/.claude/agents/{slug}-{type}-implementer.md`
+  a `type` that already has a `{agents_dir}/{slug}-{type}-implementer.md`
   from a prior run, treat it as already-generated and skip it (idempotency).
   Types from existing repos are not re-processed — their agents (if any) were
   handled in the original full run. If a new repo's type has no plugin agent AND
@@ -220,7 +227,8 @@ Verify the **new** repos' paths and AGENTS.md presence; spot-check that the
 merged `config.json` validates and that platform.md now references the new repos.
 The Phase D summary states the mode and lists what was added
 (`Incremental: +{N} repos onboarded, merged into config.json + platform.md`).
-Memory sync (Step 8) runs as normal — it publishes the merged docs.
+Memory sync (Step 8) runs as normal — it publishes the merged docs and runs the
+agent path check on `agents/`.
 
 ---
 

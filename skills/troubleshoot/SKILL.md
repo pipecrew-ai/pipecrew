@@ -99,6 +99,12 @@ Read `{workspace_root}/{workspace}/config.json`. Get the list of all repos and t
 
 If `--workspace` was not provided, auto-detect by checking the current working directory against each `workspace_root/*/config.json`. If multiple match, ask the user to disambiguate.
 
+Pick the Step 4 agent now:
+
+- If `{slug}-troubleshooter` is an available `subagent_type` in this session, use it.
+- If `{slug}-troubleshooter` is not an available `subagent_type` in this session (not published, or published after the session started), and the canonical copy `{workspace_root}/{slug}/agents/troubleshooter.md` exists, use `general-purpose` with the fallback line (`{plugin_dir}/rules/workspace-agents.md` § 3). Tell the user to run `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`. A published agent loads from the next session.
+- Otherwise, stop and tell the user to generate the agent per `{plugin_dir}/rules/workspace-agents.md` § 5.
+
 ### Step 2: Pre-flight — verify OBSERVABILITY block
 
 Before dispatching the agent, confirm the platform.md OBSERVABILITY block is populated and valid:
@@ -113,7 +119,7 @@ The OBSERVABILITY routing table in platform.md is empty — the troubleshooter
 won't be able to query logs by service+env.
 
 Options:
-  1. Run /discover --refresh now to populate it.
+  1. Run /discover --refresh-observability --workspace={slug} now to populate it.
   2. Continue anyway (agent will work from the symptom + recent diffs only,
      and will ask you to paste any logs it needs).
 
@@ -150,12 +156,17 @@ The `pid=$$` value MUST be the orchestrator's pid (the shell process running thi
 ### Step 4: Dispatch the troubleshooter agent
 
 **Tool**: `Agent`
-**subagent_type**: `{slug}-troubleshooter` (published by `/discover` Phase C)
+**subagent_type**: the agent picked in Step 1 (`{slug}-troubleshooter`, or `general-purpose` with the fallback line). The Step 3 marker guards both the same way.
 **description**: `"Troubleshoot — {symptom-truncated}"`
-**prompt**:
+**prompt** (starts with the two header lines, `{plugin_dir}/rules/workspace-agents.md` § 2):
 
 ```
-Investigate the following symptom on the {{WORKSPACE_NAME}} platform.
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+{if general-purpose fallback:}
+Read and behave as the agent defined at {workspace_root}/{slug}/agents/troubleshooter.md, then:
+
+Investigate the following symptom on the {slug} platform.
 
 SYMPTOM: {symptom}
 
@@ -184,7 +195,8 @@ INPUT MATERIAL:
   forming hypotheses)
 
 Follow your system prompt's investigation process:
-  Step 0: Read platform.md, extract the OBSERVABILITY block.
+  Step 0: Read {workspace_root}/{slug}/context/observability.json. Only if it is absent, run:
+          node "{plugin_dir}/scripts/extract-block.js" "{workspace_root}/{slug}/context/platform.md" OBSERVABILITY
   Step 1: Triage (≤3 questions, only if input is genuinely ambiguous).
   Step 2: Hypotheses ranked. {if --auto: "skip the user-approval gate."}
   Step 3: Investigate the top hypothesis using the OBSERVABILITY routing
@@ -196,7 +208,7 @@ Follow your system prompt's investigation process:
 Report your final report.md path back to the orchestrator.
 ```
 
-If `--auto` was passed, the agent runs end-to-end without prompting. Otherwise, the agent will pause at the hypotheses gate and surface the ranked list — you (the orchestrator) relay it to the user, capture their answer, and forward back to the agent.
+If `--auto` was passed, the agent runs end-to-end without prompting. Otherwise, the agent will pause at the hypotheses gate and surface the ranked list — you (the orchestrator) relay it to the user, capture their answer, and forward it to the same agent with `SendMessage`. If you re-dispatch fresh instead, start the prompt as in Step 4 (the two header lines, then the fallback line when used), then add the user's answer.
 
 ### Step 5: Present the report
 
@@ -242,7 +254,7 @@ Next action: {one-line summary}
 ```
 
 If the user wants to act on the suggested fix:
-- For a code fix in a single repo: they can run that repo's implementer agent directly with the fix-list from the report.
+- For a code fix in a single repo: they can run that repo's implementer agent directly with the fix-list from the report (start the prompt with the lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`, values filled in).
 - For a cross-repo fix: they can run `/deliver` with the fix scope as the feature description.
 - For an infra/config change: they edit and re-deploy manually — the troubleshooter is read-only on infra by design.
 

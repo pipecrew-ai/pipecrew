@@ -1,6 +1,6 @@
 ---
 name: join
-description: "Onboard a teammate onto an EXISTING pipecrew workspace from its shared GitHub memory repo — no /discover, no re-analysis. Run it from the directory the project should live in: it clones the private memory repo there (context/platform.md, agents/, history/, config.portable.json), then rebuilds the machine-specific config.json locally: for each repo it either clones from the repo's repo_url as a direct sibling of the memory clone or points at a copy the teammate already has. The inverse of what the workspace owner published via memory-sync. Use when a colleague has set up a workspace with GitHub-backed memory and you want to run /deliver, /review, etc. against the same shared platform context."
+description: "Onboard a teammate onto an EXISTING pipecrew workspace from its shared GitHub memory repo — no /discover, no re-analysis. Run it from the directory the project should live in: it clones the private memory repo there (context/platform.md, agents/, history/, config.portable.json), then rebuilds the machine-specific config.json locally: for each repo it either clones from the repo's repo_url as a direct sibling of the memory clone or points at a copy the teammate already has. It then publishes the workspace agents to the harness user-level agents dir. The inverse of what the workspace owner published via memory-sync. Use when a colleague has set up a workspace with GitHub-backed memory and you want to run /deliver, /review, etc. against the same shared platform context."
 ---
 
 ## Usage
@@ -24,8 +24,8 @@ This skill is the teammate counterpart to `/pipecrew:memory-sync`: memory-sync
 ### CRITICAL RULES
 - **The memory remote MUST be private.** After cloning, verify visibility (`gh repo view <url> --json visibility`). If it is public, STOP and warn the user — a public memory repo is a privacy defect on the owner's side; do not continue wiring it up as if trusted.
 - **Never clone code repos without confirmation.** Cloning is a network fetch. List every repo + its `repo_url` and get a single explicit yes before cloning (Step 4). A repo with no `repo_url` is resolved by asking the user — either a clone URL they paste, or a path to a local copy. Never guess, fabricate, or infer a URL; never silently skip a missing repo.
-- **Do not run redaction or push anything.** `join` is read-mostly on the memory side: it clones and reads. It writes only local, gitignored files (`config.json`, `config.local.json`). It never commits to or pushes the memory repo — the owner's syncs and the teammate's later runs do that.
-- **This is not `/discover`.** Never re-analyze the code or regenerate `platform.md`/agents — the shared memory is authoritative. If the teammate wants a fresh analysis, that's `/discover`, not `join`.
+- **Do not run redaction or push anything.** `join` is read-mostly on the memory side: it clones and reads. It writes only local, gitignored files (`config.json`, `config.local.json`) and the published agent copies in the harness agents dir, outside the memory clone. It never changes a tracked file in the memory clone, and never commits to or pushes the memory repo — the owner's syncs and the teammate's later runs do that.
+- **This is not `/discover`.** Never re-analyze the code or regenerate `platform.md`/agents — the shared memory is authoritative. Publishing (copying) the shared agents in Step 6 is required; it is not regenerating. If the teammate wants a fresh analysis, that's `/discover`, not `join`.
 
 ### Step 1: Resolve the project directory + slug
 
@@ -42,7 +42,7 @@ This skill is the teammate counterpart to `/pipecrew:memory-sync`: memory-sync
    Step 4 offers to relocate instead.)
 2. **`{slug}`**: from `--workspace=<slug>` if given; else derive from the remote URL's repo name with any trailing `-memory` stripped (e.g. `acme-saas-memory.git` → `acme-saas`). Confirm the derived slug with the user before creating anything.
 3. If `{workspace_root}/{slug}/` already exists:
-   - If it's already this memory repo (same `origin`) → skip Step 2, go to Step 3 (re-join / repair).
+   - If it's already this memory repo (same `origin`) → skip Step 2, go to Step 3 (re-join / repair). Step 6 re-publishes the agents.
    - If it exists but is something else → STOP and ask; do not clobber.
 
 ### Step 2: Clone the memory repo
@@ -141,6 +141,7 @@ node {plugin_dir}/scripts/validate-config.js {workspace_root}/{slug}/config.json
 node {plugin_dir}/scripts/workspace-registry.js --register={workspace_root}/{slug} --default
 node {plugin_dir}/scripts/sync-memory.js status {workspace_root}/{slug}
 node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/config.json
+node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
 ```
 - The validator confirms every resolved `path` exists on disk (so it catches a clone that
   didn't land or a wrong local path) — fix and re-run Step 5 on any error.
@@ -163,6 +164,18 @@ node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/c
   don't hand-edit the user's file. Opt-out: `"root_context": false` under `workspace`
   in config.json makes the script a no-op (the flag arrives via config.portable.json
   if the owner set it); `--remove` uninstalls an existing footprint.
+- `publish` copies each agent in `agents/` to the harness user-level agents dir as
+  `{slug}-{role}.md` (`{plugin_dir}/rules/workspace-agents.md` §4). Published agents load
+  in the next session. For each `conflict:` line (exit 4, or exit 3 when a file was also
+  skipped), show the target and ask before re-running with `--force`. Exit 3: report the
+  files left unpublished with their findings. Tell the teammate that the workspace owner
+  (or the teammate) fixes the listed lines in `agents/` and runs
+  `/pipecrew:memory-sync sync`; every machine, this one included, then gets the fix with
+  `/pipecrew:memory-sync pull`, which publishes it. Until then:
+  - A `not-portable:` file with a `machine-path`, `plugin-install-path` or `backslash-path`
+    finding is not usable on this machine, not even through the `general-purpose` fallback (§3).
+  - A `bad-name:` file, or a `not-portable:` file with only `unfilled-placeholder` or
+    `slug-token` findings, still works through the `general-purpose` fallback (§3).
 - **Optional user-level breadcrumb**: after the above, offer (strictly opt-in — it edits
   the teammate's personal `~/.claude/CLAUDE.md`) to run
   `node {plugin_dir}/scripts/sync-root-claude.js --user`, which maintains a tiny
@@ -171,8 +184,10 @@ node {plugin_dir}/scripts/sync-root-claude.js --config={workspace_root}/{slug}/c
   silently.
 
 Report one concise summary: workspace joined, N repos wired (cloned / local / skipped),
-memory sync mode, and the next step — e.g. `Run /deliver --workspace={slug}`. Note that
-future runs pull the team's latest memory at pre-flight and sync back automatically.
+agents published and any left unpublished or in conflict, memory sync mode, and the next
+step: start a new session (published agents load then), then run
+`/deliver --workspace={slug}`. Note that future runs pull the team's latest memory at
+pre-flight and sync back automatically.
 
 ---
 

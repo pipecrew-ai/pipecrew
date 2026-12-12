@@ -2,7 +2,7 @@
 
 Generate all workspace-layer files. This phase creates the config, AGENTS.md files, domain agents, and optional agent-context docs.
 
-**Incremental mode** (`discover_mode == incremental`): scope this phase to `new_repos`. Specifically: (1) config.json was already MERGED in B2 — Step 1 just re-validates; (2) Step 2 generates AGENTS.md + agent-context for the new repos only — existing repos' docs are never touched; (3) **skip domain-agent generation** (Step 3 and the implementer-agent publish) — the workspace `agents/` and published `~/.claude/agents/{slug}-*` already exist and don't change when repos are added; if a new repo's stack has no matching plugin implementer/reviewer, note it for the user instead of generating one; (4) Step 4 appends the new repos' audit findings to the existing `context/audit-findings.md`. Full spec: `{plugin_dir}/rules/incremental-discovery.md` § "Phase C". The steps below otherwise run as written, looping over the new repos.
+**Incremental mode** (`discover_mode == incremental`): scope this phase to `new_repos`. Specifically: (1) config.json was already MERGED in B2 — Step 1 just re-validates; (2) Step 2 generates AGENTS.md + agent-context for the new repos only — existing repos' docs are never touched; (3) **skip domain-agent generation** (Step 3): the workspace `agents/` already exist and are not regenerated. Run `node {plugin_dir}/scripts/workspace-agents.js tokenize {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}`, then `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` (refreshes `{agents_dir}/{slug}-*`; `{agents_dir}` = `node {plugin_dir}/scripts/workspace-root.js --agents-dir`), on the existing agents (`tokenize` exit 3: fix by hand each line it still lists, then publish; `publish` exit codes as in Step 3); if a new repo's stack has no matching plugin implementer/reviewer, note it for the user instead of generating one; (4) Step 4 appends the new repos' audit findings to the existing `context/audit-findings.md`. Full spec: `{plugin_dir}/rules/incremental-discovery.md` § "Phase C". The steps below otherwise run as written, looping over the new repos.
 
 ---
 
@@ -196,11 +196,11 @@ Replace placeholders using data from B1 + B2:
 | `{{WORKSPACE_SLUG}}` | workspace config |
 | `{{WORKSPACE_NAME}}` | workspace config |
 | `{{TEMPLATE_VERSION}}` | The plugin version these agents were generated from — `node -e "console.log(require('{plugin_dir}/.claude-plugin/plugin.json').version)"`. Stamped into each agent's `<!-- pipecrew-template-version: … -->` comment so Phase D (and later runs) can detect when a workspace's generated agents predate the current plugin and need regenerating. |
-| `{workspace_root}` | Absolute workspace root — run `node {plugin_dir}/scripts/workspace-root.js --get` and substitute the value verbatim, normalized to forward slashes (e.g. `C:/ABVI/pipecrew-workspaces`). **This is a single-brace *runtime* token and it MUST be substituted now, at generation time.** A dispatched agent reads its own system prompt verbatim — the orchestrator's runtime token substitution never touches a sub-agent's baked-in prompt — so a leftover `{workspace_root}` is an unresolvable path at runtime: the agent guesses (e.g. `~/.claude/{slug}-context/...`) and reads the wrong file or nothing. |
-| `{plugin_dir}` | Absolute path to this plugin directory (normalized to forward slashes). Substitute verbatim so `node {plugin_dir}/scripts/...` and doc references baked into the agent (e.g. the troubleshooter's `extract-block.js` call, the product-owner's block-schema references) resolve at runtime. Same single-brace runtime-token rule as `{workspace_root}`. |
+| `{workspace_root}` | **Do NOT substitute.** A single-brace *runtime* token: keep it literal in the agent file. Every dispatcher passes its value in a `workspace_root:` line (`{plugin_dir}/rules/workspace-agents.md` § 2). |
+| `{plugin_dir}` | **Do NOT substitute.** Same runtime-token rule as `{workspace_root}`: keep it literal. Every dispatcher passes its value in a `plugin_dir:` line. |
 | `{{QUALITY_STANDARDS}}` | **Assessor only.** Default quality bar (can be customized later). Include: "Backend: all spec endpoints implemented, DTOs match, tests cover happy path + main error. Frontend: all FR- requirements implemented, types match spec, i18n both languages. Mock: all endpoints covered, shapes match spec." Do **not** inject into the troubleshooter — it is a read-only incident-triage agent, not a quality gate; its template no longer carries this placeholder. |
 
-Note: the older `{{DOMAIN_CONTEXT}}` and `{{DESIGN_SYSTEM_CONTEXT}}` placeholders were removed from the templates. Agents now read `{workspace_root}/{slug}/context/platform.md` and `design-system.md` directly at dispatch time. This keeps the agents' knowledge always fresh (no summary-drift risk) and leaves no baked-in copy of workspace context to go stale between onboarding refreshes. If older templates with these placeholders are encountered, treat them as pointers — replace their value with the "read the file" instruction already present in the current templates.
+Note: the older `{{DOMAIN_CONTEXT}}` and `{{DESIGN_SYSTEM_CONTEXT}}` placeholders were removed from the templates. Agents now read `{workspace_root}/{slug}/context/platform.md` and `design-system.md` directly at dispatch time; they resolve the tokens from the `workspace_root:` and `plugin_dir:` lines of their dispatch prompt. This keeps the agents' knowledge always fresh (no summary-drift risk) and leaves no baked-in copy of workspace context to go stale between onboarding refreshes. If older templates with these placeholders are encountered, treat them as pointers — replace their value with the "read the file" instruction already present in the current templates.
 
 Write the filled agents to `{workspace_root}/{slug}/agents/`:
 
@@ -208,7 +208,7 @@ Write the filled agents to `{workspace_root}/{slug}/agents/`:
 mkdir -p {workspace_root}/{slug}/agents
 ```
 
-Write:
+Write the canonical copies. They keep the runtime tokens `{workspace_root}` and `{plugin_dir}`:
 - `{workspace_root}/{slug}/agents/product-owner.md`
 - `{workspace_root}/{slug}/agents/assessor.md`
 - `{workspace_root}/{slug}/agents/troubleshooter.md`
@@ -222,29 +222,24 @@ AGENTS_DIR=$(node {plugin_dir}/scripts/workspace-root.js --agents-dir)
 mkdir -p "$AGENTS_DIR"
 ```
 
-After writing the three workspace-local files, also publish them to `$AGENTS_DIR` with the slug-prefixed names that downstream phase files already use.
+After the `check` in **Placeholder substitution discipline** below exits 0, publish the workspace-local files to `$AGENTS_DIR` with the slug-prefixed names that downstream phase files already use:
 
-For each of (`product-owner`, `assessor`, `troubleshooter`):
-
-1. **Conflict check (B2)**: before copying, check whether `$AGENTS_DIR/{slug}-{role}.md` already exists.
-   - If it does **and** the `name:` frontmatter value already matches `{slug}-{role}`, it's our own file from a prior onboarding — overwrite silently.
-   - If it exists with a **different** `name:` value, stop and ask the user:
-     ```
-     $AGENTS_DIR/{slug}-{role}.md already exists with name: '{other-name}'.
-     Overwrite? (yes / no / rename-existing-to-{slug}-{role}-backup.md)
-     ```
-     Act on the user's answer. Do NOT silently clobber.
-2. Copy the workspace-local file to the user-level path:
-   ```bash
-   cp {workspace_root}/{slug}/agents/{role}.md "$AGENTS_DIR/{slug}-{role}.md"
-   ```
-
-After all three publish, verify the harness can see them:
 ```bash
-ls "$AGENTS_DIR"/{slug}-{product-owner,assessor,troubleshooter}.md
+node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}
 ```
 
-Print a one-liner to the user: `Workspace agents published: {slug}-product-owner, {slug}-assessor, {slug}-troubleshooter — downstream pipeline phases will dispatch them by name. (UX consultant uses the base pipecrew:ux-consultant.)`
+It copies every `{workspace_root}/{slug}/agents/*.md` to `$AGENTS_DIR/{slug}-{role}.md`, tokens kept, and prints one line per agent (`published:`, `unchanged:`, …).
+
+- Exit 0 → done.
+- Exit 3 → a file holds a machine path, an unfilled placeholder or a wrong `name:`; it was not published. Fix the listed lines first, then re-run.
+- Exit 4 → a target file belongs to another agent (`conflict:` line, different `name:`). Show each one to the user and ask:
+  ```
+  {target} already exists with name: '{other-name}'.
+  Overwrite? (yes / no / rename-existing-to-{slug}-{role}-backup.md)
+  ```
+  `rename-existing…` → rename that file, then re-run. `yes` for every remaining `conflict:` line → re-run with `--force` (it overwrites all of them). Do NOT silently clobber. `no` → keep that file and tell the user `{slug}-{role}` was not published. Mixed answers → rename or remove each `yes` target, then re-run without `--force`. Do not ask again about the `no` targets it still lists.
+
+Print a one-liner to the user: `Workspace agents published: {slug}-product-owner, {slug}-assessor, {slug}-troubleshooter — available from the next session; downstream pipeline phases will dispatch them by name. (UX consultant uses the base pipecrew:ux-consultant.)`
 
 #### Placeholder substitution discipline
 
@@ -252,15 +247,15 @@ Placeholders may appear more than once in a template (e.g., a shared slug refere
 
 - When using `Edit`, pass `replace_all: true` for every placeholder replacement.
 - When using `sed`, use the `g` flag (`s|{{PLACEHOLDER}}|value|g`).
-- The single-brace **runtime tokens** `{workspace_root}` and `{plugin_dir}` must be substituted globally too (their absolute values from the table above) — they are easy to miss because they don't use the `{{…}}` form, and a leftover one is a silent runtime failure, not a visible placeholder.
+- Do NOT substitute the single-brace **runtime tokens** `{workspace_root}` and `{plugin_dir}`. Fill only `{{…}}` placeholders. No agent file holds an absolute path (`{plugin_dir}/rules/workspace-agents.md` § 1).
 
-After writing each agent file, verify no placeholders **and no unresolved runtime tokens** remain:
+After writing the agent files, check them:
 
 ```bash
-grep -cE '\{\{|\{(workspace_root|plugin_dir|slug)\}' {workspace_root}/{slug}/agents/{product-owner,assessor,troubleshooter}.md
+node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}
 ```
 
-Every file must report `0`. If any file reports ≥1, halt, run `grep -nE '\{\{|\{(workspace_root|plugin_dir|slug)\}' <file>` to list the remaining placeholders/tokens by line, and fix before continuing. Do **not** ship an agent file with an unfilled `{{placeholder}}` or an unresolved single-brace `{workspace_root}` / `{plugin_dir}` / `{slug}` token — both produce confusing or broken behavior at runtime when the agent reads its own system prompt.
+It must exit 0. On exit 3 it lists each machine path, unfilled `{{placeholder}}` and leftover `{slug}` token as `file:line`. Run `node {plugin_dir}/scripts/workspace-agents.js tokenize {workspace_root}/{slug}/agents --workspace-dir={workspace_root}/{slug}`, then fix by hand each `file:line` it still lists. Re-run the check before publishing.
 
 **Update scratchpad**: set `Domain agents` to COMPLETED in `## Generation Status`.
 
@@ -284,7 +279,7 @@ for each repo in config.repos (all roles — including "other" and "contract"):
     (keep only the first repo seen for each type as the example; dedup)
 ```
 
-**Incremental mode** (`discover_mode == incremental`): restrict the loop to `new_repos` only — do not re-process types already covered by the existing workspace `agents/`. If a new repo introduces a type that already has a `~/.claude/agents/{slug}-{type}-implementer.md` from a prior run, treat it as already-generated (idempotency rule below applies).
+**Incremental mode** (`discover_mode == incremental`): restrict the loop to `new_repos` only — do not re-process types already covered by the existing workspace `agents/`. If a new repo introduces a type that already has a `{agents_dir}/{slug}-{type}-implementer.md` from a prior run, treat it as already-generated (idempotency rule below applies).
 
 **EC-1**: If `unsupported_types` is empty → every type in the workspace already has a plugin agent. Skip this step entirely — no gate shown.
 
@@ -330,7 +325,7 @@ Reply format (one line per type):
 Wait for the user's reply. Parse each line as `{type}: {choice} [{extra}]`.
 
 **EC-2 — Map-to-existing validation**: for any type where the user chose (c), resolve the named `subagent_type`:
-- Check whether `~/.claude/agents/{named-agent}.md` exists, OR the name is a known `pipecrew:{agent}` canonical name, OR `.claude/agents/{named-agent}.md` exists in any repo in the config.
+- Check whether `{agents_dir}/{named-agent}.md` exists (`{agents_dir}` = `node {plugin_dir}/scripts/workspace-root.js --agents-dir`), OR the name is a known `pipecrew:{agent}` canonical name, OR `.claude/agents/{named-agent}.md` exists in any repo in the config.
 - If it resolves → record the mapping (see below). Continue.
 - If it does NOT resolve → warn the user:
   ```
@@ -362,7 +357,7 @@ For (c) **map** decisions, also write a `{workspace_root}/{slug}/agents/type-map
 }
 ```
 
-`/deliver`'s resolution chain reads this file at fallback-chain step 1 when `~/.claude/agents/{slug}-{type}-implementer.md` is absent — it picks up the mapped agent name before falling through to the generic fallback. (See `{plugin_dir}/skills/deliver/phases/dispatch-rules.md` § "Implementer resolution".)
+`/deliver`'s resolution chain reads this file at fallback-chain step 1 when `{agents_dir}/{slug}-{type}-implementer.md` is absent — it picks up the mapped agent name before falling through to the generic fallback. (See `{plugin_dir}/skills/deliver/phases/dispatch-rules.md` § "Implementer resolution".)
 
 Only proceed to **Dispatch** for types where the decision was (a) Generate. Types with (b)/(c)/(d) are fully resolved — no dispatch needed for them.
 
@@ -375,7 +370,7 @@ For each type decided as (a) Generate:
 **Tool**: `Agent`
 **subagent_type**: `general-purpose` (context-reading + template-filling, not deep architectural reasoning)
 **description**: `"Generate workspace-local implementer for {type} (reading {example_repo_name})"`
-**prompt**:
+**prompt** (fill every `{…}` token, except `{workspace_root}` and `{plugin_dir}` in the *Paths in the filled file* block, which stay literal):
 
 ```
 MODE: generate workspace-local implementer agent
@@ -448,6 +443,16 @@ Fill every placeholder in the template:
   cleanly on a fresh DB"). These supplement the default completion checks in the
   template. For repos with no compile step, include the eval/lint check instead.
 
+Paths in the filled file:
+- Repo files: relative to the repo root (the implementer's `repo_path` input), in the
+  ORIENT / IMPLEMENT / TEST guidance and everywhere else. Commands run from the repo
+  root and never `cd` into an absolute path.
+- Workspace docs: {workspace_root}/{workspace_slug}/context/<file>, with the text
+  {workspace_root} written as is, never its value.
+- Keep every {workspace_root} and {plugin_dir} token the template already holds.
+  Fill only {{…}} placeholders.
+- Never an absolute path.
+
 Return the COMPLETE filled agent file content — nothing else, no preamble, no
 commentary. The orchestrator will write your output verbatim to
 `{workspace_root}/{slug}/agents/{type}-implementer.md`.
@@ -455,7 +460,9 @@ commentary. The orchestrator will write your output verbatim to
 Self-check before returning:
 - Zero `{{` remaining anywhere in the file (grep your own output)
 - The `name:` frontmatter value matches `{workspace_slug}-{type}-implementer` exactly
-- Every file path referenced is a real path in {example_repo_path} (not a placeholder)
+- Every repo file path referenced is repo-relative and exists under {example_repo_path}
+  (not a placeholder)
+- No absolute path anywhere in the file
 - Every command referenced is runnable (syntax verified from the build config you read)
 - For a CLAUDE.md-based repo: ORIENT/IMPLEMENT/TEST/anti-patterns all trace back to
   what CLAUDE.md says, not to generic assumptions
@@ -463,19 +470,19 @@ Self-check before returning:
 
 **On agent return**:
 1. Write the returned content to `{workspace_root}/{slug}/agents/{type}-implementer.md`
-2. Verify zero `{{` remain: `grep -c '{{' {workspace_root}/{slug}/agents/{type}-implementer.md` must print `0`. If not, surface the offending lines and re-dispatch.
-3. Publish to the harness user-level agents dir as `{workspace_slug}-{type}-implementer.md` — use `$AGENTS_DIR` from Step 3, or re-resolve it with `node {plugin_dir}/scripts/workspace-root.js --agents-dir` (`~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). Same conflict-check pattern as the workspace product-owner/assessor/troubleshooter publish in Step 3 above — if a file with that name already exists under a different `name:` frontmatter value, stop and ask the user before overwriting.
+2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-implementer.md --workspace-dir={workspace_root}/{slug}` must exit 0. On exit 3, surface the listed lines and re-dispatch.
+3. Publish to `{agents_dir}/{workspace_slug}-{type}-implementer.md`: `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` (exit codes and conflict handling as in Step 3). It publishes every `agents/*.md`, so one run after all generated agents exist is enough.
 4. Log one line: `Generated workspace implementer: {workspace_slug}-{type}-implementer (for {repo_list})`.
 
 **EC-4 — no CLAUDE.md warning**: if the example repo has no `CLAUDE.md`, include a warning in the log and in the Phase D summary:
 ```
 Warning: {type} repo ({example_repo_name}) has no CLAUDE.md — generated agent quality
 may be lower. Recommend running /context-refresh after hand-writing a CLAUDE.md for
-that repo, then re-generating: /discover --resume --workspace={slug} (choose
-"overwrite" at the idempotency gate).
+that repo, then regenerating the agent per {plugin_dir}/rules/workspace-agents.md § 5
+(choose "overwrite" at the idempotency gate).
 ```
 
-**Idempotency**: if `{workspace_root}/{slug}/agents/{type}-implementer.md` already exists (re-run or hand-edited), show a diff after regeneration and ask the user to keep/overwrite/merge. Default to KEEP — a hand-edited agent is load-bearing and must not be silently clobbered.
+**Idempotency**: if `{workspace_root}/{slug}/agents/{type}-implementer.md` already exists (re-run or hand-edited), show a diff after regeneration and ask the user to keep/overwrite/merge. Default to KEEP — a hand-edited agent is load-bearing and must not be silently clobbered. A kept file still runs through the `check` in step 2; on exit 3, run `node {plugin_dir}/scripts/workspace-agents.js tokenize {workspace_root}/{slug}/agents/{type}-implementer.md --workspace-dir={workspace_root}/{slug}`, then fix by hand each line it still lists.
 
 **Parallel dispatch**: if 2+ types are being generated, dispatch all agents in ONE orchestrator message so they run concurrently. Apply the same transient-failure rules as Step 2.
 
@@ -506,7 +513,7 @@ For each type confirmed for reviewer generation:
 **Tool**: `Agent`
 **subagent_type**: `general-purpose`
 **description**: `"Generate workspace-local reviewer for {type} (reading {example_repo_name})"`
-**prompt**:
+**prompt** (fill every `{…}` token, except `{workspace_root}` and `{plugin_dir}` on the "Keep every" line, which stay literal):
 
 ```
 MODE: generate workspace-local reviewer agent
@@ -532,7 +539,8 @@ COMPLETION_CHECKS logic as for the implementer; adapt for review context):
 - `{{STACK_KEY}}` = {type}
 - `{{STACK_NAME}}` = same human-friendly name as the paired implementer
 - `{{ORIENT_GUIDANCE}}` = same orient steps as the implementer (reading the same
-  real file paths); reviewer needs to understand the codebase to judge correctness
+  real file paths, relative to the repo root); reviewer needs to understand the
+  codebase to judge correctness
 - `{{REVIEW_GUIDANCE}}` = numbered checklist of what to look for when reviewing
   a diff for this stack. Cover: (a) does every FR/EC have an enforcement point?
   (b) stack-specific correctness checks (e.g., for Rails: are strong params used?
@@ -543,14 +551,18 @@ COMPLETION_CHECKS logic as for the implementer; adapt for review context):
 - `{{COMPLETION_CHECKS}}` = stack-specific "not done until" lines for a reviewer
   (e.g., "every finding has a file:line reference", "verdict is stated clearly")
 
+Keep every {workspace_root} and {plugin_dir} token the template already holds.
+Cite repo files relative to the repo root.
+
 Return the COMPLETE filled agent file content — nothing else, no preamble.
-Self-check: zero `{{` remaining; `name:` matches `{workspace_slug}-{type}-reviewer`.
+Self-check: zero `{{` remaining; `name:` matches `{workspace_slug}-{type}-reviewer`;
+no absolute path anywhere in the file.
 ```
 
 **On agent return**:
 1. Write to `{workspace_root}/{slug}/agents/{type}-reviewer.md`
-2. Verify zero `{{` remain.
-3. Publish to `~/.claude/agents/{workspace_slug}-{type}-reviewer.md` (same conflict-check).
+2. Check it: `node {plugin_dir}/scripts/workspace-agents.js check {workspace_root}/{slug}/agents/{type}-reviewer.md --workspace-dir={workspace_root}/{slug}` must exit 0. On exit 3, surface the listed lines and re-dispatch.
+3. Publish to `{agents_dir}/{workspace_slug}-{type}-reviewer.md`: `node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}` (exit codes and conflict handling as in Step 3).
 4. Log: `Generated workspace reviewer: {workspace_slug}-{type}-reviewer`.
 
 ---
@@ -600,7 +612,7 @@ On `show-me-first`: render the template filled with this workspace's values and 
 
 On `yes`:
 1. Load the template at `{plugin_dir}/templates/settings.local.json.template`.
-2. Substitute `{{WORKSPACE_SLUG}}`, `{{DATE}}`, `{{PLUGIN_DIR}}`.
+2. Substitute `{{WORKSPACE_SLUG}}`, `{{DATE}}`, `{{PLUGIN_DIR}}`, and the runtime token `{workspace_root}` with its absolute value (forward slashes). This file is machine-local and holds real paths; the keep-the-tokens rule covers `agents/` only.
 3. For `{{REPO_ALLOW_ENTRIES}}`, generate one block per repo in `config.repos`:
    ```json
          "Edit({repo.path}/**)",

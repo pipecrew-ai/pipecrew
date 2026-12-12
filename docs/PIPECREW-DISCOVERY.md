@@ -41,12 +41,13 @@ Every command operates against a **workspace** — a self-contained `{slug}/` fo
 ├── history/                                       durable workspace history (NOT auto-loaded — humans + next /learn dedup)
 │   └── learn-log.md                               append-only — populated by /learn over time as institutional memory
 │
-├── agents/                                        workspace-tailored agent definitions
-│   ├── {slug}-product-owner.md                    dispatched in /deliver Phase 1
-│   ├── {slug}-assessor.md                         dispatched in /deliver Phase 6 + /assess
-│   ├── {slug}-troubleshooter.md                   dispatched in /troubleshoot (read-only)
-│   └── {slug}-{type}-implementer.md               (optional — only if a stack has no plugin agent;
-│                                                    e.g. Rails / Phoenix / Go-Gin / .NET workspaces)
+├── agents/                                        workspace-tailored agent definitions (canonical copies)
+│   ├── product-owner.md                           dispatched in /deliver Phase 1
+│   ├── assessor.md                                dispatched in /deliver Phase 6 + /assess
+│   ├── troubleshooter.md                          dispatched in /troubleshoot (read-only)
+│   ├── {type}-implementer.md                      (optional — only if a stack has no plugin agent;
+│   │                                                e.g. Rails / Phoenix / Go-Gin / .NET workspaces)
+│   └── {type}-reviewer.md                         (optional — only when generated)
 │
 ├── agent-memory/                                  thin private-notes scope (rare — most decisions go to context/adrs/)
 │   └── solution-architect/                        genuinely architect-private observations that aren't team-grade
@@ -151,10 +152,12 @@ Every command operates against a **workspace** — a self-contained `{slug}/` fo
 ├── pipecrew/
 │   └── config.json                                workspaces-root setting (set once by /discover Pre-phase 0)
 │
-├── agents/                                        Claude Code's user-level agents dir
-│   ├── {slug}-product-owner.md                    ┐  copy of {workspace_root}/{slug}/agents/{role}.md
-│   ├── {slug}-assessor.md                         │  published by /discover Phase C step 3 so
-│   └── {slug}-troubleshooter.md                   ┘  Claude Code's `subagent_type` resolves
+├── agents/                                        Claude Code's user-level agents dir (~/.cursor/agents/ under Cursor)
+│   ├── {slug}-product-owner.md                    ┐  copy of {workspace_root}/{slug}/agents/{role}.md,
+│   ├── {slug}-assessor.md                         │  {workspace_root} / {plugin_dir} tokens kept;
+│   ├── {slug}-troubleshooter.md                   │  published by /discover Phase C and /join so
+│   ├── {slug}-{type}-implementer.md               │  the harness's `subagent_type` resolves
+│   └── {slug}-{type}-reviewer.md                  ┘  (implementer / reviewer: only when generated)
 │
 ├── stats-cache.json                               daily token aggregates per model (read by reporter for budget gates)
 │
@@ -225,7 +228,7 @@ Phase B2.6  observability extraction (CDK/Terraform/k8s/compose) → OBSERVABILI
   ↓
 Phase B3    design system discovery (frontend repos only) (~20–40k Sonnet)
   ↓
-Phase C     generate config.json → commit platform.md → publish workspace agents (slug-product-owner / -assessor / -troubleshooter to ~/.claude/agents/) → CLAUDE.md per repo (parallel) → optional agent-context per repo (parallel)
+Phase C     generate config.json → commit platform.md → publish workspace agents (slug-product-owner / -assessor / -troubleshooter to ~/.claude/agents/ or ~/.cursor/agents/) → CLAUDE.md per repo (parallel) → optional agent-context per repo (parallel)
   ↓
 Phase D     verify, validate checkpoints, write report.md
 ```
@@ -253,7 +256,7 @@ Phase 4.5 Implementation plan        task-planner agent (3 modes: draft / adjust
                          + optional deferred follow-up file
 Phase 5   PARALLEL DISPATCH (one Agent message, multiple tool calls):
             5a backend     spring-boot- / nestjs- / fastapi- / flask- / django- / python-worker-implementer (one per service)
-            5b frontend    pipecrew:ux-consultant → user gate → react- / nextjs-feature-implementer
+            5b frontend    pipecrew:ux-consultant → user gate → react- / nextjs-implementer
             5c mock        mock-implementer
             5d infra       cdk-stack-implementer / terraform-implementer (worktrees per repo by default)
 Phase 5.5 Per-repo code review — {type}-reviewer per touched repo, parallel
@@ -270,7 +273,7 @@ Cross-cutting rules:
 - **Section extraction**: architect output uses `<!-- BEGIN X --> ... <!-- END X -->` delimiters; `scripts/split-design.js` materializes each block as a separate file so later phases `cat outputs/blocks/<slug>.json` instead of re-reading the full design markdown.
 - **Gate UX**: every approval gate calls `scripts/gate.js open/close` so the live UI shows a yellow "waiting for input" banner.
 - **Transient retries**: all agent dispatches share a 529/503/network retry policy; emit `retry` + follow-up `agent_end` events.
-- **Workspace agents** dispatch by slug-prefixed name; fall back to `general-purpose` with a preamble that reads the canonical agent file.
+- **Workspace agents** dispatch by slug-prefixed name; fall back to `general-purpose` with a preamble that reads the canonical agent file. In every skill (`/review`, `/assess` and `/learn` included), every workspace-agent, implementer and reviewer dispatch, the fallback included, starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` on two lines (`{plugin_dir}/rules/workspace-agents.md` §2). Exception: `/review` in repo-path mode (no workspace) omits the `workspace_root:` line.
 
 ---
 

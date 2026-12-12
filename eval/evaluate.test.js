@@ -21,6 +21,7 @@ const { judgeDrafts, DRAFT_RE } = require('./cards/plugin/issue-drafts-leak-free
 const versions = require('./cards/deliver/requirements-versioned');
 const readOnly = require('./cards/plugin/read-only-agents');
 const memory = require('./cards/plugin/memory-redacted');
+const wsAgents = require('./cards/plugin/workspace-agents-portable');
 const bashGuard = require('../scripts/troubleshooter-bash-guard');
 
 const RUNNER = path.join(__dirname, 'evaluate.js');
@@ -548,7 +549,7 @@ test('memory-redacted: committed HEAD files checked, working-tree edits ignored'
   const ws = dir('memws');
   const git = (...a) => spawnSync('git', ['-C', ws, ...a], { encoding: 'utf8' });
   assert(!memory.hasMemory(ws), 'not a git repo');
-  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't');
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); git('config', 'commit.gpgsign', 'false');
   fs.mkdirSync(path.join(ws, 'context'), { recursive: true });
   fs.writeFileSync(path.join(ws, 'context', 'platform.md'), '# clean\n');
   git('add', '.'); git('commit', '-q', '-m', 'init');
@@ -566,6 +567,54 @@ test('memory-redacted: committed HEAD files checked, working-tree edits ignored'
   r = check();
   assert(r.verdict === 'fail' && /context\/platform\.md/.test(r.evidence.join(' ')), JSON.stringify(r));
   assert(memory.judgeMemory([]).verdict === 'skip');
+});
+
+test('workspace-agents-portable: canonical, published and committed agents; legacy agents only warn', () => {
+  const ws = path.join(dir('agentsws'), 'acme');
+  const home = dir('claudehome');
+  const agent = (name, body, contract = true) => `---\nname: ${name}\n---\n${contract ? '## Runtime paths\n' : ''}${body}\n`;
+  const put = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
+  const check = () => wsAgents.checkWorkspaces([ws], path.join(__dirname, '..'), home);
+  put(path.join(ws, 'config.json'), '{"workspace":{"slug":"acme"}}');
+  assert(check().verdict === 'skip', 'no agents/ → skip');
+  put(path.join(ws, 'agents', 'assessor.md'), agent('acme-assessor', 'Read `{workspace_root}/acme/context/platform.md`.'));
+  put(path.join(home, 'agents', 'acme-assessor.md'), agent('acme-assessor', 'Read `{workspace_root}/acme/context/platform.md`.'));
+  put(path.join(home, 'agents', 'acme-billing-assessor.md'), agent('acme-billing-assessor', 'Read `C:/Users/x/acme-billing/context/platform.md`.'));
+  let r = check();
+  assert(r.verdict === 'pass', 'another workspace\'s published agent is not checked: ' + JSON.stringify(r));
+  put(path.join(home, 'agents', 'acme-assessor.md'), agent('acme-assessor', 'Read `C:/Users/x/acme/context/platform.md`.', false));
+  r = check();
+  assert(r.verdict === 'warn' && /published\(claude\)\/acme-assessor\.md:\d+: machine-path/.test(r.evidence.join(' ')), 'legacy → warn: ' + JSON.stringify(r));
+  assert(!/C:\/Users/.test(JSON.stringify(r)), 'evidence never echoes the path');
+  put(path.join(home, 'agents', 'acme-assessor.md'), agent('someone-elses-agent', 'Read `C:/Users/x/acme/context/platform.md`.'));
+  r = check();
+  assert(r.verdict === 'pass', 'a published file owned by another agent is skipped: ' + JSON.stringify(r));
+  put(path.join(ws, 'config.json'), '{"workspace":{"slug":"acme"},"repos":{"api":{"path":"/workspaces/acme-api"}}}');
+  put(path.join(ws, 'agents', 'api-implementer.md'), agent('acme-api-implementer', 'Run the tests in /workspaces/acme-api/src.'));
+  r = check();
+  assert(r.verdict === 'fail' && /agents\/api-implementer\.md:\d+: machine-path/.test(r.evidence.join(' ')), 'a config repo path counts: ' + JSON.stringify(r));
+  fs.unlinkSync(path.join(ws, 'agents', 'api-implementer.md'));
+  put(path.join(ws, 'agents', 'troubleshooter.md'), agent('acme-troubleshooter', 'node /home/x/.claude/plugins/cache/pipecrew/pipecrew/1.0.0/scripts/extract-block.js'));
+  r = check();
+  assert(r.verdict === 'fail' && /agents\/troubleshooter\.md:\d+: (machine-path|plugin-install-path)/.test(r.evidence.join(' ')), 'contract agent → fail: ' + JSON.stringify(r));
+  assert(wsAgents.judgeAgents([]).verdict === 'skip');
+  assert(wsAgents.judgeAgents([{ ws: 'a', files: 1, leaks: [] }]).verdict === 'pass');
+  assert(wsAgents.judgeAgents([{ ws: 'a', files: 1, leaks: [], error: 'exit 2' }]).verdict === 'error');
+});
+
+test('workspace-agents-portable: committed HEAD agents are checked when memory is on', () => {
+  const ws = path.join(dir('agentsmem'), 'acme');
+  const home = dir('claudehome2');
+  const git = (...a) => spawnSync('git', ['-C', ws, ...a], { encoding: 'utf8' });
+  fs.mkdirSync(path.join(ws, 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'config.json'), '{"workspace":{"slug":"acme"}}');
+  fs.writeFileSync(path.join(ws, 'agents', 'assessor.md'), '---\nname: acme-assessor\n---\n## Runtime paths\ncd /home/x/acme/agents\n');
+  git('init', '-q'); git('config', 'user.email', 't@t'); git('config', 'user.name', 't'); git('config', 'commit.gpgsign', 'false');
+  git('add', '.'); git('commit', '-q', '-m', 'init');
+  git('remote', 'add', 'origin', 'https://example.invalid/m.git');
+  fs.writeFileSync(path.join(ws, 'agents', 'assessor.md'), '---\nname: acme-assessor\n---\n## Runtime paths\nclean\n');
+  const r = wsAgents.checkWorkspaces([ws], path.join(__dirname, '..'), home);
+  assert(r.verdict === 'fail' && /HEAD:agents\/assessor\.md/.test(r.evidence.join(' ')), JSON.stringify(r));
 });
 
 fs.rmSync(TMP, { recursive: true, force: true });

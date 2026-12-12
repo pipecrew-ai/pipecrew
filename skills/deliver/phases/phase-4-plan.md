@@ -229,12 +229,15 @@ If adjust rounds ran, append: `(R adjust rounds before approval)`.
 
 #### Phase 4.5 — Dispatch Phase 5 implementers with task IDs
 
-When Phase 5 dispatch happens, every implementer agent is launched with a prompt that contains **only its task ID** plus a handful of pipeline-level context fields (worktree path, repo path, branch name). The implementer's first action is to load its task via the Read tool:
+When Phase 5 dispatch happens, every implementer agent is launched with a prompt that contains **only its task ID** plus a handful of pipeline-level context fields (`workspace_root`, `plugin_dir`, worktree path, repo path, branch name). The implementer's first action is to load its task via the Read tool:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are implementing a feature in the {repo-type} worktree at {worktree_path}.
 
-TASK FILE: ~/.claude/dal-pipeline/tasks/{task-id}.md
+TASK FILE: {run_dir}/tasks/{task-id}.md
 
 Your first action: use the Read tool to load the task file at the path above.
 The file's YAML frontmatter identifies the task (id, phase, repo, requirement refs). The body below the frontmatter is the full sub-task specification — feature summary, the numbered sub-task checklist, functional requirements (FR-X) and edge cases (EC-X) to enforce, the relevant data model and API design sections, endpoint list with exact spec field names, worktree path, and the expected report format.
@@ -254,4 +257,5 @@ CRITICAL FOR THIS DISPATCH (do not skip — these are the HARD RULES from `{plug
 - **R8 — Stay in your launched worktree.** Never `git checkout` another branch, never `git worktree add`, never edit outside `{worktree_path}`.
 
 Now: load the task file at the path above and implement the feature within `{worktree_path}`.
+```
 

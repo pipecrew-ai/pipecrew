@@ -15,10 +15,13 @@ const DIRS = ['context', 'agents', 'history', 'testcases'];
 
 const git = (dir, args, opts = {}) => spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
 
+// Real path: git prints long names, os.tmpdir() can hold an 8.3 short name on Windows.
+const real = p => { try { return fs.realpathSync.native(path.resolve(p)).toLowerCase(); } catch { return path.resolve(p).toLowerCase(); } };
+
 /** Memory on = a git repo (at its own root) with a remote and a HEAD. */
 function hasMemory(wsDir) {
   const top = git(wsDir, ['rev-parse', '--show-toplevel']);
-  if (top.status !== 0 || path.resolve(top.stdout.trim()).toLowerCase() !== path.resolve(wsDir).toLowerCase()) return false;
+  if (top.status !== 0 || real(top.stdout.trim()) !== real(wsDir)) return false;
   return git(wsDir, ['remote']).stdout.trim().length > 0 && git(wsDir, ['rev-parse', '--verify', 'HEAD']).status === 0;
 }
 

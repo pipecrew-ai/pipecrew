@@ -24,10 +24,10 @@ Eleven distinct artifacts, three tiers.
 | **architecture-overview.mmd** | `context/diagrams/architecture-overview.mmd` | High-level C4-style block diagram, ~10 nodes in 4 subgraphs (Frontends / Backend services / Queues / Data sources) | Phase B2 |
 | **architecture.mmd** | `context/diagrams/architecture.mmd` | Detailed topology — every service, DB, queue, Lambda, with edge labels | Phase B2 |
 | **learn-log.md** | `history/learn-log.md` | Initialized empty; populated by `/learn` over time as a durable history of what the workspace has learned from feedback. Lives under `history/` (NOT `context/`) so it isn't auto-loaded into agent context windows. | Phase C (creates the empty file) |
-| **{slug}-product-owner.md** | `agents/{slug}-product-owner.md` | Workspace-tailored requirements agent (knows domain entities, user roles, business rules) | Phase C step 3 from `templates/agents/product-owner.md.template` |
+| **{slug}-product-owner** | `agents/product-owner.md` | Workspace-tailored requirements agent (knows domain entities, user roles, business rules) | Phase C step 3 from `templates/agents/product-owner.md.template` |
 | **pipecrew:ux-consultant** | `{plugin_dir}/agents/ux-consultant.md` | Framework-agnostic UX agent — **not workspace-generated**. Authors `DESIGN_SYSTEM.md` in B3 (discovery mode) and consumes it in Phase 5b (design mode); reads the repo's design system + `platform.md` at dispatch. | Ships with the plugin |
-| **{slug}-assessor.md** | `agents/{slug}-assessor.md` | Workspace-tailored cross-repo verifier (knows entity map, integration patterns) | Phase C step 3 |
-| **{slug}-troubleshooter.md** | `agents/{slug}-troubleshooter.md` | Workspace-tailored read-only triage agent (knows OBSERVABILITY routing) | Phase C step 3 |
+| **{slug}-assessor** | `agents/assessor.md` | Workspace-tailored cross-repo verifier (knows entity map, integration patterns) | Phase C step 3 |
+| **{slug}-troubleshooter** | `agents/troubleshooter.md` | Workspace-tailored read-only triage agent (knows OBSERVABILITY routing) | Phase C step 3 |
 
 ### Tier 2 — Per-repo context (one copy per repo, under `{repo}/`)
 
@@ -52,7 +52,7 @@ These artifacts live in run dirs (not the workspace `context/` tier) because the
 
 | Artifact | Path | Source | Created by |
 |---|---|---|---|
-| **`~/.claude/agents/{slug}-{role}.md`** | user-level agents directory | Copy of `{workspace_root}/{slug}/agents/{role}.md` | Phase C step 3 publishes copies so Claude Code's `subagent_type` resolves the workspace-tailored agents |
+| **`{agents_dir}/{slug}-{role}.md`** | user-level agents directory: `~/.claude/agents/` (Claude Code) or `~/.cursor/agents/` (Cursor) | Copy of `{workspace_root}/{slug}/agents/{role}.md`. Both copies keep the `{workspace_root}` and `{plugin_dir}` tokens. | `/discover` Phase C and `/join` publish copies with `scripts/workspace-agents.js publish`, so the harness's `subagent_type` resolves the workspace-tailored agents from the next session |
 
 ---
 
@@ -63,7 +63,7 @@ Rows = artifact. Columns = agent. ✓ = primary read. • = optional / condition
 | Artifact | repo-discoverer | architect | task-planner | implementers | reviewers | UX consultant | assessor | feedback-learner | context-manager | troubleshooter | reporter | product-owner |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **config.json** | • (passes repo_key + path in dispatch) | ✓ | ✓ | • | • | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| **platform.md** | — | ✓ | ✓ (§ Established Patterns) | — | — | ✓ | ✓ | ✓ | ✓ | ✓ (OBSERVABILITY block) | — | • |
+| **platform.md** | — | ✓ | ✓ (§ Established Patterns) | — | — | ✓ | ✓ | ✓ | ✓ | ✓ (OBSERVABILITY block) | — | ✓ |
 | **audit-findings.md** | (writes its own slice into its profile) | ✓ (aggregates from every profile, writes the file) | ✓ (filters → injects into task file Known Anti-Patterns) | (via task file) | (via task file) | — | • | • | • | — | — | — |
 | **outputs/repo-profiles/{key}.json** (per-run, B2.0) | ✓ (it IS this agent — writes one per dispatch) | ✓ (reads ALL profiles in B2 — primary input for synthesis) | — | — | — | — | — | — | — | — | — | — |
 | **architecture.mmd / architecture-overview.mmd** | — | • (cross-check) | — | — | — | — | — | — | — | — | — | — |
@@ -139,7 +139,7 @@ These agents work primarily from one repo at a time. They don't load workspace-w
 - Spec file (api-services with api-first policy)
 - **Writes** its REPO_PROFILE JSON to `{run_dir}/outputs/repo-profiles/{repo_key}.json` (~3 KB). Reads no sibling repos and no workspace docs.
 
-**Implementers** (12 stack-specific agents — `spring-boot-api-implementer`, `react-feature-implementer`, etc.)
+**Implementers** (12 stack-specific agents — `spring-boot-implementer`, `react-implementer`, etc.)
 - Their **task file** at `{run_dir}/tasks/{task-id}.md` (R0 — primary input)
 - The **repo's CLAUDE.md** + agent-context docs it points to (R1)
 - 1-2 existing analog files in the repo (R10)
@@ -148,7 +148,7 @@ These agents work primarily from one repo at a time. They don't load workspace-w
 
 > Implementers do **not** load platform.md directly — what they need from it is pre-injected into their task file's `## Architecture context`, `## Known Anti-Patterns`, and `## Out of Scope` sections by the task-planner.
 
-**Reviewers** (4 stack-specific agents — `spring-boot-code-reviewer`, `react-code-reviewer`, etc.)
+**Reviewers** (10 stack-specific agents — `spring-boot-reviewer`, `react-reviewer`, etc.)
 - The git diff (the only material the reviewer truly inspects)
 - The **repo's CLAUDE.md** + agent-context (for convention checks)
 - The OpenAPI spec (api-first) or architect's inline contract (code-first)
@@ -166,7 +166,7 @@ These agents work primarily from one repo at a time. They don't load workspace-w
 - The actual schema / spec files being edited
 
 **product-owner** (`{slug}-product-owner`, Phase 1)
-- platform.md (some — for domain vocabulary)
+- platform.md (in full, at every dispatch)
 - The user's feature description
 - For `--from-deferred` runs: the deferred follow-up file
 
@@ -193,7 +193,7 @@ These agents work primarily from one repo at a time. They don't load workspace-w
 
 5. **Diagrams (`*.mmd`) are for humans + the site-view UI**, not agents. The architect can cross-check them during design but typically uses platform.md instead.
 
-6. **Workspace-level agent files (`{slug}-*.md`) are read once by Claude Code at dispatch time** to resolve `subagent_type` — they aren't loaded as data by other agents.
+6. **The harness loads the published workspace agents (`{agents_dir}/{slug}-*.md`) at session start** to resolve `subagent_type`. A copy published mid-session resolves only in the next session. Until then the `general-purpose` fallback reads the canonical `{workspace_root}/{slug}/agents/{role}.md` as data.
 
 7. **`learn-log.md` is uniquely append-only**. Only `/learn` writes it; only `feedback-learner` reads it. It's the workspace's institutional memory.
 
@@ -213,7 +213,7 @@ These agents work primarily from one repo at a time. They don't load workspace-w
 | 2 | **CLAUDE.md is the per-repo identity. Keep it lean.** | Every agent that touches a repo reads it. Bloat compounds across dispatches. | Keep CLAUDE.md ≤ ~5K tokens. Push deep-dive material into `agent-context/` and link via the `## Deep context` index. New conventions belong here when they're repo-specific. |
 | 3 | **Workspace-wide patterns belong in platform.md § Established Patterns.** | This is the single durable workspace tier. Read by ~6 orchestration-tier agents. | Cross-cutting decisions (auth strategy, observability, ORM choice if uniform across repos) go here. Stack-specific traps go in plugin anti-patterns. Per-repo deviations go in that repo's CLAUDE.md. |
 | 4 | **Generic stack knowledge belongs in the plugin, not the workspace.** | Universal traps don't change per workspace. Maintaining N copies invites drift. | New stack-conventional anti-patterns go in `{plugin_dir}/anti-patterns/{type}.md`. The task-planner auto-injects the relevant ones. |
-| 5 | **Workspace-tailored agents (`{slug}-*.md`) inherit context once at creation, not per dispatch.** | Phase C bakes domain into their system prompt at agent-publish time. | Domain-specific reasoning that's load-bearing for product-owner / UX / assessor / troubleshooter goes in their template files. Hand-edits to `{workspace_root}/{slug}/agents/{role}.md` persist; re-running `/discover` Phase C would overwrite them — back up first. |
+| 5 | **Workspace-tailored agents (`{slug}-*.md`) read workspace context at dispatch; generation fills only their placeholders.** | Phase C Step 3 fills only the `{{…}}` placeholders: workspace slug and name, template version, and the assessor's quality standards. The product-owner, assessor and troubleshooter read `platform.md` at dispatch (the assessor when its dispatch names it, the troubleshooter after `observability.json`). Generated `{type}-implementer` and `{type}-reviewer` agents get their stack guidance filled into placeholders at generation (Phase C Step 3.25), never at publish. Publish only copies the tokenized file: `{workspace_root}` and `{plugin_dir}` stay tokens, and each dispatch passes their values (`{plugin_dir}/rules/workspace-agents.md` §2). | Domain-specific behavior that's load-bearing for product-owner / assessor / troubleshooter goes in their template files; domain facts go in `platform.md`. Hand-edits to `{workspace_root}/{slug}/agents/{role}.md` persist until the agent is regenerated (`{plugin_dir}/rules/workspace-agents.md` §5), which overwrites them — back up first. |
 | 6 | **`/discover` produces context. `/deliver` consumes it. `/learn` updates it. `/context-refresh` keeps it current.** | Each skill has a defined role in the lifecycle. | Don't have `/deliver` mutate workspace docs (only `/learn` and `/context-refresh` do). Don't have `/learn` write code (only `/deliver` does — fix-round dispatches notwithstanding). Respect the boundaries. |
 | 7 | **R10 (Inherit, don't invent) is the implementer's prime discipline.** | Once stacks/{type}.md was dropped, R10 became the explicit version of what those docs implicitly enforced. Reviewers gate-check it via the Pattern Adherence pass. | New implementers MUST cite R10 + its enforcement (find analog → follow). New reviewers MUST include the Pattern Adherence pass. Without these, conventions drift across runs. |
 | 8 | **Diagrams are visual reference, not agent input.** | `architecture.mmd` is rendered for humans; agents read platform.md's text instead. | Don't write logic that depends on agents parsing Mermaid. Use the diagrams as docs that humans + the site-view UI consume. |

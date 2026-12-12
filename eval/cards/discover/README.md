@@ -22,4 +22,4 @@ matches what it actually found in the code.
 |---|---|---|
 | `discover-agrees` | What /discover reports matches what it found in the repos. | `report-matches-profiles` (ai) |
 
-Not covered by a feature card yet: the generated agents and the repo `AGENTS.md` files.
+The generated agents hold no machine path: `plugin/workspace-agents-portable`. Not covered by a feature card yet: the repo `AGENTS.md` files.

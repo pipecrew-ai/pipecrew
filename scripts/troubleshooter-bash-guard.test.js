@@ -145,6 +145,34 @@ expectAllow('ping -c 4 8.8.8.8');
 // Plugin scripts
 expectAllow('node scripts/extract-block.js platform.md OBSERVABILITY');
 expectAllow('node /plugin/scripts/validate-observability.js platform.md');
+expectAllow('node "C:/Users/Some User/.claude/plugins/cache/pipecrew/pipecrew/1.27.0/scripts/extract-block.js" "C:/Users/Some User/ws/acme/context/platform.md" OBSERVABILITY');
+expectAllow("node '/home/some user/pipecrew/scripts/extract-block.js' platform.md OBSERVABILITY");
+expectDeny('node "C:/Users/Some User/pipecrew/scripts/other-script.js" platform.md');
+expectDeny('node -e "require(\'fs\')" extract-block.js');
+expectDeny('node "-e" "require(\'fs\')" extract-block.js');
+expectDeny('node "--eval=require(\'fs\').writeFileSync(\'x\', \'y\')//extract-block.js"');
+expectDeny('node --print=process.exit()//extract-block.js');
+expectDeny('node "/x/extract-block.js/../../other.js" platform.md');
+expectAllow('node extract-block.js platform.md OBSERVABILITY');
+
+// git -C <repo>: classified like the same git command without -C
+expectAllow('git -C "/home/some user/repo" log --oneline --since=2d -- src/app.ts');
+expectAllow("git -C '/home/u/repo' show HEAD~1");
+expectAllow('git -C /home/u/repo diff HEAD~3');
+expectDeny('git -C /home/u/repo commit -m x');
+expectDeny('git -C "/home/u/repo" reset --hard');
+expectDeny('git -C /x;rm log');
+expectDeny('git -C "a\\" log; git push; echo \\"" log');
+expectAllow('git -C "C:\\Users\\x\\repo" log --oneline');
+// -c sets config (hooks, pagers, aliases run code); shell expansion turns a -C word into more words
+expectDeny('git -c core.fsmonitor=x status');
+expectDeny('git -c "alias.log-x=!id" log-x');
+expectDeny('git -C {.,clean,-fdx,.} log');
+expectDeny('git -C * log');
+expectDeny('node \\--eval=x//extract-block.js');
+expectDeny('node "${x:--}-eval=x//extract-block.js"');
+expectDeny("node $'\\x2d'-eval=x//extract-block.js");
+expectDeny('node {-,-}-eval=x//extract-block.js');
 
 console.log('\n=== DENY: mutations the guard must catch ===\n');
 

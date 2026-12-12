@@ -41,28 +41,37 @@ You can invoke any of these with the `Agent` tool from anywhere — `subagent_ty
 | `ux-consultant` | Pre-implementation UX recommendations against any frontend repo's design system. |
 | `product-brainstormer` | Greenfield brainstorming — interactive discovery before any repos exist. Pre-pipeline by design. |
 | `reporter` | Reads any run dir + checkpoints + scratchpad and produces an execution report. Doesn't care if the run was complete, partial, or never finished. |
-| `*-code-reviewer` (4) | Read-only diff review. Inputs: repo path, requirements list, endpoints implemented, spec files. Same call pattern `/review` uses internally. |
+| `*-reviewer` (10) | Read-only diff review. Inputs: `workspace_root` and `plugin_dir` (the first two prompt lines), repo path, requirements list, endpoints implemented, spec files. Same call pattern `/review` uses internally. |
 
 ### Standalone-capable but with implicit prereqs
 
 | Agent | Prereq the pipeline normally satisfies |
 |-------|---------------------------------------|
-| 12 implementers (`spring-boot-api-implementer`, `react-feature-implementer`, etc.) | Expect a **task file** at `~/.claude/dal-pipeline/tasks/{task-id}.md` per the canonical dispatch template. You'd hand-write one to use them solo. |
+| Stack implementers (`spring-boot-implementer`, `react-implementer`, etc.) | Expect a **task file** at `{run_dir}/tasks/{task-id}.md` per the canonical dispatch template. You'd hand-write one to use them solo. |
 | `openapi-spec-editor` | Expects an `affected_services` list + `api_design` block from the architect's output. You'd construct these manually. |
 | `schema-implementer` | Expects `affected_contracts` + `contract_design`. Same — hand-construct. |
-| `mock-endpoint-implementer` | Expects spec files + endpoint list + seed-data hints. Easy to provide. |
+| `mock-implementer` | Expects spec files + endpoint list + seed-data hints. Easy to provide. |
 | `feedback-learner` | Used internally by `/learn`. Direct invocation works; same shape as the slash command. |
 | `context-manager` | Used internally by `/context-refresh` and Phase 7. Direct invocation works in five modes (`full`, `claude-only`, `init`, `refresh`, `audit`). |
+
+Every implementer dispatch, solo included, starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`.
 
 ### Workspace-published agents (require a workspace)
 
 | Agent | What it needs |
 |-------|--------------|
-| `{slug}-product-owner` | Published by `/discover` to `~/.claude/agents/`. Needs the workspace slug to exist. |
+| `{slug}-product-owner` | Published by `/discover` and `/join` to `~/.claude/agents/` (`~/.cursor/agents/` under Cursor); available from the next session. Needs the workspace slug to exist. A direct dispatch starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` on two lines. |
 | `{slug}-assessor` | Same — workspace-specific cross-repo assessor. |
 | `{slug}-troubleshooter` | Same — workspace-specific cross-repo incident triage. |
 
-These are **per-workspace customizations** of the generic plugin agents. They carry domain-specific instructions discovered during onboarding. You can use the **plugin-shipped fallbacks** (`pipecrew:product-brainstormer`, `pipecrew:ux-consultant`) without a workspace.
+If `{slug}-{role}` is not an available `subagent_type` in this session (not published, or published after the session started), and the canonical copy exists, dispatch `general-purpose` with a prompt that starts:
+```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+Read and behave as the agent defined at {workspace_root}/{slug}/agents/{role}.md, then:
+```
+
+These are **per-workspace customizations** of the generic plugin agents. Generation fills only their `{{…}}` placeholders; they read workspace context such as `platform.md` at dispatch. You can use the **plugin-shipped fallbacks** (`pipecrew:product-brainstormer`, `pipecrew:ux-consultant`) without a workspace.
 
 ---
 
@@ -127,10 +136,11 @@ status: todo
 # Add user export endpoint
 {feature summary, FR/EC list, sub-tasks, ...}
 ```
-Then dispatch:
+Then dispatch `pipecrew:react-implementer` with this prompt (replace both values with absolute paths, forward slashes):
 ```
-Use the pipecrew:react-feature-implementer agent. Task file:
-~/.claude/dal-pipeline/tasks/my-task.md. Worktree: /path/to/worktree.
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+Task file: /path/to/my-task.md. Worktree: /path/to/worktree.
 ```
 
 This is rarely worth doing manually — `/deliver` exists precisely because the input setup is tedious. But it's possible.
@@ -141,7 +151,7 @@ This is rarely worth doing manually — `/deliver` exists precisely because the 
 
 1. **Implementers expect their task file to exist.** R0 (HARD RULE in `rules/implementer-common.md`) is "task file is your source of truth." Without one, they'll error out or produce thin output.
 
-2. **`{plugin_dir}` references inside agent prompts** assume the plugin is installed. If you copy-paste an agent prompt elsewhere, you'd need to substitute paths. Inside Claude Code with the plugin installed, this resolves automatically.
+2. **`{plugin_dir}` references inside agent prompts** assume the plugin is installed. If you copy-paste an agent prompt elsewhere, you'd need to substitute paths. Workspace agents, and every implementer and reviewer (plugin-shipped included), take the values of `{workspace_root}` and `{plugin_dir}` from the `workspace_root:` and `plugin_dir:` lines that start the dispatch prompt.
 
 3. **Workspace agents are slug-specific.** Outside the workspace they were published for, fall back to the generic `pipecrew:product-brainstormer` / `pipecrew:ux-consultant` versions.
 

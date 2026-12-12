@@ -9,7 +9,7 @@ Reviewers **raise issues only** — they do not fix anything. If fixes are neede
 This phase runs for:
 - **Backend + Workers**: one reviewer per affected service whose repo type has a matching reviewer agent (see `TYPE_TO_AGENT` table in `dispatch-rules.md`). The reviewer prompt is shaped by the service's `spec_policy` (see Step 1).
 - **Frontend**: one reviewer for the frontend worktree if Phase 5b ran. Type-aware via `TYPE_TO_AGENT` (`react` → `react-reviewer`, `nextjs` → `nextjs-reviewer`) — resolved from the frontend repo's `type` in config.
-- **Infrastructure**: one reviewer per affected infra repo. Type-aware via `TYPE_TO_AGENT` (`cdk` → `cdk-reviewer`, `terraform` → `terraform-reviewer`). The reviewer's contract is the per-repo entry in the architect's `INFRASTRUCTURE_IMPACT` block (Phase 2); `spec_policy: infra`. The implementer's `cdk diff` (the delta — preferred; full `cdk synth` is the fallback) / `terraform plan` output is consumed as a verification artifact alongside the source diff. The reviewer NEVER runs `terraform apply` or `cdk deploy` — it produces findings only.
+- **Infrastructure**: one reviewer per affected infra repo. Type-aware via `TYPE_TO_AGENT` (`cdk` → `cdk-reviewer`, `terraform` → `terraform-reviewer`). The reviewer's contract is the per-repo entry in the architect's `INFRASTRUCTURE_IMPACT` block (Phase 2); `spec_policy: infra`. The implementer's `cdk diff` (the delta — preferred; full `cdk synth` is the fallback) / `terraform plan` output is consumed as a verification artifact alongside the source diff. The reviewer NEVER runs `terraform apply` or `cdk deploy` — it produces findings only. Start its prompt with the lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`.
 
 This phase is SKIPPED for:
 - **Mock server** — mocks are transient and reviewed implicitly by the frontend tests consuming them
@@ -66,6 +66,9 @@ For each entry in `services[]` (the `spec_policy` field is already there — no 
 **prompt template**:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 Review the backend implementation of feature "{feature_summary}" at `{service_worktree_path}` (branch `feature/{feature-slug}`). Read-only on the code — produce a structured findings report only.
 
 REPORT FILE (Write your full report here — your final message is only the digest per your system prompt's Report delivery rule):
@@ -158,6 +161,9 @@ Look up the reviewer via `TYPE_TO_AGENT`: resolve the frontend repo (`config.rep
 **prompt template**:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 Review the frontend implementation of feature "{feature_summary}" at `{frontend_worktree_path}` (branch `feature/{feature-slug}`). Read-only on the code — produce a structured findings report only.
 
 REPORT FILE (Write your full report here — your final message is only the digest per your system prompt's Report delivery rule):
@@ -335,9 +341,12 @@ Step 3 is invoked **per repo**, always for one repo at a time, from Step 2: imme
 
    **Recipe-cited findings carry their fix directive.** For any finding whose Problem cites a recipe (`context/recipes/<name>.yml`), Read that recipe's `fix` field and append it verbatim to the fix-list entry (see the template below). This is the ONLY authorized use of a recipe's fix template outside `/patch` — it is safe here because the hit is on the feature's own new/changed lines (the reviewer routed pre-existing hits to `/patch` as Suggestions; they never become task files), and the recipe's `fix` is the team's already-decided design for this class.
 
-2. **Re-dispatch the original implementer.** Look up the implementer's `subagent_type` via the `TYPE_TO_AGENT` table in `dispatch-rules.md` (the same lookup Phase 5 used). Use this prompt template:
+2. **Re-dispatch the original implementer.** Look up the implementer's `subagent_type` via the `TYPE_TO_AGENT` table in `dispatch-rules.md` (the same lookup Phase 5 used). If Phase 5 dispatched this implementer as `general-purpose` with a `Read and behave as the agent defined at {workspace_root}/{slug}/agents/{type}-implementer.md, then:` line, dispatch the fix round the same way: put that line right after the two header lines (`{plugin_dir}/rules/workspace-agents.md` § 3). Use this prompt template:
 
 ```
+workspace_root: {workspace_root}
+plugin_dir: {plugin_dir}
+
 You are running a FIX ROUND on the implementation in the worktree at {worktree_path} (branch: feature/{feature-slug}).
 
 The code reviewer flagged the following issues. Apply each fix, then re-test.

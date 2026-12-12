@@ -227,10 +227,14 @@ for each stack's `spec_policy`.
 **Workspace agents** are generated per-workspace by `/discover` (`product-owner`, `assessor`,
 `troubleshooter`). Each is stored both as a version-controlled canonical copy at
 `{workspace_root}/{slug}/agents/{role}.md` and a published copy at `~/.claude/agents/{slug}-{role}.md`
-so the `Agent` tool resolves `subagent_type: {slug}-assessor` directly. Naming is `{workspace-slug}-{role}`
-(e.g. `dal-assessor`), so multiple workspaces coexist cleanly.
+(`~/.cursor/agents/` under Cursor) so the `Agent` tool resolves `subagent_type: {slug}-assessor` directly.
+Naming is `{workspace-slug}-{role}` (e.g. `dal-assessor`), so multiple workspaces coexist cleanly.
+Both copies keep the `{workspace_root}` and `{plugin_dir}` tokens; every dispatch starts its prompt
+with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`.
 
-Refresh after hand-editing the canonical copy with `/discover --resume --workspace={slug}`.
+After hand-editing the canonical copy, publish it again with
+`node {plugin_dir}/scripts/workspace-agents.js publish --workspace-dir={workspace_root}/{slug}`.
+The new copy is available from the next session.
 
 ## Testing
 
@@ -275,7 +279,7 @@ Run `/join` **from the directory the project should live in**: it clones the mem
 there, then resolves each code repo independently — cloning it beside the workspace (from
 the `repo_url` recorded at onboarding or backfilled from the owner's git remotes on
 `/memory-sync sync`), pointing at a copy the teammate already has, or, when no URL is
-known, prompting for one to clone — and rebuilds their machine-local `config.json`, ending
+known, prompting for one to clone — rebuilds their machine-local `config.json`, and publishes the workspace agents, ending
 with the same repos-plus-workspace layout the owner has. A repo is left out only by an
 explicit skip, never silently. They
 immediately run `/deliver` against the same shared platform context. Day-to-day,

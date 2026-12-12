@@ -24,9 +24,9 @@ After `/discover` completes, you get:
 │       ├── INDEX.md                 ← one-line-per-ADR index, read by SA in Step 0
 │       └── ADR-NNN-<slug>.md        ← one file per ADR
 ├── agents/
-│   ├── {slug}-product-owner.md      ← workspace-tailored agents
-│   ├── {slug}-assessor.md
-│   └── {slug}-troubleshooter.md
+│   ├── product-owner.md             ← workspace-tailored agents (canonical copies)
+│   ├── assessor.md
+│   └── troubleshooter.md
 ├── agent-memory/
 │   └── solution-architect/          ← rare architect-private notes (thin)
 └── runs/discover/{run_id}/
@@ -312,14 +312,14 @@ Three workspace-specific agents materialized from plugin templates:
 
 | Template | Output | Purpose |
 |---|---|---|
-| `agents/templates/product-owner.md` | `{workspace}/agents/{slug}-product-owner.md` | Phase 1 of `/deliver` — translates feature ideas → FR/EC |
-| `agents/templates/assessor.md` | `{workspace}/agents/{slug}-assessor.md` | Phase 6 of `/deliver` — cross-repo verification |
-| `agents/templates/troubleshooter.md` | `{workspace}/agents/{slug}-troubleshooter.md` | `/troubleshoot` — cross-repo incident triage |
+| `templates/agents/product-owner.md.template` | `{workspace}/agents/product-owner.md` | Phase 1 of `/deliver` — translates feature ideas → FR/EC |
+| `templates/agents/assessor.md.template` | `{workspace}/agents/assessor.md` | Phase 6 of `/deliver` — cross-repo verification |
+| `templates/agents/troubleshooter.md.template` | `{workspace}/agents/troubleshooter.md` | `/troubleshoot` — cross-repo incident triage |
 | `agents/ux-consultant.md` (base — not templated) | — (dispatched as `pipecrew:ux-consultant`) | B3 discovery (authors DESIGN_SYSTEM.md) + Phase 5b design spec |
 
-Templates contain `{{placeholders}}` filled from B1 + B2 outputs (workspace name, primary entities, user roles, i18n config).
+Templates contain `{{placeholders}}` (workspace slug and name, template version, assessor quality standards). Generation fills only the `{{…}}` placeholders. The runtime tokens `{workspace_root}` and `{plugin_dir}` stay verbatim; each dispatch starts its prompt with `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}` (`{plugin_dir}/rules/workspace-agents.md`).
 
-**Publication step**: each generated agent is also copied to `~/.claude/agents/` so it resolves as a first-class `subagent_type` in the Agent tool. Without publication, `/deliver` falls back to `general-purpose` with a preamble.
+**Publication step**: Phase C runs `workspace-agents.js check`, then `workspace-agents.js publish`. `publish` copies each generated agent to `{agents_dir}/{slug}-{role}.md` (`~/.claude/agents/` or `~/.cursor/agents/`) so it resolves as a first-class `subagent_type` in the Agent tool. A newly published agent loads from the next session; until then, or when it is not published, `/deliver` falls back to `general-purpose` with a preamble that starts with the `workspace_root:` and `plugin_dir:` lines.
 
 ### C.4 — `CLAUDE.md` per repo
 
@@ -349,6 +349,7 @@ Final phase. Validates everything generated:
 | Every generated `CLAUDE.md` passes guardrails | `validate-claude-md.js` |
 | `checkpoints.jsonl` has no schema violations | `validate-checkpoints.js` |
 | Each domain agent file has the required frontmatter | inline check |
+| No workspace agent holds a machine path, an unfilled `{{…}}` placeholder or a leftover `{slug}` token | `workspace-agents.js check` |
 | `audit-findings.md` exists if any agent emitted findings | inline check |
 
 Writes `runs/discover/{run_id}/report.md` — one-page summary with:

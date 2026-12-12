@@ -23,7 +23,7 @@ Four hard problems drive the design:
 
 `audit-findings.md` and `platform.md § Known Constraints` routinely quote **live credentials** verbatim (e.g. a hardcoded API key found at `file:line`). Pushing those to GitHub — even a private repo — writes them into history permanently.
 
-**Rule:** every sync runs `scripts/redact-secrets.js` over the committed files first. Findings keep the `file:line` + description (enough to locate and rotate the real secret in the *code* repo) but the **literal secret value is replaced** with `[REDACTED-<kind>]`. The repo is **private** as a second layer. Redaction is **in place** (local copy = committed copy) so the working tree never drifts from the remote and the doc never re-grows the secret.
+**Rule:** every sync runs `scripts/redact-secrets.js` over the committed files before it commits. Only the `agents/` path check (§4) runs earlier. Findings keep the `file:line` + description (enough to locate and rotate the real secret in the *code* repo) but the **literal secret value is replaced** with `[REDACTED-<kind>]`. The repo is **private** as a second layer. Redaction is **in place** (local copy = committed copy) so the working tree never drifts from the remote and the doc never re-grows the secret.
 
 Redaction is heuristic (see the script). Patterns favor *no false negatives on real credential shapes* over catching every high-entropy string — it deliberately does **not** redact git SHAs, AWS account IDs, or `${ENV_VAR}` references (those aren't credentials, and mangling them would corrupt ADRs/diffs). The private-repo default is the backstop for anything the heuristic misses.
 
@@ -34,7 +34,7 @@ Redaction is heuristic (see the script). Patterns favor *no false negatives on r
 **Approach (zero runtime change):**
 - `config.json` stays exactly as today — local, absolute paths — and is **gitignored** from the memory repo.
 - The sync routine generates a portable **`config.portable.json`** (the same structure, but each repo's absolute `path` replaced by `dir` = the path *relative to* `repos_root`, with `repos_root` factored out). That portable file **is** committed — it's the durable record of "which repos / services / spec policies / domain this workspace has".
-- On a fresh clone, `/discover --rehydrate` (or `--resume`) rebuilds the local `config.json` from `config.portable.json` by prompting for / detecting the local `repos_root`.
+- On a fresh clone, `/join` runs `scripts/rehydrate-config.js` to rebuild the local `config.json` from `config.portable.json`, prompting for / detecting the local `repos_root`.
 
 No existing config reader changes — they keep reading the local absolute `config.json`.
 
@@ -42,7 +42,7 @@ No existing config reader changes — they keep reading the local absolute `conf
 
 Because the repo is shared, two machines can change memory between syncs. The sync routine handles this on both sides:
 
-- **Read (pre-flight).** `sync-memory.js pull <ws>` runs at the start of each `/discover` / `/deliver` / `/learn` / `/context-refresh` run: `fetch` + `pull --rebase`, so the run starts from the team's latest. It refuses to pull over a dirty local tree (the next sync reconciles instead) and warn-skips on any failure — a stale-but-local copy is better than a blocked run.
+- **Read (pre-flight).** `sync-memory.js pull <ws>` runs at the start of each `/discover` / `/deliver` / `/learn` / `/context-refresh` run: `fetch` + `pull --rebase`, so the run starts from the team's latest. It refuses to pull over a dirty local tree (the next sync reconciles instead), except that held-back `agents/` files are fast-forwarded around unless the pull changes them, and warn-skips on any failure — a stale-but-local copy is better than a blocked run.
 - **Write (rebase before publish).** Every sync commits first, then `fetch` + `rebase` its fresh commit onto `origin/<branch>` before pushing — so a sibling's push isn't warn-dropped on a non-fast-forward race.
 - **Conflict.** A rebase conflict in any mode **aborts and falls back to PR** — the commit is parked on a `memory/<checkpoint>-<sha>` branch and a human resolves it in GitHub. We never auto-resolve canon, and local `main` is reset back to `origin/main` so the next run starts clean.
 
@@ -58,7 +58,7 @@ In all modes a rebase conflict forces PR. `gh` absence/auth-failure degrades gra
 
 ### 4. Version durable memory, ignore run noise
 
-Committed: `context/` (platform.md, diagrams/, observability.json, audit-findings.md, adrs/), `agents/`, `history/learn-log.md`, `config.portable.json`, the `.gitignore` itself.
+Committed: `context/` (platform.md, diagrams/, observability.json, audit-findings.md, adrs/), `agents/`, `history/learn-log.md`, `config.portable.json`, the `.gitignore` itself. `agents/` must stay machine-independent: its files keep the `{workspace_root}` and `{plugin_dir}` tokens. Every sync rewrites known machine paths in `agents/` to those tokens. A file that still holds a machine path is held back: the sync leaves it unchanged, does not commit it, and prints its `file:line` findings as `WARN … not synced` lines. Everything else is committed. Fix the listed lines, then sync again (`{plugin_dir}/rules/workspace-agents.md` § 4).
 
 Ignored (`templates/workspace-memory.gitignore`): `runs/` (scratchpads, checkpoints.jsonl, outputs, reports — large & churny; token trends stay local), `config.json`, `config.local.json`, `.observability-draft.json`, `.in_use/`, `awaiting_input.json`, autoapprove markers, `settings.local.json`, OS cruft.
 
@@ -67,7 +67,8 @@ Ignored (`templates/workspace-memory.gitignore`): `runs/` (scratchpads, checkpoi
 | File | Role |
 |---|---|
 | `scripts/redact-secrets.js` | Redact credential values in text files. `--check` mode (report only, exit 1 on hit) for pre-commit/CI; default redacts in place. Reused by the sync routine. |
-| `scripts/sync-memory.js` | The end-to-end sync: redact → regenerate `config.portable.json` → commit → `rebase` onto `origin` → publish per `sync_mode` (commit / PR). Plus read-only `pull` (pre-flight fetch+rebase) and `status` (freshness / ahead-behind / unpushed, `--json` for tooling) subcommands. Idempotent; no-ops cleanly when nothing changed; warns (never fails the skill) on no-remote/auth/conflict. |
+| `scripts/workspace-agents.js` | Keeps workspace agents machine-independent. `check` reports machine paths, unfilled `{{…}}` placeholders and leftover `{slug}` tokens; `tokenize` rewrites known workspace and plugin paths to `{workspace_root}` / `{plugin_dir}`; `publish` copies `agents/*.md` to the harness agents dir as `{slug}-{role}.md`. The sync routine reuses its tokenize + check. |
+| `scripts/sync-memory.js` | The end-to-end sync: tokenize + check `agents/` (a file that still holds a machine path is held back and reported as `WARN … not synced`; the rest is committed) → redact → regenerate `config.portable.json` → commit → `rebase` onto `origin` → publish per `sync_mode` (commit / PR). Plus read-only `pull` (pre-flight fetch+rebase) and `status` (freshness / ahead-behind / unpushed, `--json` for tooling) subcommands. Idempotent; no-ops cleanly when nothing changed; warns (never fails the skill) on no-remote/auth/conflict. |
 | `skills/memory-sync/SKILL.md` | The `/pipecrew:memory-sync` skill — manual control surface over the script: `status`, `pull`, `sync` (retry a failed push / publish hand edits), `enable` (turn memory on for an already-onboarded workspace without re-running `/discover`). Named `memory-sync` (not `memory`) to avoid Claude Code's built-in `/memory`. The automatic syncs are unaffected. |
 | `templates/workspace-memory.gitignore` | The `.gitignore` written into the memory repo at bootstrap. |
 | `workspace-config.schema.json` → `workspace.memory` | Opt-in config: `{ enabled, remote, repo_name, visibility, sync_mode }`. Absent ⇒ feature off (current behavior). |
@@ -90,13 +91,13 @@ Ignored (`templates/workspace-memory.gitignore`): `runs/` (scratchpads, checkpoi
 | When | Action |
 |---|---|
 | **Pre-flight** — start of any `/discover` / `/deliver` / `/learn` / `/context-refresh` run (if `memory.enabled`) | `sync-memory.js pull {ws}` — fetch + `pull --rebase` so the run reads the team's latest memory (warn-skips on dirty tree / failure). |
-| **Bootstrap** — `/discover` end (if `memory.enabled` and no remote yet), or `/discover --memory-remote=<url>` | `git init`, write `.gitignore`, `gh repo create {repo_name} --private` (or use the provided remote), redact, generate `config.portable.json`, first commit + push. |
+| **Bootstrap** — `/discover` end (if `memory.enabled` and no remote yet), or `/discover --memory-remote=<url>` | `git init`, write `.gitignore`, `gh repo create {repo_name} --private` (or use the provided remote), tokenize + check `agents/`, redact, generate `config.portable.json`, first commit + push. |
 | **`/discover`** completes | `sync-memory.js {ws} --message "discover: onboard {slug}" --checkpoint=discover` |
 | **`/learn`** applies findings | `sync-memory.js {ws} --message "learn: {n} updates ({run_id})" --checkpoint=learn` |
 | **`/context-refresh`** writes docs | `sync-memory.js {ws} --message "context-refresh: {scope}" --checkpoint=context-refresh` |
 | **`/deliver`** that changed context (new ADR / audit-findings update) | `sync-memory.js {ws} --message "deliver: {feature} (context updates)" --checkpoint=deliver` |
 
-Each sync is **redact-first**, so no path produces an unredacted commit. The publish path (direct commit vs PR) is chosen by `sync_mode` + what changed — see §3.
+Each sync redacts before it commits (only the `agents/` path check runs earlier), so no path produces an unredacted commit. The publish path (direct commit vs PR) is chosen by `sync_mode` + what changed — see §3.
 
 ### Freshness — computed, not stored
 

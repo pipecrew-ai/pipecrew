@@ -433,6 +433,28 @@ test('workspace block points agents at per-repo pre-edit rules; small edits not 
   assert(block.includes('one-line edits are not exempt'), 'small-edit clause missing');
 });
 
+test('workspace block gives the dispatch lines with a concrete workspace_root (#105)', () => {
+  const ws = makeWorkspace('acme');
+  const block = renderBlock('acme', ws);
+  const d = ws.replace(/\\/g, '/');
+  assert(block.includes(`\`workspace_root: ${path.dirname(ws).replace(/\\/g, '/')}\``), 'concrete workspace_root missing');
+  assert(block.includes('`plugin_dir: <PipeCrew plugin dir>`') && block.includes('installed_plugins.json'), 'plugin_dir pointer missing');
+  assert(block.includes(`Read and behave as the agent defined at ${d}/agents/<role>.md, then:`), 'fallback line missing');
+  assert(block.includes(`workspace-agents.js publish --workspace-dir=${d}`), 'publish command missing');
+  assert(!/plugins[\\/]cache/.test(block), 'a version-pinned plugin path was written');
+});
+
+test('re-sync adds the dispatch lines to an existing pre-#105 block', () => {
+  const parent = makeDir();
+  const ws = makeWorkspace('acme');
+  const oldBlock = renderBlock('acme', ws).split('\n').filter(l => !l.startsWith('- Dispatching a')).join('\n');
+  fs.writeFileSync(path.join(parent, 'AGENTS.md'), ['# Team notes', '', '<!-- pipecrew:workspaces -->', oldBlock, '<!-- /pipecrew:workspaces -->', ''].join('\n'));
+  ensure(parent, 'acme', ws);
+  const body = fs.readFileSync(path.join(parent, 'AGENTS.md'), 'utf8');
+  assert((body.match(/- Dispatching a `acme-\*` agent/g) || []).length === 1, 'dispatch lines must appear once');
+  assert(body.includes('# Team notes'), 'user content must be preserved');
+});
+
 test('re-sync upgrades an existing pre-#104 block in place', () => {
   const parent = makeDir();
   const ws = makeWorkspace('acme');

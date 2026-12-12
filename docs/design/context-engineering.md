@@ -83,7 +83,7 @@ CLAUDE.md auto-loads into every agent that touches a repo, so it's intentionally
 
 ### 6. TYPE_TO_AGENT routing (Phase 5b / 5.5)
 
-Frontend dispatch routes by repo `type` (`react` → `react-feature-implementer`, `nextjs` → `nextjs-implementer`). The orchestrator loads only the implementer it'll dispatch — not all 11. Each implementer prompt is 200–600 lines; loading the wrong 10 would be pure noise.
+Frontend dispatch routes by repo `type` (`react` → `react-implementer`, `nextjs` → `nextjs-implementer`). The orchestrator loads only the implementer it'll dispatch — not all 11. Each implementer prompt is 200–600 lines; loading the wrong 10 would be pure noise.
 
 ### 7. spec_policy switch
 

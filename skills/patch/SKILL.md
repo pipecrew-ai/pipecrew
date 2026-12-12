@@ -138,7 +138,8 @@ Open the gate: `node {plugin_dir}/scripts/gate.js open --run-dir={run_dir} --pha
   With `--no-worktrees`, work in-place on the current branch. (Honor the memory gotcha: if a
   repo's CLAUDE.md / agent-context is untracked, the implementer reads it from the MAIN checkout,
   not the worktree.)
-- Dispatch ONE implementer per repo (TYPE_TO_AGENT by repo `type`). The prompt points at the
+- Dispatch ONE implementer per repo (TYPE_TO_AGENT by repo `type`). The prompt starts with the
+  lines `workspace_root: {workspace_root}` and `plugin_dir: {plugin_dir}`, then points at the
   repo's task file(s) + worktree path and carries the recipe's `fix` directive. Same-repo items
   go to one implementer, applied sequentially. Different repos dispatch in parallel (one message).
 - Implementers flip their task file `status: todo → done` and report files+lines changed.
@@ -148,11 +149,13 @@ For each item, run its recipe's `verify` rules directly from the orchestrator (B
 - e.g. `grep "<literal>" == 0 hits`, `mvn -q -DskipTests compile`, `cdk synth`, `py_compile`.
 - This verifier CANNOT mutate the worktree — that is deliberate.
 If `--review` was passed, ALSO dispatch the matching read-only reviewer (TYPE_TO_AGENT reviewer
-column) for a craft pass. A reviewer that attempts a mutating command is a defect — flag it; never
+column) for a craft pass. Its prompt starts with the same `workspace_root:` and `plugin_dir:`
+lines. A reviewer that attempts a mutating command is a defect — flag it; never
 let a reviewer's edit/revert stand.
 
 Any failed verify → record against the item, attempt one fix re-dispatch (per
-`rules/transient-failures.md` cadence), then surface remaining failures at Step 7 (don't swallow).
+`rules/transient-failures.md` cadence; its prompt starts with the `workspace_root:` and
+`plugin_dir:` lines too), then surface remaining failures at Step 7 (don't swallow).
 
 ### Step 7: Record (memory write-back) + wrap-up
 - Write `{run_dir}/report.md`: items, per-repo files changed, verify results, and the

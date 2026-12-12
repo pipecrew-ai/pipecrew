@@ -1,0 +1,42 @@
+{
+  "workspace": {
+    "name": "Rehearsal",
+    "slug": "rehearsal",
+    "primary_language": "en"
+  },
+  "repos": {
+    "rehearsal-api": {
+      "path": "{{REPOS}}/rehearsal-api",
+      "type": "fastapi",
+      "role": "api-service",
+      "spec_file": "openapi.yaml",
+      "description": "Todo API — FastAPI, in-memory store, api-first"
+    },
+    "rehearsal-web": {
+      "path": "{{REPOS}}/rehearsal-web",
+      "type": "react",
+      "role": "frontend",
+      "description": "Todo page — React + Vite, one page listing todos",
+      "spec_copies": {
+        "todo": "src/api/todo-api.yaml"
+      }
+    }
+  },
+  "services": {
+    "todo": {
+      "repo": "rehearsal-api",
+      "spec_policy": "api-first",
+      "spec_file": "openapi.yaml",
+      "description": "Todo API"
+    }
+  },
+  "domain": {
+    "name": "Rehearsal",
+    "primary_entities": ["Todo"],
+    "user_roles": ["User"],
+    "auth_type": "none",
+    "i18n_languages": ["en"],
+    "rtl_support": false,
+    "domain_notes": "Practice project for the PipeCrew evaluation rehearsal: a todo list served by a FastAPI service and shown by a React page."
+  }
+}

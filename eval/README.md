@@ -60,6 +60,7 @@ eval/
 ├── lib/                           card validator, run discovery, views, refs.js (related sets),
 │                                  targets.js (template expansion), transcripts.js (subagent transcripts),
 │                                  coverage.js (coverage block), judge.js (ai checks: claude -p, Sonnet 5.5)
+├── rehearsal/                     scripted practice /deliver run before a release (ADR-006 § 13) — see rehearsal/README.md
 ├── related-ignore.json            files never added to a related set (starts empty)
 └── schemas/                       card + results JSON Schemas
 ```

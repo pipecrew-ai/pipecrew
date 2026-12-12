@@ -98,6 +98,14 @@ function makeArtifact(baseDir, slug, opts = {}) {
   } else if (opts.noSpecDelims) {
     fs.writeFileSync(path.join(dir, 'implementation-spec.md'),
       '# Spec\n\nJust prose, no IMPLEMENTATION_SPEC delimiters.\n');
+  } else if (opts.specBody) {
+    fs.writeFileSync(path.join(dir, 'implementation-spec.md'), [
+      '# Spec',
+      '',
+      '<!-- BEGIN IMPLEMENTATION_SPEC -->',
+      opts.specBody,
+      '<!-- END IMPLEMENTATION_SPEC -->',
+    ].join('\n'));
   } else {
     fs.writeFileSync(path.join(dir, 'implementation-spec.md'), [
       '# Spec',
@@ -278,6 +286,84 @@ test('--validate: result JSON includes path field', () => {
   const result = JSON.parse(r.stdout.trim());
   assert(result.path, 'expected path field in result');
   assert(result.path.endsWith('well-formed'), `expected path to end with 'well-formed': ${result.path}`);
+});
+
+// ---------------------------------------------------------------------------
+// spec_depth (#101) — reported, never fails validity, never a warning
+// ---------------------------------------------------------------------------
+const DEEP_SPEC = [
+  '### Implementation Specification',
+  'Screens: main-screen. FLOW: entry = main-screen.',
+  '**Component tree**:',
+  '- MainScreen > ItemsTable',
+  '**Layout spec**:',
+  'Two-column grid.',
+  '**Component choices**:',
+  'DataTable, Button.',
+  '**State specs**:',
+  'Loading: skeleton rows. Empty: empty-state card. Error: inline alert with retry.',
+  '**Interaction specs**:',
+  'Row click opens the detail dialog.',
+  '**Data requirements**:',
+  'GET /items → items[].name',
+].join('\n');
+
+test('spec_depth: full per-component spec → ok, no missing', () => {
+  makeArtifact(validateDir, 'deep-spec', { specBody: DEEP_SPEC });
+  const r = run('--validate=deep-spec', `--mocks-dir=${validateDir}`);
+  assert(r.exitCode === 0, `expected exit 0, got ${r.exitCode}`);
+  const result = JSON.parse(r.stdout.trim());
+  assert(result.spec_depth && result.spec_depth.ok === true, `expected spec_depth.ok true, got ${JSON.stringify(result.spec_depth)}`);
+  assert(result.spec_depth.missing.length === 0, `expected no missing, got ${JSON.stringify(result.spec_depth.missing)}`);
+});
+
+test('spec_depth: heading-style labels (### States, ## Interactions) are detected', () => {
+  const body = DEEP_SPEC
+    .replace('**State specs**:', '### States')
+    .replace('**Interaction specs**:', '## Interactions')
+    .replace('**Data requirements**:', '- **Data binding**:');
+  makeArtifact(validateDir, 'heading-spec', { specBody: body });
+  const result = JSON.parse(run('--validate=heading-spec', `--mocks-dir=${validateDir}`).stdout.trim());
+  assert(result.spec_depth.ok === true, `expected ok, got ${JSON.stringify(result.spec_depth)}`);
+});
+
+test('spec_depth: per-screen-only spec → not ok, still valid, warnings[] untouched', () => {
+  const r = run('--validate=well-formed', `--mocks-dir=${validateDir}`);
+  assert(r.exitCode === 0, `thin spec must stay valid, got exit ${r.exitCode}`);
+  const result = JSON.parse(r.stdout.trim());
+  assert(result.valid === true, 'expected valid: true');
+  assert(result.warnings.length === 0, `spec depth must not add warnings, got ${JSON.stringify(result.warnings)}`);
+  assert(result.spec_depth.ok === false, 'expected spec_depth.ok false');
+  for (const m of ['section:components', 'section:layout', 'section:states', 'section:interactions', 'section:data', 'state:loading', 'state:empty', 'state:error']) {
+    assert(result.spec_depth.missing.includes(m), `expected missing to include ${m}: ${JSON.stringify(result.spec_depth.missing)}`);
+  }
+});
+
+test('spec_depth: mid-sentence section words do not count; missing state words are listed', () => {
+  const body = [
+    'The layout is simple and the components are standard.',
+    '**Component tree**: A',
+    '**Layout spec**: B',
+    '**State specs**: Loading spinner only.',
+    '**Interaction specs**: C',
+    '**Data requirements**: D',
+  ].join('\n');
+  makeArtifact(validateDir, 'partial-states', { specBody: body });
+  const result = JSON.parse(run('--validate=partial-states', `--mocks-dir=${validateDir}`).stdout.trim());
+  assert(result.spec_depth.ok === false, 'expected not ok');
+  assert(JSON.stringify(result.spec_depth.missing) === JSON.stringify(['state:empty', 'state:error']),
+    `expected only empty/error missing, got ${JSON.stringify(result.spec_depth.missing)}`);
+
+  makeArtifact(validateDir, 'prose-only', { specBody: 'The layout is simple; states: loading, empty, error. Interactions are clicks.' });
+  const r2 = JSON.parse(run('--validate=prose-only', `--mocks-dir=${validateDir}`).stdout.trim());
+  assert(r2.spec_depth.missing.includes('section:layout'), `mid-sentence "layout" must not count: ${JSON.stringify(r2.spec_depth.missing)}`);
+  assert(r2.spec_depth.missing.includes('section:interactions'), `mid-sentence "Interactions" must not count: ${JSON.stringify(r2.spec_depth.missing)}`);
+});
+
+test('spec_depth: absent when the artifact is invalid', () => {
+  const r = run('--validate=no-spec-delims', `--mocks-dir=${validateDir}`);
+  const result = JSON.parse(r.stdout.trim());
+  assert(result.valid === false && result.spec_depth === undefined, `expected no spec_depth on invalid, got ${r.stdout}`);
 });
 
 // ---------------------------------------------------------------------------

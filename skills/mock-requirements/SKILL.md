@@ -241,8 +241,12 @@ SCREENS DIR: {draft_dir}/screens/   (write ONE file per screen as {screen-name}.
 
 Output format for the spec file:
 <!-- BEGIN IMPLEMENTATION_SPEC -->
-{structured spec — screens list with the REAL component names per screen, per-screen states, and
-an explicit FLOW section: the entry screen and the ordered screen-to-screen transitions}
+{the full design-mode Implementation Specification from your system prompt — Component tree,
+Layout spec, Component choices, State specs (loading / empty / error / success per component),
+Interaction specs, Data requirements, RTL, Accessibility, i18n keys — covering every screen with
+the REAL component names, plus an explicit FLOW section: the entry screen and the ordered
+screen-to-screen transitions. /deliver --from-mock checks for these sections and falls back to a
+ux-consultant pass if any is missing}
 <!-- END IMPLEMENTATION_SPEC -->
 
 Write the full spec to the IMPLEMENTATION_SPEC FILE. Return only a digest: screen count, the entry
@@ -293,7 +297,9 @@ ROUND-1 SCREENS: {draft_dir}/screens/    (read the existing files — build on t
 TARGET FRONTEND REPO: {frontend_repo_path}    — keep matching its design system (see Round 1).
 
 Write the final spec to {draft_dir}/implementation-spec-round2.md (retain the IMPLEMENTATION_SPEC
-delimiters, the real component names, and the FLOW section with the entry screen + transitions).
+delimiters, the real component names, every per-component section from Round 1 — Component
+tree, Layout spec, Component choices, State specs, Interaction specs, Data requirements — and the
+FLOW section with the entry screen + transitions).
 Update the HTML screens in {draft_dir}/screens/ (overwrite as needed), preserving the
 self-containment rule and the review-only relative-link navigation between screens.
 Return a digest of what changed.
@@ -475,7 +481,10 @@ not happen if the above steps completed correctly, but the check makes the write
 contract testable in-skill. If the validator exits zero but its JSON `warnings[]` is non-empty
 (spec↔screens drift — e.g. a screen not named in the spec, or the spec referencing a screen file
 that isn't there), surface those lines too: the artifact is reusable but the spec and screens may
-have fallen out of sync during an adjustment — a re-run is the clean fix.
+have fallen out of sync during an adjustment — a re-run is the clean fix. If the JSON
+`spec_depth.ok` is `false`, warn that the spec lacks per-component detail (list
+`spec_depth.missing`): `/deliver --from-mock` will run a ux-consultant completion pass in
+Phase 5b instead of injecting the spec as-is.
 
 Print:
 ```

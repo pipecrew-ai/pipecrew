@@ -28,6 +28,12 @@
  * screen file whose name never appears in implementation-spec.md — either direction
  * signals the spec and the screens may have drifted out of sync after a mock change.
  *
+ * Spec depth (reported in result.spec_depth = { ok, missing[] }; does NOT fail validity
+ * and is NOT a warning): whether the IMPLEMENTATION_SPEC describes components in depth
+ * (component tree/choices, layout, state specs, interaction specs, data requirements as
+ * section labels, plus loading/empty/error states). /deliver --from-mock Phase 5b injects
+ * the spec only when ok; a thin spec routes to a ux-consultant completion pass (#101).
+ *
  * Zero dependencies — pure Node stdlib.
  */
 
@@ -185,7 +191,45 @@ function validateArtifact(mDir, slug) {
     }
   }
 
-  return { valid: true, defect: null, warnings };
+  const specDepth = checkSpecDepth(extractSpecBody(specContent));
+
+  return { valid: true, defect: null, warnings, specDepth };
+}
+
+// ---------------------------------------------------------------------------
+// Spec depth — does the IMPLEMENTATION_SPEC describe components in depth?
+// ---------------------------------------------------------------------------
+const DEPTH_SECTIONS = {
+  components:   ['component tree', 'component choices', 'components'],
+  layout:       ['layout spec', 'layout'],
+  states:       ['state specs', 'states'],
+  interactions: ['interaction specs', 'interactions'],
+  data:         ['data requirements', 'data binding'],
+};
+const DEPTH_STATES = ['loading', 'empty', 'error'];
+
+function checkSpecDepth(specBody) {
+  const missing = [];
+  for (const [group, labels] of Object.entries(DEPTH_SECTIONS)) {
+    // A section label counts only at the start of a line, as a heading or a
+    // bold / list label — never a word used mid-sentence. Labels are plain
+    // lowercase words, so they need no regex escaping.
+    const found = labels.some(label => new RegExp(
+      String.raw`^[ \t]*(?:#{1,6}[ \t]*|[-*+][ \t]+)?(?:\*\*|__)?[ \t]*` + label + String.raw`\b`, 'im'
+    ).test(specBody));
+    if (!found) missing.push(`section:${group}`);
+  }
+  for (const state of DEPTH_STATES) {
+    if (!new RegExp(String.raw`\b` + state + String.raw`\b`, 'i').test(specBody)) missing.push(`state:${state}`);
+  }
+  return { ok: missing.length === 0, missing };
+}
+
+function extractSpecBody(specContent) {
+  const b = specContent.indexOf('<!-- BEGIN IMPLEMENTATION_SPEC -->');
+  const e = specContent.indexOf('<!-- END IMPLEMENTATION_SPEC -->');
+  if (b === -1 || e <= b) return '';
+  return specContent.slice(b + '<!-- BEGIN IMPLEMENTATION_SPEC -->'.length, e);
 }
 
 // ---------------------------------------------------------------------------
@@ -217,8 +261,9 @@ if (validateSlug) {
     process.exit(2);
   }
 
-  const { valid, defect, warnings } = validateArtifact(resolvedMocksDir, validateSlug);
+  const { valid, defect, warnings, specDepth } = validateArtifact(resolvedMocksDir, validateSlug);
   const result = { valid, defect: defect || null, warnings: warnings || [], path: artifactDir };
+  if (specDepth) result.spec_depth = specDepth;
   console.log(JSON.stringify(result));
   process.exit(valid ? 0 : 1);
 }

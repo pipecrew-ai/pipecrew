@@ -142,6 +142,7 @@ Read the scratchpad Phase Status table to compile durations and token counts.
 | Infra | Done/Skipped | {Xm Xs} | {N}K | {resources added} |
 | Code Review (per repo) | Done/Skipped | {Xm Xs} | {N}K | {critical/non-critical/suggestions counts, fix round yes/no} |
 | Assessment | Done | {Xm Xs} | {N}K | Score: {PASS/PARTIAL/FAIL} |
+| Browser verify | {VERIFIED/ISSUES-FOUND/NOT RUN/n/a} | — | — | {from scratchpad `browser_verify`; on --from-mock runs: mock fidelity {N} match / {N} diverge / {N} not checked; when NOT RUN: the reason + "score capped at PARTIAL" + the `--browser-verify` re-run command} |
 | Fix Round(s) | Done/N/A | {Xm Xs} | {N}K | {N} rounds, {summary} |
 | **Total** | — | **{Xm Xs}** | **{N}K** | — |
 

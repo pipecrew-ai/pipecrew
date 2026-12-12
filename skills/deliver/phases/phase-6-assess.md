@@ -3,7 +3,7 @@
 **Spin-up decision** — the assessor is a cross-repo integration judge (see its charter below), so it only earns its tokens when there is a cross-repo surface to judge. Two skip conditions, checked in order:
 
 1. **Single-repo skip.** Count the distinct repos that had COMPLETED implementation tasks. If only 1 repo was modified, **skip Phase 6 entirely** — the per-repo code reviewer in Phase 5.5 already covered it. Log: `"Only 1 repo modified ({repo-name}) — Phase 6 skipped. Cross-repo assessment requires 2+ repos."`
-   - **Exception — frontend-only runs still get browser verification.** If that single modified repo has `role: "frontend"` (and `--no-browser-verify` was not passed), still run **Step 6.5 (Live frontend verification) standalone** before skipping the rest of Phase 6 — there are no cross-repo static passes to do, but the running UI is exactly what a single-repo reviewer can't exercise. Skip only Steps 2–5; run Step 6.5, then proceed to Phase 7.
+   - **Exception — frontend-only runs still get browser verification.** If that single modified repo has `role: "frontend"` (and `--no-browser-verify` was not passed), still run **Step 6.5 (Live frontend verification) standalone** before skipping the rest of Phase 6 — there are no cross-repo static passes to do, but the running UI is exactly what a single-repo reviewer can't exercise. Skip only Steps 2–5; run Step 6.5 (including its Step 6.5e record when it cannot run), then proceed to Phase 7.
 
 2. **Standalone-scope skip (2+ repos, no integration surface).** Even with 2+ repos modified, read the architect's `cross_repo_integration` flag from the AFFECTED_SERVICES block (`node {plugin_dir}/scripts/extract-block.js {run_dir}/outputs/phase-2-architecture.md AFFECTED_SERVICES`, field `cross_repo_integration`; or read `{run_dir}/outputs/blocks/affected-services.json`). If it is `false`, **skip Phase 6** — the repos changed independently with no shared contract, no service-to-service call, no cross-stack ref, and no frontend→backend binding, so there is nothing cross-repo to assess; the per-repo Phase 5.5 reviewers already covered each repo standalone. Log: `"{N} repos modified but cross_repo_integration=false ({cross_repo_rationale}) — Phase 6 skipped. No cross-repo surface to assess."` This is the path for bundled-but-independent changes and the same maintenance applied to multiple services.
    - **Fallback if the flag is missing** (older architect output, no `cross_repo_integration` field): do NOT skip — fall through to running the assessor. A missing flag must not silently drop integration verification. Log a warning so the architect prompt can be tightened.
@@ -100,7 +100,9 @@ Wait for the assessor to complete and present the report to the user.
 - A repo with `role: "frontend"` had a COMPLETED implementation task this run (frontend impact), AND
 - `--no-browser-verify` was NOT passed.
 
-If there was no frontend impact, skip silently. If `--no-browser-verify` was passed, log `"Step 6.5 skipped — --no-browser-verify"` and continue. `--browser-verify` forces the step even if frontend-impact detection is uncertain.
+If there was no frontend impact, skip silently and set scratchpad Run Info `browser_verify: n/a`. If `--no-browser-verify` was passed, log `"Step 6.5 skipped — --no-browser-verify"` and go to Step 6.5e (record skip with reason `opted-out`). `--browser-verify` forces the step even if frontend-impact detection is uncertain.
+
+**`--from-mock` runs** (scratchpad `from_mock_valid: true`) with frontend impact: this step is **required**. It also runs the mock-fidelity check (the `APPROVED MOCK FIDELITY` block in Step 6.5c). `--no-browser-verify` still skips it, and Step 6.5e records that mock fidelity was not checked.
 
 **Step 6.5a — Ensure the chrome-devtools MCP is available.**
 
@@ -189,17 +191,34 @@ FOR EACH use-case:
 4. list_network_requests — confirm the expected request fired, hit the right path, sent the spec-shaped body, and got the expected status. A 4xx/5xx on a happy-path action is a CRITICAL cross-repo finding (the UI and backend disagree at runtime).
 5. Note any white-screen, unhandled rejection, missing element, or stuck loading state.
 
+{if scratchpad Run Info `from_mock_valid: true`, include:}
+APPROVED MOCK FIDELITY (required — the approved screens are the acceptance reference for the built UI):
+- Approved screens: {from_mock_source}/screens/ — {list every *.html file name}
+- Approved spec (FLOW = how to reach each screen): {from_mock_source}/implementation-spec.md
+- Built routes: {routes from {run_dir}/outputs/blocks/frontend-architecture.json}
+- Accepted mock conflicts (Phase 2 gate — NOT findings): {the `### Mock conflict` text the user approved, or "none"}
+FOR EACH approved screen:
+1. Open the mock: navigate_page to file:///{from_mock_source}/screens/{file}; take_screenshot → {run_dir}/review/browser/mock-fidelity/{screen}-mock.png. If file:// is blocked, Read the HTML source instead and mark the row "(structure-only)".
+2. Open the built equivalent — the route, or the dialog / tab state reached by the action the FLOW names; take_screenshot → {run_dir}/review/browser/mock-fidelity/{screen}-built.png. If you cannot reach it, mark the row NOT-CHECKED with the reason.
+3. Compare: layout structure (regions, page vs modal, columns), components and controls present (tables, pagination, row expansion, filters, buttons, dialogs), content (headings, column set, labels), and the states the mock shows.
+4. Classify: MATCH; DIVERGES-CRITICAL (a missing or extra component or control, a different layout structure, page vs modal swapped, a missing state); DIVERGES-NON-CRITICAL (spacing, colour shade, copy wording, icon choice). A divergence covered by an accepted mock conflict is MATCH (note "accepted change").
+Add a "### Mock fidelity" table under the Live Frontend Verification section: screen | built route/state | mock screenshot | built screenshot | verdict + what diverges. Verdict rules: any DIVERGES-CRITICAL → overall ISSUES-FOUND; any NOT-CHECKED → the overall verdict cannot be VERIFIED (use COULD-NOT-VERIFY unless another finding makes it ISSUES-FOUND).
+
 OUTPUT: append a "## Live Frontend Verification" section to {run_dir}/assessment.md with, per use-case: PASS/FAIL, the screenshot path, console findings, and the observed network call (method path → status). Then give a verification verdict: VERIFIED / ISSUES-FOUND / COULD-NOT-VERIFY (+reason). Do NOT fix anything — findings only.
 ```
 
-Capture screenshots under `{run_dir}/review/browser/`.
+Capture screenshots under `{run_dir}/review/browser/` (mock-fidelity pairs under `{run_dir}/review/browser/mock-fidelity/`).
 
 **Step 6.5d — Tear down.** Stop the background frontend + mock processes you started (kill the Bash background tasks). Leave nothing running.
 
-**Step 6.5e — Fold into the score.** Read the assessor's verification verdict:
+**Step 6.5e — Fold into the score.** Read the assessor's verification verdict and set scratchpad Run Info `browser_verify` to it:
 - `VERIFIED` → note it in the assessment; no score change.
-- `ISSUES-FOUND` → the live findings join the cross-repo gap list below. A happy-path 4xx/5xx or a white-screen is a CRITICAL gap → the overall Phase 6 score cannot be PASS until fixed (route the fixes through the same fix-dispatch flow below).
-- `COULD-NOT-VERIFY` / skipped (any 6.5a/6.5b reason) → record the reason in `assessment.md` and the scratchpad; this does NOT by itself fail the run (static assessment still stands), but surface it plainly so the user knows browser verification did not happen and how to run it (`--browser-verify`).
+- `ISSUES-FOUND` → the live findings join the cross-repo gap list below. A happy-path 4xx/5xx, a white-screen, or a `DIVERGES-CRITICAL` mock-fidelity row is a CRITICAL gap → the overall Phase 6 score cannot be PASS until fixed (route the fixes through the same fix-dispatch flow below; a mock-fidelity fix names the screen and its mock screenshot path).
+- `COULD-NOT-VERIFY` / skipped (any reason from 6.5a/6.5b/6.5c, or `opted-out`) on a frontend-impact run → **record it, never treat it as a pass**:
+  1. Append `## Live Frontend Verification — NOT RUN ({reason})` to `{run_dir}/assessment.md` (create the file if Phase 6 is otherwise skipped), adding `Mock fidelity: NOT CHECKED` on a `--from-mock` run.
+  2. Set scratchpad Run Info `browser_verify: NOT_RUN: {reason}`.
+  3. Cap the Phase 6 score at **PARTIAL** (a PASS becomes PARTIAL; PARTIAL/FAIL stay). This is not a Phase 8 blocker.
+  4. Tell the user in one line: `"⚠ Browser verification did not run ({reason}) — Phase 6 capped at PARTIAL. Re-run with /deliver --resume --workspace={slug} --browser-verify once {fix for the reason}."`
 
 Emit `agent_start`/`agent_end` for the browser-verification dispatch like any other, with `phase: "6"`, `stage: "browser-verify"`.
 

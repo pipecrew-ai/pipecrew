@@ -45,6 +45,7 @@ The scratchpad lives at `{run_dir}/scratchpad.md` where `{run_dir}` = `{workspac
 - **from_mock_source**: {absolute path or "none"}
 - **from_mock_valid**: true | false | null
 - **from_mock_defect**: {defect string or null}
+- **browser_verify**: VERIFIED | ISSUES-FOUND | NOT_RUN: {reason} | n/a   (set by Phase 6 Step 6.5e)
 
 ---
 

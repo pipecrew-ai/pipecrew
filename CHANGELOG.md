@@ -28,6 +28,21 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   gate follows. A thin spec doesn't make the artifact invalid: Phase 1 still reuses it.
   `/mock-requirements` now asks for the full per-component spec and reports `spec_depth` in its
   post-persist check.
+- **`/deliver --from-mock` now checks the built UI against the approved screens** ([#102](https://github.com/pipecrew-ai/pipecrew/issues/102)).
+  On a `--from-mock` run that touches the frontend, Phase 6 Step 6.5 browser verification is
+  required. For each approved screen, the assessor screenshots the mock and the built route or
+  state and compares their layout, components and controls, content and states. The results go
+  in a `### Mock fidelity` table. A missing or extra component, a different layout, or a
+  page-vs-modal swap is a critical gap: the score can't be PASS until it's fixed. Divergences
+  accepted at the Phase 2 mock-conflict gate are not flagged. If any screen isn't checked, the
+  verdict can't be VERIFIED. The instructions travel in the dispatch prompt, so workspaces whose
+  assessor was generated earlier get the check too.
+- **A skipped browser verification no longer looks like a pass.** On any frontend-impact run where
+  Step 6.5 doesn't run (MCP missing, app didn't start, run command unknown, could not verify, or
+  `--no-browser-verify`), the run records `## Live Frontend Verification — NOT RUN ({reason})` in
+  `assessment.md`, sets the new scratchpad field `browser_verify`, caps the Phase 6 score at
+  PARTIAL (not a PR-publish blocker), and adds a **Browser verify** row with the re-run command to
+  the Phase 7 report.
 
 ## [1.27.0] - 2026-12-03
 

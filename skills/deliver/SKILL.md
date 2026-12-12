@@ -30,7 +30,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
 | `--no-mock` | Skip mock |
 | `--no-review` | Skip Phase 5.5 code review |
 | `--browser-verify` | Force Phase 6 Step 6.5 live frontend verification — drive a real Chrome (chrome-devtools MCP) against the running app to exercise the new UI and verify its network calls hit the backend with the spec-shaped body + expected status. Runs **automatically** when the feature has frontend impact; this flag forces it even if auto-detection is unsure. If the MCP isn't installed, the step offers to install it (a fresh install needs a `claude` restart to load). |
-| `--no-browser-verify` | Skip Phase 6 Step 6.5 live browser verification even when there is frontend impact. |
+| `--no-browser-verify` | Skip Phase 6 Step 6.5 live browser verification even when there is frontend impact. The skip is recorded (`browser_verify: NOT_RUN: opted-out`) and caps the Phase 6 score at PARTIAL; on a `--from-mock` run, mock fidelity is reported as not checked. |
 | `--auto-fix-mechanical` | Phase 5.5 routes fix rounds **per repo**: a repo whose criticals are all `mechanical` (the reviewer tags each critical `mechanical` or `architectural`) skips the gate and its fix round dispatches the moment its reviewer finishes — pipelined, without waiting for sibling reviewers. Repos with any `architectural` critical still gate — but each gets its own focused gate as its reviewer finishes (per phase-5.5 Step 2), not a consolidated end-of-phase prompt. Use to tighten the loop on small features where reviewer findings are predictable (missing field, wrong status code, missing i18n key). |
 | `--force-security-review` | Force security review |
 | `--no-security` | Skip security review |
@@ -278,7 +278,7 @@ Each pipeline phase lives in its own file under `phases/`. The orchestrator load
 | `--no-mock` | Phase 5c | — |
 | `--no-review` | Phase 5.5 | Phase 5 → 6 directly |
 | `--browser-verify` | — | Forces Phase 6 Step 6.5 live browser verification (chrome-devtools MCP) even if frontend-impact detection is unsure |
-| `--no-browser-verify` | Phase 6 Step 6.5 | Skips live browser verification even on frontend impact |
+| `--no-browser-verify` | Phase 6 Step 6.5 | Skips live browser verification even on frontend impact (recorded; caps the Phase 6 score at PARTIAL) |
 | `--auto-fix-mechanical` | — | Per-repo Phase 5.5 routing: all-`mechanical` repos pipeline their fix round (no gate, dispatched as the reviewer finishes); repos with `architectural` criticals still gate |
 | `--from-deferred[=<slug>]` | — | Loads a previous run's deferred follow-up file as the feature input. Phase 1 (product-owner) and Phase 2 (architect) still run — they refine the deferred items against current state. Phase 7 Step 7.5 marks the source file as `consumed` on success. |
 | `--from-mock[=<slug>]` | Skips Phase 1 (product-owner) when artifact is FR-8-valid; skips Phase 5b (ux-consultant) when artifact is FR-8-valid AND the EC-8 consistency check passes (all IMPLEMENTATION_SPEC screens present as HTML files) | Phase 1 seeded from artifact's requirements.md; Phase 5b IMPLEMENTATION_SPEC injected from artifact when both FR-8 validity and EC-8 screen check pass. Falls back to running both normally when artifact is invalid (FR-8/EC-1) or EC-8 check fails. Missing slug dir → hard stop (EC-2). |

@@ -16,6 +16,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [Unreleased]
+
+### Fixed
+- **`/deliver --from-mock` no longer accepts a thin UI spec silently** ([#101](https://github.com/pipecrew-ai/pipecrew/issues/101)).
+  `scripts/mock-artifact.js --validate` now reports `spec_depth: { ok, missing[] }`: whether the
+  mock's `IMPLEMENTATION_SPEC` has per-component sections (component tree/choices, layout, state
+  specs, interaction specs, data requirements) and covers the loading, empty and error states.
+  When it doesn't, Phase 5b doesn't inject the spec as-is. The ux-consultant runs instead, with
+  the approved screens as authoritative input, fills only the missing detail, and the normal UX
+  gate follows. A thin spec doesn't make the artifact invalid: Phase 1 still reuses it.
+  `/mock-requirements` now asks for the full per-component spec and reports `spec_depth` in its
+  post-persist check.
+
 ## [1.27.0] - 2026-12-03
 
 ### Changed

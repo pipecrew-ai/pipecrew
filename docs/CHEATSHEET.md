@@ -146,7 +146,7 @@ needed to skip irrelevant work.
 | `--with-pr` | Publish draft PRs at Phase 8 (`--publish-despite-blockers` to override the assess gate) |
 | `--auto-approve` | Hands-off run — a hook auto-approves safe tool calls, never risky ones |
 | `--resume` | Resume an interrupted pipeline |
-| `--from-mock[=<slug>]` | Reuse a pre-approved `/mock-requirements` artifact — skips Phase 1 (product-owner) and injects the IMPLEMENTATION_SPEC into Phase 5b. With a value, uses `{ws}/mocks/<slug>/` directly. Without a value, lists available slugs. |
+| `--from-mock[=<slug>]` | Reuse a pre-approved `/mock-requirements` artifact — skips Phase 1 (product-owner) and injects the IMPLEMENTATION_SPEC into Phase 5b (if the spec lacks per-component detail, the ux-consultant completes it against the approved screens instead). With a value, uses `{ws}/mocks/<slug>/` directly. Without a value, lists available slugs. |
 
 ## Supported tech stacks
 

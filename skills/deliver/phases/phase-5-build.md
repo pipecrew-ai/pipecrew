@@ -102,6 +102,9 @@ Read the scratchpad Run Info `from_mock_valid` field:
   3. Verify that every screen named in the IMPLEMENTATION_SPEC has a corresponding HTML file
      under `{from_mock_source}/screens/`. If any screen is absent → fall to the EC-8 branch
      below (EC-8).
+  3a. Check spec depth: run `node {plugin_dir}/scripts/mock-artifact.js --validate={slug} --mocks-dir={ws}/mocks`
+     and read `spec_depth` from its JSON. `spec_depth.ok: false` → go to the **thin-spec
+     branch** below, passing `spec_depth.missing`. `spec_depth.ok: true` → continue with step 4.
   4. Inject the extracted spec into the frontend task file (the same location the live Phase-5b
      ux-consultant would have written it — see Step 3 below for the append format).
   5. Log in chat: `[phase 5b ↩] IMPLEMENTATION_SPEC injected from mock artifact \`{slug}\` — ux-consultant dispatch skipped.`
@@ -110,6 +113,25 @@ Read the scratchpad Run Info `from_mock_valid` field:
 - **EC-8 branch** — `from_mock_valid: true` but spec extract empty OR screens missing:
   Print: `"⚠ Mock artifact '{slug}' has valid index but IMPLEMENTATION_SPEC is inconsistent (missing screens or unextractable spec). Running ux-consultant normally."`
   Then dispatch ux-consultant via the existing Phase 5b Step 2 instructions below.
+
+- **Thin-spec branch**: `from_mock_valid: true`, spec and screens consistent, but
+  `spec_depth.ok: false` (the spec lists screens without per-component detail):
+  Print: `"⚠ Mock artifact '{slug}' IMPLEMENTATION_SPEC lacks per-component detail ({missing joined by ', '}). Running ux-consultant to complete it against the approved screens."`
+  Then dispatch ux-consultant via Step 2 below, adding this block to the prompt right after
+  `ENDPOINTS TO INTEGRATE`:
+
+  ```
+  APPROVED MOCK (authoritative — complete, do not redesign):
+  - Approved spec: {from_mock_source}/implementation-spec.md
+  - Approved screens: {from_mock_source}/screens/
+  - Missing detail to fill: {spec_depth.missing}
+  Keep the approved screen set, layout, component choices and FLOW. Fill in the missing
+  per-component detail. Use the screens as the visual reference. Any change to an approved screen
+  goes under "Deviations from Established Patterns", naming the screen.
+  ```
+
+  The UX approval gate, Step 2.5 and Step 3 then run as normal (the spec is appended from
+  `phase-5b-ux-spec.md`).
 
 - **`from_mock_valid: false` or `null`** → No action. Dispatch ux-consultant via existing
   instructions below.

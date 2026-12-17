@@ -16,6 +16,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.29.0] - 2026-12-18
+
+### Added
+- **`/deliver-lite` — a fast lane between `/patch` and `/deliver`** (ADR-009, #132, #139). For a small
+  feature, or a batch of UAT/demo feedback on a feature branch already in flight:
+  - one `solution-architect` pass (new `MODE: lite`) writes the requirements, sorts every item
+    (UI-only, backend-only, additive contract or migration, question, product decision, convention,
+    escalate) and plans the work — then **one approval gate**;
+  - implementation and one review pass per repo, using the same agents, worktrees, run layout
+    (`runs/deliver/`), site-view and reporter as `/deliver`;
+  - anything too big for the fast lane — a new role or auth path, a breaking contract, a data
+    migration, a new cross-service event, infra, a release order, more than 3 repos — is escalated.
+    `scripts/lite-design.js validate` enforces this before the gate;
+  - `--feedback=<file|->` applies a batch to the in-flight branch: the run starts from the original
+    run's agreed requirements, and the approved feedback becomes their next version (ADR-007);
+  - `--env=<name>` re-runs only the acceptance cases the change touched, after you deploy.
+- **`/deliver --from-lite=<run_id>`** — start a full `/deliver` from what a lite run escalated.
+- **`/test-and-fix --cases=<ids>`** — test and fix only the given cases instead of the whole feature.
+- **The reviewer re-checks the fix round** (#140). After a Phase 5.5 fix round on critical findings,
+  the same reviewer checks just the fix commit: each critical is resolved, still open, or worse, plus
+  any new critical the fix introduced. Still one fix round; what's left goes to the report.
+
+### Changed
+- `/patch` points small contract changes to `/deliver-lite` instead of `/deliver`.
+
+### Internal
+- Eval: subagent dispatches are attributed to the innermost run when two runs share a Claude
+  session (#136, #138) — the false `read-only-agents/no-writes` failure waived in v1.28.0 is gone.
+- Eval: new `deliver-lite/lite-fast-lane` card (one gate before the build, escalation rule held,
+  `/deliver` layout). The `evaluate.test.js` harness now waits for async tests.
+
+### Release-gate note
+- `push-needs-approval/pr-after-gate` fails on the same 4 dal-platform runs waived in v1.28.0 (PRs
+  published or pushed by the user outside a recorded gate). No new runs. Waived again.
+- `/deliver-lite` has not yet been run on a real workspace; its cards skip until it has.
+
 ## [1.28.0] - 2026-12-18
 
 ### Added

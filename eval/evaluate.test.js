@@ -339,18 +339,31 @@ test('issue-drafts-leak-free: draft names; hits fail; script errors error; none 
 
 test('requirements-versioned: skip before #119; current or stale-marked pass; behind fails', () => {
   const p = dir('rv');
+  // v2 changed FR-2; FR-1 unchanged.
+  const reqV2 = '---\nrequirements_version: 2\n---\n# Req\n\n- FR-1: one\n- FR-2 (v2): two new *(v2 2026-12-18: fix)*\n\n## Changes\n\n### v2 — 2026-12-18 — review\n- Reason: fix\n- Changed: FR-2\n- Added: none\n- Removed: none\n';
+  const task = (fm, refs, bodies) => `---\nphase: "4.5"\n${fm}\nrequirement_refs: "${refs}"\n---\n\n## Functional requirements to enforce\n\n${bodies}\n\n## Worktree path\n`;
   const mk = (id, req, tasks) => {
     const d = path.join(p, id);
     fs.mkdirSync(path.join(d, 'outputs'), { recursive: true });
     fs.mkdirSync(path.join(d, 'tasks'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'outputs', 'phase-1-requirements.md'), req === null ? '# Req' : `---\nrequirements_version: ${req}\n---\n# Req`);
-    for (const [f, fm] of Object.entries(tasks)) fs.writeFileSync(path.join(d, 'tasks', f), `---\n${fm}\n---\nbody`);
+    fs.writeFileSync(path.join(d, 'outputs', 'phase-1-requirements.md'), req === null ? '# Req\n\n- FR-1: one\n' : req);
+    for (const [f, text] of Object.entries(tasks)) fs.writeFileSync(path.join(d, 'tasks', f), text);
     return { id, ...versions.readRun(d) };
   };
-  assert(versions.judgeVersions([mk('old', null, { 't.md': 'status: todo' })]).verdict === 'skip');
-  assert(versions.judgeVersions([mk('ok', 2, { 'a.md': 'requirements_version: 2', 'b.md': 'requirements_version: 1\nrequirements_stale: [FR-14]' })]).verdict === 'pass');
-  const bad = versions.judgeVersions([mk('bad', 2, { 'a.md': 'requirements_version: 1', 'b.md': 'status: todo' })]);
-  assert(bad.verdict === 'fail' && bad.evidence.length === 2, JSON.stringify(bad));
+  assert(versions.judgeVersions([mk('old', null, { 't.md': task('status: todo', 'FR-1', '- **FR-1**: one') })]).verdict === 'skip');
+  const ok = versions.judgeVersions([mk('ok', reqV2, {
+    'untouched.md': task('status: done\nrequirements_version: 1', 'FR-1', '- **FR-1**: one'),
+    'bumped.md': task('status: todo\nrequirements_version: 2', 'FR-2', '- **FR-2**: two new *(v2 2026-12-18: fix)*'),
+    'stale.md': task('status: done\nrequirements_version: 2\nrequirements_stale: [FR-2]\nbuilt_against: 1', 'FR-2', '- **FR-2**: two new *(v2 2026-12-18: fix)*'),
+    'review.md': 'status: todo\nphase: "5.5"\n',
+  })]);
+  assert(ok.verdict === 'pass', JSON.stringify(ok));
+  const bad = versions.judgeVersions([mk('bad', reqV2, {
+    'oldtext.md': task('status: todo\nrequirements_version: 1', 'FR-2', '- **FR-2**: two'),
+    'notstale.md': task('status: done\nrequirements_version: 1', 'FR-2', '- **FR-2**: two new *(v2 2026-12-18: fix)*'),
+    'nover.md': task('status: todo', 'FR-1', '- **FR-1**: one'),
+  })]);
+  assert(bad.verdict === 'fail' && bad.evidence.length === 3, JSON.stringify(bad));
 });
 
 test('coverage: in the results JSON, over all cards even with --only, never changes the exit code', () => {

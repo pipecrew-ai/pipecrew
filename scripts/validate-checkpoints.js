@@ -20,7 +20,11 @@ const ALLOWED_EVENTS = new Set([
   'agent_start', 'agent_end', 'orch_checkpoint',
   'bash_slow', 'retry',
   'gate_open', 'gate_close',
+  'requirements_amended',
 ]);
+
+const ALLOWED_AMEND_SOURCES = new Set(['gate', 'review', 'followup']);
+const REQ_ID_RE = /^(FR|EC)-\d+$/;
 
 const ALLOWED_GATE_KINDS = new Set(['approval', 'clarify', 'fix-round']);
 
@@ -160,6 +164,21 @@ function validate(lines) {
         break;
       case 'gate_close':
         checkNonNegInt(ev, 'duration_ms', lineNo, errors);
+        break;
+      case 'requirements_amended':
+        require_(ev, ['version', 'changed_ids', 'added_ids', 'removed_ids', 'reason', 'source'], lineNo, errors);
+        if ('version' in ev && (!Number.isInteger(ev.version) || ev.version < 2)) {
+          errors.push(`line ${lineNo}: requirements_amended version must be an integer >= 2`);
+        }
+        for (const k of ['changed_ids', 'added_ids', 'removed_ids']) {
+          if (!(k in ev)) continue;
+          if (!Array.isArray(ev[k]) || ev[k].some(id => typeof id !== 'string' || !REQ_ID_RE.test(id))) {
+            errors.push(`line ${lineNo}: requirements_amended ${k} must be an array of FR-N / EC-N ids`);
+          }
+        }
+        if (ev.source && !ALLOWED_AMEND_SOURCES.has(ev.source)) {
+          errors.push(`line ${lineNo}: requirements_amended source "${ev.source}" not in ${[...ALLOWED_AMEND_SOURCES].join('|')}`);
+        }
         break;
     }
   });

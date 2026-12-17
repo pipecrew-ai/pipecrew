@@ -33,6 +33,11 @@ Parse its JSON per your system prompt's Token & Cost Breakdown section. Include 
 orchestrator-vs-agents cost split and the cache-read share. Render null costUSD as
 "unmeasured" — never estimate.
 
+Requirements versions:
+  node {plugin_dir}/scripts/amend-requirements.js status --run-dir {run_dir}
+Add a "Requirements" line: the final version, each requirements_amended event (version,
+ids, reason), and every task still listed in stale_tasks (task id + ids) as a next step.
+
 Write the report to: {run_dir}/report.md
 ```
 

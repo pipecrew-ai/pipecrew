@@ -191,6 +191,7 @@ phase: "4.5"
 severity: ""
 repo: "{repo_key}"
 requirement_refs: "{sub_task.fr_refs joined by comma}"
+requirements_version: {requirements_version from phase-1-requirements.md frontmatter, else 1}
 file_refs: ""
 created_at: {current UTC ISO-8601 timestamp}
 updated_at: {same timestamp}

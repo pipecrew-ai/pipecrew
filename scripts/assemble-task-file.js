@@ -53,6 +53,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const reqLib = require('./requirements-lib.js');
 
 // ---------- arg parsing ----------
 
@@ -138,36 +139,16 @@ function blockProseOnly(blockBody) {
 }
 
 // ---------- FR/EC body extraction from phase-1-requirements.md ----------
-// Bodies are bullet lines: `- FR-1: <text>` / `- EC-2: <text>` under the
-// FUNCTIONAL_REQUIREMENTS / EDGE_CASES sections. A body may continue on
-// subsequent indented lines.
+// Bullet lines `- FR-1: <text>` / `- FR-14 (v2): <text>` (ADR-007 version tags), with
+// indented continuation lines. Parser shared with amend-requirements.js.
 
 function buildRequirementBodyIndex(reqMd) {
-  const lines = reqMd.split(/\r?\n/);
-  const index = {};
-  let current = null;
-  for (const line of lines) {
-    const m = line.match(/^\s*[-*]\s*((?:FR|EC)-\d+)\s*:\s*(.*)$/);
-    if (m) {
-      current = m[1];
-      index[current] = m[2].trim();
-      continue;
-    }
-    if (current && /^\s{2,}\S/.test(line)) {
-      // continuation line for the current requirement
-      index[current] += '\n' + line.trim();
-      continue;
-    }
-    if (line.trim() === '' || /^#/.test(line) || /^<!--/.test(line)) {
-      current = null;
-    }
-  }
-  return index;
+  return reqLib.bodyIndex(reqMd);
 }
 
 // ---------- section builders ----------
 
-function fm(descriptor, now) {
+function fm(descriptor, now, reqVersion) {
   const reqRefs = (descriptor.fr_refs || []).join(', ');
   const title = `${descriptor.repo_role}: ${descriptor.repo_key} — ${descriptor.title}`;
   return [
@@ -180,6 +161,7 @@ function fm(descriptor, now) {
     'severity: ""',
     `repo: "${descriptor.repo_key}"`,
     `requirement_refs: "${reqRefs}"`,
+    `requirements_version: ${reqVersion || 1}`,
     'file_refs: ""',
     `created_at: ${now}`,
     `updated_at: ${now}`,
@@ -507,7 +489,7 @@ function outOfScopeSection(descriptor, reqMd) {
 function assembleOne(descriptor, ctx) {
   const now = new Date().toISOString();
   const sections = [
-    fm(descriptor, now),
+    fm(descriptor, now, ctx.reqVersion),
     '',
     summarySection(descriptor),
     '',
@@ -577,7 +559,8 @@ const bodyIndex = buildRequirementBodyIndex(reqMd);
 const archContent = fileExists(archMd) ? fs.readFileSync(archMd, 'utf8') : '';
 const auditByRepo = parseAuditFindings();
 
-const ctx = { reqIndex, reqMd, bodyIndex, archContent, auditByRepo };
+const reqVersion = reqLib.requirementsVersion(reqMd) || 1;
+const ctx = { reqIndex, reqMd, bodyIndex, archContent, auditByRepo, reqVersion };
 
 const results = descriptors.map(d => assembleOne(d, ctx));
 

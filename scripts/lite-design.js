@@ -16,6 +16,17 @@
  *                 merged into one checklist), written to outputs/task-descriptors.json.
  * dispatch-list — the implementer dispatch list, built from Phase 4.5 task-file frontmatter
  *                 (id, title, repo) — never from an LLM result. Fails on a file/id mismatch.
+ * items         — a feedback batch (bullets, numbered lines or paragraphs) → outputs/feedback-items.json.
+ *   node lite-design.js items    --run-dir <d> --input <file>
+ * baseline      — the in-flight run a feedback batch applies to, its branch and existing worktrees,
+ *                 and whether the feature's test cases come from that run's lineage.
+ *   node lite-design.js baseline --ws <workspace dir> --config <config.json> (--from-run <id> | --branch <name>)
+ * seed          — copy the baseline's agreed requirements (+ history) into the new run, version them,
+ *                 open the edit window (ADR-007), record lineage.
+ *   node lite-design.js seed     --run-dir <d> --from <baseline run dir>
+ * cases         — acceptance cases to re-run (cover a built or changed FR/EC), to update (cover a
+ *                 changed or removed one), and added FR/EC no case covers.
+ *   node lite-design.js cases    --run-dir <d> --cases-file <ws>/testcases/<feature>.md
  *
  * Exit codes: 0 ok · 1 validation failed / missing input · 2 usage
  * Zero dependencies — pure Node stdlib.
@@ -234,19 +245,182 @@ function dispatchList(runDir) {
   return { command: 'dispatch-list', tasks: list };
 }
 
+// ---------- items (feedback batch → numbered items) ----------
+
+/** Bullets (-, *, •), numbered lines (1. / 1)) or blank-line paragraphs → [{ id, text }]. */
+function parseItems(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const marker = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/;
+  const hasMarkers = lines.some(l => marker.test(l));
+  const items = [];
+  if (hasMarkers) {
+    let cur = null;
+    for (const l of lines) {
+      const m = l.match(marker);
+      if (m) { cur = m[1].trim(); items.push(cur); continue; }
+      if (cur !== null && l.trim() && /^\s+/.test(l)) { items[items.length - 1] += ' ' + l.trim(); continue; }
+      if (!l.trim()) cur = null;
+    }
+  } else {
+    for (const p of String(text || '').replace(/\r\n/g, '\n').split(/\n\s*\n/)) if (p.trim()) items.push(p.trim().replace(/\s*\n\s*/g, ' '));
+  }
+  return items.filter(Boolean).map((t, i) => ({ id: `I-${i + 1}`, text: t }));
+}
+
+function itemsCmd(runDir, input) {
+  if (!input || input === true) fail(2, '--input <file> is required');
+  let text;
+  try { text = fs.readFileSync(input, 'utf8'); } catch { fail(1, `cannot read ${input}`); }
+  const items = parseItems(text);
+  if (!items.length) fail(1, 'no feedback items found');
+  const file = path.join(runDir, 'outputs', 'feedback-items.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(items, null, 2) + '\n');
+  return { command: 'items', file, count: items.length, items };
+}
+
+// ---------- baseline (an in-flight run + its worktrees) ----------
+
+const slugOf = (runId) => String(runId).replace(/^\d{4}-\d{2}-\d{2}-\d{6}-/, '').replace(/-\d+$/, '');
+
+function worktreesOnBranch(config, branch) {
+  const { execFileSync } = require('child_process');
+  const out = {};
+  for (const [key, repo] of Object.entries((config && config.repos) || {})) {
+    if (!repo.path) continue;
+    let list;
+    try { list = execFileSync('git', ['-C', repo.path, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { continue; }
+    let wt = null;
+    for (const line of list.split(/\r?\n/)) {
+      if (line.startsWith('worktree ')) wt = line.slice(9).trim();
+      else if (line.trim() === `branch refs/heads/${branch}` && wt) { out[key] = wt; break; }
+    }
+  }
+  return out;
+}
+
+function baseline(ws, config, fromRun, branch) {
+  if (!ws || ws === true) fail(2, '--ws <workspace dir> is required');
+  const runsDir = path.join(ws, 'runs', 'deliver');
+  let runId = null;
+  if (fromRun && fromRun !== true) {
+    if (!fs.existsSync(path.join(runsDir, fromRun))) fail(1, `no run ${fromRun} under ${runsDir}`);
+    runId = fromRun;
+  } else {
+    if (!branch || branch === true) fail(2, 'give --from-run <run_id> or --branch <name>');
+    const slug = String(branch).replace(/^feature\//, '');
+    let dirs = [];
+    try { dirs = fs.readdirSync(runsDir).sort().reverse(); } catch { /* none */ }
+    runId = dirs.find(d => slugOf(d) === slug && !d.endsWith('-feedback'))
+      || dirs.find(d => { try { return fs.readFileSync(path.join(runsDir, d, 'scratchpad.md'), 'utf8').includes(branch); } catch { return false; } })
+      || null;
+    if (!runId) fail(1, `no /deliver run found for branch ${branch} — pass --from-run <run_id>`);
+  }
+  const runDir = path.join(runsDir, runId);
+  const req = path.join(runDir, 'outputs', 'phase-1-requirements.md');
+  if (!fs.existsSync(req)) fail(1, `${runId} has no outputs/phase-1-requirements.md`);
+  let lineage = [];
+  try { lineage = readJson(path.join(runDir, 'outputs', 'lineage.json'), 'lineage').lineage || []; } catch { /* first generation */ }
+  const featureSlug = lineage.length ? slugOf(lineage[0]) : slugOf(runId);
+  const br = branch && branch !== true ? branch : `feature/${featureSlug}`;
+  const casesFile = path.join(ws, 'testcases', `${featureSlug}.md`);
+  let casesRun = null;
+  if (fs.existsSync(casesFile)) casesRun = lib.getField(fs.readFileSync(casesFile, 'utf8'), 'run_id');
+  const chain = [...lineage, runId];
+  return {
+    command: 'baseline',
+    run_id: runId,
+    run_dir: runDir,
+    feature_slug: featureSlug,
+    branch: br,
+    requirements_version: lib.requirementsVersion(fs.readFileSync(req, 'utf8')) || 1,
+    worktrees: worktreesOnBranch(config, br),
+    lineage: chain,
+    cases_file: fs.existsSync(casesFile) ? casesFile : null,
+    cases_lineage_ok: casesRun !== null && chain.includes(casesRun),
+  };
+}
+
+// ---------- seed (decision C: new run starts from the baseline's agreed requirements) ----------
+
+function seed(runDir, from) {
+  if (!from || from === true) fail(2, '--from <baseline run dir> is required');
+  const { spawnSync } = require('child_process');
+  const src = path.join(from, 'outputs');
+  const dst = path.join(runDir, 'outputs');
+  fs.mkdirSync(dst, { recursive: true });
+  fs.copyFileSync(path.join(src, 'phase-1-requirements.md'), path.join(dst, 'phase-1-requirements.md'));
+  const hist = path.join(src, 'requirements-history');
+  if (fs.existsSync(hist)) {
+    fs.mkdirSync(path.join(dst, 'requirements-history'), { recursive: true });
+    for (const f of fs.readdirSync(hist)) fs.copyFileSync(path.join(hist, f), path.join(dst, 'requirements-history', f));
+  }
+  const amend = path.join(__dirname, 'amend-requirements.js');
+  for (const sub of ['init', 'begin']) {
+    const r = spawnSync(process.execPath, [amend, sub, '--run-dir', runDir], { encoding: 'utf8' });
+    if (r.status !== 0) fail(1, `amend-requirements.js ${sub} failed: ${(r.stderr || '').trim()}`);
+  }
+  const split = spawnSync(process.execPath, [path.join(__dirname, 'split-design.js'), path.join(dst, 'phase-1-requirements.md')], { encoding: 'utf8' });
+  if (split.status !== 0) fail(1, `split-design.js failed: ${(split.stderr || '').trim()}`);
+  let lineage = [];
+  try { lineage = readJson(path.join(src, 'lineage.json'), 'lineage').lineage || []; } catch { /* none */ }
+  const baseId = path.basename(path.resolve(from));
+  fs.writeFileSync(path.join(dst, 'lineage.json'), JSON.stringify({ baseline_run_id: baseId, lineage: [...lineage, baseId] }, null, 2) + '\n');
+  return { command: 'seed', from: baseId, version: lib.requirementsVersion(fs.readFileSync(path.join(dst, 'phase-1-requirements.md'), 'utf8')), edit_window_open: true };
+}
+
+// ---------- cases (which acceptance cases a lite run touches) ----------
+
+function parseCases(md) {
+  const text = String(md).replace(/\r\n/g, '\n');
+  const retired = text.search(/^## Retired\s*$/m);
+  const active = retired === -1 ? text : text.slice(0, retired);
+  const out = [];
+  const re = /^###\s+(TC-[A-Za-z0-9-]+-\d+)\b[^\n]*\n([\s\S]*?)(?=^###\s|$(?![\s\S]))/gm;
+  let m;
+  while ((m = re.exec(active)) !== null) {
+    const cov = (m[2].match(/^\s*-\s*\*\*Covers\*\*:\s*(.+)$/m) || [])[1] || '';
+    out.push({ id: m[1], covers: (cov.replace(/<!--.*?-->/g, '').match(/\b(?:FR|EC)-\d+\b/g) || []) });
+  }
+  return out;
+}
+
+function casesCmd(runDir, casesFile) {
+  if (!casesFile || casesFile === true) fail(2, '--cases-file <file> is required');
+  let md;
+  try { md = fs.readFileSync(casesFile, 'utf8'); } catch { fail(1, `cannot read ${casesFile}`); }
+  const cases = parseCases(md);
+  const req = fs.readFileSync(path.join(runDir, 'outputs', 'phase-1-requirements.md'), 'utf8');
+  const version = lib.requirementsVersion(req);
+  const change = lib.parseChanges(req).find(c => c.version === version) || { changed: [], added: [], removed: [] };
+  const triage = block(runDir, 'lite-triage', 'LITE_TRIAGE (blocks/lite-triage.json)');
+  const built = new Set((triage.items || []).filter(i => BUILD.has(i.class)).flatMap(i => i.fr_refs || []));
+  const changed = new Set([...change.changed, ...change.removed]);
+  const touched = new Set([...built, ...changed]);
+  const rerun = cases.filter(c => c.covers.some(f => touched.has(f))).map(c => c.id);
+  const update = cases.filter(c => c.covers.some(f => changed.has(f))).map(c => c.id);
+  const covered = new Set(cases.flatMap(c => c.covers));
+  const uncoveredAdded = change.added.filter(f => !covered.has(f));
+  return { command: 'cases', total_cases: cases.length, rerun, update, uncovered_added: uncoveredAdded, requirements_version: version };
+}
+
 // ---------- main ----------
 
 function main(argv) {
   const args = parseArgs(argv);
   const cmd = args._[0];
   const runDir = args['run-dir'];
-  if (!cmd || !runDir || runDir === true) fail(2, 'Usage: lite-design.js validate|descriptors|dispatch-list --run-dir <d> [--config <p>] [--worktrees <p>]');
   const config = readConfig(args.config);
+  if (cmd === 'baseline') return baseline(args.ws, config, args['from-run'], args.branch);
+  if (!cmd || !runDir || runDir === true) fail(2, 'Usage: lite-design.js validate|descriptors|dispatch-list|items|seed|cases --run-dir <d> [...]  ·  baseline --ws <d> --config <p> (--from-run <id> | --branch <name>)');
   switch (cmd) {
+    case 'items': return itemsCmd(runDir, args.input);
+    case 'seed': return seed(runDir, args.from);
+    case 'cases': return casesCmd(runDir, args['cases-file']);
     case 'validate': return validate(runDir, config);
     case 'descriptors': return descriptors(runDir, config, args.worktrees && args.worktrees !== true ? readJson(args.worktrees, 'worktrees map') : null);
     case 'dispatch-list': return dispatchList(runDir);
-    default: return fail(2, `unknown command '${cmd}' — use validate | descriptors | dispatch-list`);
+    default: return fail(2, `unknown command '${cmd}' — use validate | descriptors | dispatch-list | items | baseline | seed | cases`);
   }
 }
 

@@ -11,8 +11,10 @@ summary, built from {run_dir}/outputs/blocks/lite-triage.json and the scratchpad
 - Built: item, repos, FR/EC, task id, commit SHA
 - Answers: each question item with its answer and evidence
 - Decisions: each product-decision with the user's answer (or "default accepted")
-- Escalated: each escalated item with its reasons and the line: /deliver "<restated item>"
+- Escalated: each escalated item with its reasons and the line: /deliver "<restated item>" --from-lite={run_id}
 - Conventions: each convention item, as "candidate for /learn"
+- Feedback mode: baseline run {baseline.run_id}, branch {baseline.branch}, requirements v{N} → v{N+1} (from the requirements_amended event)
+- Tests: from {run_dir}/outputs/cases.json and the scratchpad Tests row — cases re-run and their result, cases updated, or the /design-tests / /test-and-fix line to run
 ```
 Verify `report.md` like `/deliver` does; on reporter failure write a short fallback with the same sections.
 

@@ -236,6 +236,90 @@ test('dispatch-list: from frontmatter only; review tasks skipped; id/file mismat
   assert(bad.code === 1 && /does not match the file name/.test(bad.err), bad.err);
 });
 
+// ---------- slice 2: items / baseline / seed / cases ----------
+
+test('items: bullets, numbered lines with continuations, or paragraphs → I-N', () => {
+  const runDir = path.join(TMP, `run-${n++}`);
+  const f = path.join(TMP, `fb-${n++}.md`);
+  fs.writeFileSync(f, 'UAT notes\n\n- Add publisher column\n- Filter by name,\n  case-insensitive\n2. Why a drafts endpoint?\n');
+  const r = run(['items', '--run-dir', runDir, '--input', f]);
+  assert(r.code === 0 && r.json.count === 3, r.err + r.out);
+  assert(r.json.items[1].text === 'Filter by name, case-insensitive' && r.json.items[2].id === 'I-3', JSON.stringify(r.json.items));
+  const p = path.join(TMP, `fb-${n++}.md`);
+  fs.writeFileSync(p, 'First thing\nstill first\n\nSecond thing\n');
+  const r2 = run(['items', '--run-dir', runDir, '--input', p]);
+  assert(r2.json.items.map(i => i.text).join('|') === 'First thing still first|Second thing', JSON.stringify(r2.json.items));
+  fs.writeFileSync(p, '   \n');
+  assert(run(['items', '--run-dir', runDir, '--input', p]).code === 1, 'empty batch fails');
+});
+
+const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' });
+
+test('baseline: finds the run by branch, its worktrees, and the test-case lineage; seed copies + versions + opens the window', () => {
+  const ws = path.join(TMP, `ws-${n++}`);
+  const runsDir = path.join(ws, 'runs', 'deliver');
+  const base = path.join(runsDir, '2026-12-10-120000-book-list');
+  fs.mkdirSync(path.join(base, 'outputs'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'outputs', 'phase-1-requirements.md'),
+    REQ_MD + '\n<!-- BEGIN REQUIREMENTS_INDEX -->\n```json\n' + JSON.stringify(REQ_INDEX) + '\n```\n<!-- END REQUIREMENTS_INDEX -->\n');
+  fs.mkdirSync(path.join(ws, 'testcases'), { recursive: true });
+  fs.writeFileSync(path.join(ws, 'testcases', 'book-list.md'), '---\nfeature: book-list\nrun_id: 2026-12-10-120000-book-list\n---\n\n### TC-book-list-01 — x\n- **Covers**: FR-1\n');
+  // a real repo with a worktree on feature/book-list
+  const repo = path.join(TMP, `repo-${n++}`);
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q'); git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'init');
+  const wt = path.join(TMP, `repo-wt-${n++}`);
+  assert(git(repo, 'worktree', 'add', '-q', wt, '-b', 'feature/book-list').status === 0, 'worktree add');
+  const cfg = path.join(ws, 'config.json');
+  fs.writeFileSync(cfg, JSON.stringify({ repos: { 'web-app': { path: repo, type: 'react', role: 'frontend' } } }));
+
+  const b = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/book-list']);
+  assert(b.code === 0, b.err);
+  assert(b.json.run_id === '2026-12-10-120000-book-list' && b.json.feature_slug === 'book-list' && b.json.requirements_version === 1, JSON.stringify(b.json));
+  assert(b.json.worktrees['web-app'] && fs.realpathSync(b.json.worktrees['web-app']) === fs.realpathSync(wt), JSON.stringify(b.json.worktrees));
+  assert(b.json.cases_lineage_ok === true, 'cases authored by the baseline run');
+  assert(run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/nope']).code === 1, 'unknown branch fails');
+  assert(run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-10-120000-book-list']).json.branch === 'feature/book-list');
+
+  const lite = path.join(runsDir, '2026-12-18-100000-book-list-feedback');
+  const s = run(['seed', '--run-dir', lite, '--from', base]);
+  assert(s.code === 0 && s.json.version === 1 && s.json.edit_window_open, s.err);
+  const seeded = fs.readFileSync(path.join(lite, 'outputs', 'phase-1-requirements.md'), 'utf8');
+  assert(/^---\nrequirements_version: 1\n---/.test(seeded), seeded.slice(0, 60));
+  assert(fs.existsSync(path.join(lite, 'outputs', 'requirements-history', 'v1.md')) && fs.existsSync(path.join(lite, 'outputs', '.requirements-edit-open')));
+  assert(fs.existsSync(path.join(lite, 'outputs', 'blocks', 'requirements-index.json')), 'index split');
+  assert(!/requirements_version/.test(fs.readFileSync(path.join(base, 'outputs', 'phase-1-requirements.md'), 'utf8')), 'baseline untouched');
+  const lin = JSON.parse(fs.readFileSync(path.join(lite, 'outputs', 'lineage.json'), 'utf8'));
+  assert(lin.baseline_run_id === '2026-12-10-120000-book-list' && lin.lineage.join() === '2026-12-10-120000-book-list', JSON.stringify(lin));
+  // a second feedback round on the lite run keeps the original feature slug and lineage
+  const b2 = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-18-100000-book-list-feedback']);
+  assert(b2.json.feature_slug === 'book-list' && b2.json.cases_lineage_ok === true && b2.json.lineage.length === 2, JSON.stringify(b2.json));
+  git(repo, 'worktree', 'remove', '--force', wt);
+});
+
+test('cases: re-run cases covering built or changed FR/EC, update cases covering changed/removed ones, report uncovered additions', () => {
+  const { runDir } = makeRun();
+  const req = '---\nrequirements_version: 2\n---\n# x\n\n- FR-1: a\n- FR-2 (v2): b2 *(v2 2026-12-18: fb)*\n- FR-3 (v2): c *(v2 2026-12-18: fb)*\n- EC-1: e\n\n## Changes\n\n### v2 — 2026-12-18 — followup\n- Reason: fb\n- Changed: FR-2\n- Added: FR-3\n- Removed: EC-2\n';
+  fs.writeFileSync(path.join(runDir, 'outputs', 'phase-1-requirements.md'), req);
+  const f = path.join(runDir, 'cases.md');
+  fs.writeFileSync(f, [
+    '---', 'run_id: x', '---', '# Test cases', '',
+    '### TC-book-list-01 — publisher column', '- **Covers**: FR-1', '- **Surface**: ui', '',
+    '### TC-book-list-02 — filter', '- **Covers**: FR-2, EC-1', '',
+    '### TC-book-list-03 — archived', '- **Covers**: EC-2', '',
+    '### TC-book-list-04 — unrelated', '- **Covers**: FR-9', '',
+    '## Retired', '', '### TC-book-list-00 — old', '- **Covers**: FR-2', '',
+  ].join('\n'));
+  const r = run(['cases', '--run-dir', runDir, '--cases-file', f]);
+  assert(r.code === 0, r.err);
+  // TRIAGE build items: FR-1, FR-2, EC-1
+  assert(r.json.total_cases === 4, JSON.stringify(r.json));
+  assert(r.json.rerun.join() === 'TC-book-list-01,TC-book-list-02,TC-book-list-03', JSON.stringify(r.json));
+  assert(r.json.update.join() === 'TC-book-list-02,TC-book-list-03', JSON.stringify(r.json));
+  assert(r.json.uncovered_added.join() === 'FR-3', JSON.stringify(r.json));
+});
+
 test('usage errors → exit 2', () => {
   assert(run(['validate']).code === 2);
   assert(run(['bogus', '--run-dir', TMP]).code === 2);

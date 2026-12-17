@@ -2,7 +2,11 @@
 
 #### Step 0: Worktrees (skip with `--no-worktrees`)
 
-For every repo in `repos_touched` (from `lite-summary.json`): create or reuse `../{repo-name}-{feature-slug}` on branch `feature/{feature-slug}` exactly as `/deliver` Phase 5 Step 0 does (`skills/deliver/phases/phase-5-build.md`), and verify each with `git -C {worktree} status`. Write the map `{repo_key: worktree_path}` to `{run_dir}/outputs/worktrees.json` with your file-write tool. With `--no-worktrees`, map each repo to its `config.repos[key].path`.
+For every repo in `repos_touched` (from `lite-summary.json`):
+- **Feedback mode:** reuse `{baseline.worktrees[repo]}` when present — that is the in-flight branch. A touched repo with no worktree yet gets `git -C {repo_path} worktree add ../{repo-name}-{baseline.feature_slug} {baseline.branch}` (add `-b` when the branch does not exist in that repo). Never create a second branch for the feature.
+- **Feature mode:** create or reuse `../{repo-name}-{feature-slug}` on branch `feature/{feature-slug}` exactly as `/deliver` Phase 5 Step 0 does (`skills/deliver/phases/phase-5-build.md`).
+
+A reused worktree with uncommitted changes → stop and ask the user to commit or stash first. Verify each with `git -C {worktree} status`, and record its starting commit (`git -C {worktree} rev-parse HEAD`) in `{run_dir}/outputs/start-shas.json` as `{repo_key: sha}` — the review diffs only this run's commits. Write the map `{repo_key: worktree_path}` to `{run_dir}/outputs/worktrees.json` with your file-write tool. With `--no-worktrees`, map each repo to its `config.repos[key].path`.
 
 #### Step 1: Contract delta — Phase 3 (only when `contract_changed`)
 
@@ -46,4 +50,4 @@ Emit `phase_start` (`phase: "5"`). For each task in `dispatch-list.json`, in par
 
 A FAILED implementer after its retry (`rules/transient-failures.md`) → keep the others going; list it in the report.
 
-Emit `phase_end`. Load `phases/phase-review.md` (or `phases/phase-report.md` with `--no-review`, or with `--no-worktrees` and no `--commit` — note `5.5 SKIPPED — uncommitted in-place changes`).
+Emit `phase_end`. Load `phases/phase-review.md` (with `--no-review`, or with `--no-worktrees` and no `--commit` — note `5.5 SKIPPED — uncommitted in-place changes` — go to `phases/phase-tests.md`).

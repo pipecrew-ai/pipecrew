@@ -112,7 +112,7 @@ Eight phases run automatically — **the contract lands before any code is writt
 | **3 · Contracts & specs** | contract schemas (Avro / JSON Schema / Protobuf), then OpenAPI specs — per repo, you review the diffs |
 | **4 · Plan** | `task-planner` turns the design into tracked task files with a context budget |
 | **5 · Build** | parallel implementers: backend + frontend (with UX pass) + mock + infra, each in its own worktree |
-| **5.5 · Review** | per-repo, stack-aware code review with findings + fix rounds — plus a security review when the feature warrants it |
+| **5.5 · Review** | per-repo, stack-aware code review; one fix round for criticals, then the reviewer re-checks just the fix — plus a security review when the feature warrants it |
 | **6 · Assess** | cross-repo integration check + live in-browser verification |
 | **7 · Report** | execution report with real token + dollar cost, context refresh |
 | **8 · Publish** | draft PRs in every repo (`--with-pr`), cross-linked, with provenance trailers |

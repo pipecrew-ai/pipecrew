@@ -489,6 +489,19 @@ Reports written before v1.26.0 have no block — `extract-block.js` exits 2. Con
 
 ---
 
+### `FIX_REVIEW`
+
+**Producer**: any `*-reviewer` agent in re-review mode (`rules/reviewer-common.md` § "Re-review mode").
+**Consumer**: `/deliver` Phase 5.5 Step 3 item 6 (and `/deliver-lite`, which reuses it).
+**File**: `{run_dir}/review/{repo}-fix-review-{N}.md` (also the reviewer's final message).
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `verdicts[]` | array | One per critical the reviewer raised: `{ task, verdict: resolved | open | worse, evidence }`. `evidence` is `file:line — one line`. |
+| `new_criticals[]` | array | Only criticals the fix diff itself introduced: `{ title, location, problem }`. |
+
+---
+
 ## Adding a new structured block
 
 1. Define the schema here under "Defined block schemas".

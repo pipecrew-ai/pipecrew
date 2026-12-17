@@ -374,6 +374,24 @@ Per common-rules R6 (scope discipline): touch ONLY the lines the fix list cites.
    ```
    If the fix round made no file changes (all items skipped/failed), skip the commit. Record the SHA in the scratchpad's Phase 5.5 row.
 
-6. **One fix round per run.** Re-review does not auto-run. If issues remain after the fix round, record them in the scratchpad and report them at Phase 7 — do not auto-re-dispatch. If the user wants a second round, they re-run `/deliver --resume` after inspecting.
+6. **Targeted re-review — once, only when the round fixed criticals and made a commit.** Re-dispatch the same reviewer agent (background, `agent_start`/`agent_end` with `phase: "5.5-fix-review"`, description `"{Stack} re-review — {repo}"`) on the fix commit only:
+   ```bash
+   node {plugin_dir}/scripts/write-review-diff.js --worktree={worktree_path} --out={run_dir}/review/{repo}-fix-round-{N}.diff --base={fix commit SHA}~1
+   ```
+   Prompt:
+   ```
+   RE-REVIEW — follow "Re-review mode" in {plugin_dir}/rules/reviewer-common.md.
+   repo_path: {worktree_path}
+   FIX DIFF: {run_dir}/review/{repo}-fix-round-{N}.diff
+   REPORT FILE: {run_dir}/review/{repo}-fix-review-{N}.md
+   CRITICALS:
+   {one line per critical fix task of this repo: {task-id} | {file}:{line} | {one-line problem}}
+   ```
+   Read the returned `FIX_REVIEW` block (`node {plugin_dir}/scripts/extract-block.js {REPORT FILE} FIX_REVIEW` if the digest is malformed):
+   - `resolved` → nothing to do.
+   - `open` / `worse` → set that task file back to `status: todo` with a `## Re-review` note (the evidence line), and record it in the scratchpad Phase 5.5 row as a residual.
+   - `new_criticals` → persist each as a Phase 5.5 task file (Step 1.5 format, `severity: critical`) and record it as a residual.
 
-**Phase exit:** Phase 5.5 is done when every reviewer has completed, every gate-lane repo has been answered, and every dispatched (auto- or gate-lane) fix round has returned. Because fix rounds are background dispatches, wait for the outstanding ones to finish before advancing. Then continue to Phase 5.75 (security review, if triggered) or Phase 6 (assessment).
+   **No second fix round.** Residuals go to the Phase 7 report; do not auto-re-dispatch. If the user wants another round, they re-run `/deliver --resume` after inspecting. A fix round that fixed only non-critical findings, or made no commit, gets no re-review.
+
+**Phase exit:** Phase 5.5 is done when every reviewer has completed, every gate-lane repo has been answered, and every dispatched (auto- or gate-lane) fix round and its re-review (item 6) has returned. Because fix rounds and re-reviews are background dispatches, wait for the outstanding ones to finish before advancing. Then continue to Phase 5.75 (security review, if triggered) or Phase 6 (assessment).

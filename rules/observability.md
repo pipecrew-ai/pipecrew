@@ -61,7 +61,7 @@ Every line in `checkpoints.jsonl` is one JSON event on its own line. Append-only
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `ts` | ISO8601 UTC | always | Emission time (e.g., `"2026-04-15T14:27:44Z"`) |
-| `event` | enum | always | One of the 11 event types below |
+| `event` | enum | always | One of the 12 event types below |
 | `skill` | enum | always | `"discover" | "deliver" | "learn" | "review" | "assess" | "context-refresh" | "patch" | "test-and-fix"` |\| "deliver" \| "learn" \| "review" \| "assess" \| "context-refresh"` |
 | | | | Legacy runs may carry the pre-rename values `"onboard"` / `"feature"`; the validator accepts both for backcompat. |
 | `run_id` | string | always | Matches the directory name |
@@ -79,7 +79,7 @@ A `/deliver` run's phases group into six ordered chapters: **understand → cont
 
 `stage_group` is an **optional, self-describing** echo of the derived chapter. Emit it only as hardening; when absent, consumers derive the chapter from `phase` (with role fallbacks, e.g. the feedback-learner runs in phase `8`/publish but belongs to `learn`). When present it MUST be one of the six enum values — the validator enforces membership. Because it is derived, never let an emitted `stage_group` be the authority over `phase`.
 
-### Event types — the 11 canonical events
+### Event types — the 12 canonical events
 
 #### `run_start` — first line of every log
 
@@ -272,6 +272,25 @@ Required: `phase`, `gate`, `question`. `gate` enum: `approval` | `clarify` | `fi
 ```
 
 Required: none beyond the common fields. Optional: `duration_ms` (how long the gate was open — `gate.js close` computes it from the open flag's `since`). Pairs with the preceding `gate_open`.
+
+#### `requirements_amended` — agreed requirements got a new version
+
+```json
+{
+  "ts": "2026-11-30T10:02:11Z",
+  "event": "requirements_amended",
+  "skill": "deliver",
+  "run_id": "2026-11-29-201610-ai-l2-rules-v2",
+  "version": 2,
+  "changed_ids": ["FR-5", "EC-6"],
+  "added_ids": [],
+  "removed_ids": [],
+  "reason": "consistency with EC-6",
+  "source": "review"
+}
+```
+
+Required: `version` (integer ≥ 2), `changed_ids`, `added_ids`, `removed_ids` (arrays of FR/EC ids), `reason`, `source` (`gate` | `review` | `followup`). Emitted only by `scripts/amend-requirements.js amend` (ADR-007) — never hand-written.
 
 ## Per-agent tokens & duration
 

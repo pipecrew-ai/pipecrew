@@ -14,7 +14,8 @@ Read the scratchpad Run Info `from_mock_valid` field:
      `"⚠ Mock artifact '{slug}' passed pre-flight validation but produced an empty requirements
      index after copy. Falling back to product-owner dispatch."` (Same fail-safe as the
      `from_mock_valid: false` branch.)
-  4. Update scratchpad Phase 1 Status to `COMPLETED (skipped — seeded from mock artifact {slug})`.
+  4. Stamp the agreed requirements as v1: `node {plugin_dir}/scripts/amend-requirements.js init --run-dir {run_dir}`.
+     Update scratchpad Phase 1 Status to `COMPLETED (skipped — seeded from mock artifact {slug})`.
   5. Log in chat: `[phase 1 ↩] requirements seeded from mock artifact \`{slug}\` — product-owner dispatch skipped.`
   6. Proceed directly to Phase 2.
 
@@ -89,7 +90,11 @@ The split writes `{run_dir}/outputs/blocks/requirements-index.json`; the prose b
 
 **Step 3 — present + gate.** Now present the product-owner's **digest** to the user (do not read the saved file into context), pointing them at `{run_dir}/outputs/phase-1-requirements.md` for the full document, and wait for approval (wrap with `gate.js open`/`close` per CRITICAL RULE 5).
 - **Rejected / change requested**: re-dispatch the product-owner via `SendMessage` with the user's feedback — it edits the saved file and returns an updated digest; then redo Steps 1–2 (re-verify + re-validate the saved file) before re-presenting. The file on disk always reflects the exact version the user is being asked to approve.
-- **Approved**: proceed.
+- **Approved**: stamp the agreed requirements as v1, then proceed:
+  ```bash
+  node {plugin_dir}/scripts/amend-requirements.js init --run-dir {run_dir}
+  ```
+  From here on, requirements change only through CRITICAL RULE 19 (versioned requirements).
 
 **Update scratchpad**: Set Phase 1 Status to COMPLETED. Set Current Phase to "Phase 2: Architecture".
 

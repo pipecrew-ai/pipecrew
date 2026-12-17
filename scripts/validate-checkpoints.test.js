@@ -241,6 +241,31 @@ test('gate_close rejects negative duration_ms', () => {
   assert(hasErr(r, 'duration_ms must be non-negative integer'));
 });
 
+test('requirements_amended valid passes', () => {
+  const ev = { ts: '2026-11-30T10:02:11Z', event: 'requirements_amended', skill: 'deliver',
+               run_id: '2026-11-29-201610-ai-l2-rules-v2', version: 2, changed_ids: ['FR-5'],
+               added_ids: [], removed_ids: [], reason: 'consistency', source: 'review' };
+  const r = validate(toLines([ev]));
+  assert(r.errors.length === 0, `unexpected errors: ${r.errors.join('; ')}`);
+});
+
+test('requirements_amended rejects bad version, ids and source', () => {
+  const ev = { ts: '2026-11-30T10:02:11Z', event: 'requirements_amended', skill: 'deliver',
+               run_id: '2026-11-29-201610-ai-l2-rules-v2', version: 1, changed_ids: ['X-1'],
+               added_ids: [], removed_ids: [], reason: 'r', source: 'chat' };
+  const r = validate(toLines([ev]));
+  assert(hasErr(r, 'version must be an integer >= 2'), r.errors.join(';'));
+  assert(hasErr(r, 'changed_ids must be an array'), r.errors.join(';'));
+  assert(hasErr(r, 'source "chat"'), r.errors.join(';'));
+});
+
+test('requirements_amended missing fields fails', () => {
+  const ev = { ts: '2026-11-30T10:02:11Z', event: 'requirements_amended', skill: 'deliver',
+               run_id: '2026-11-29-201610-ai-l2-rules-v2' };
+  const r = validate(toLines([ev]));
+  assert(hasErr(r, 'missing required field "reason"'), r.errors.join(';'));
+});
+
 test('non-monotonic ts warns', () => {
   const evs = JSON.parse(JSON.stringify(baseRun));
   evs[3].ts = '2026-04-15T09:10:00Z';  // before phase_start

@@ -114,6 +114,7 @@ Starting at Phase 4.5, implementation sub-tasks and reviewer findings are persis
 - `phase` (`4.5` | `5.5` | `6` | `7`)
 - `severity` (Phase 5.5 findings only)
 - `repo`, `requirement_refs`, `file_refs`
+- `requirements_version` (Phase 4.5 tasks — the requirements version the FR/EC text came from); `requirements_stale` + `built_against` (set by `amend-requirements.js` when requirements changed after the task was implemented; cleared by its `resolve`)
 - `created_at`, `updated_at`
 - `cumulative_duration_ms`, `cumulative_total_tokens`, `invocation_count`, `last_worked_by`
 

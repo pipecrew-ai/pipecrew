@@ -12,7 +12,7 @@
       "description": "ISO8601 UTC emission time"
     },
     "event": {
-      "enum": ["run_start", "run_end", "phase_start", "phase_end", "agent_start", "agent_end", "orch_checkpoint", "bash_slow", "retry", "gate_open", "gate_close"]
+      "enum": ["run_start", "run_end", "phase_start", "phase_end", "agent_start", "agent_end", "orch_checkpoint", "bash_slow", "retry", "gate_open", "gate_close", "requirements_amended"]
     },
     "skill": {
       "enum": ["discover", "deliver", "learn", "review", "assess", "context-refresh", "patch", "test-and-fix", "onboard", "feature"],
@@ -161,6 +161,20 @@
       "then": {
         "properties": {
           "duration_ms": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "event": { "const": "requirements_amended" } } },
+      "then": {
+        "required": ["version", "changed_ids", "added_ids", "removed_ids", "reason", "source"],
+        "properties": {
+          "version": { "type": "integer", "minimum": 2 },
+          "changed_ids": { "type": "array", "items": { "type": "string", "pattern": "^(FR|EC)-\\d+$" } },
+          "added_ids": { "type": "array", "items": { "type": "string", "pattern": "^(FR|EC)-\\d+$" } },
+          "removed_ids": { "type": "array", "items": { "type": "string", "pattern": "^(FR|EC)-\\d+$" } },
+          "reason": { "type": "string" },
+          "source": { "enum": ["gate", "review", "followup"] }
         }
       }
     }

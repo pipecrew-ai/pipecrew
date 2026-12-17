@@ -9,7 +9,7 @@
       "skill": "deliver",
       "phase": "4.5",
       "type": "script",
-      "pass_when": "Every task file carries the latest requirements_version of its run, or lists requirements_stale.",
+      "pass_when": "Every Phase 4.5 task file carries a requirements_version and the latest text of each FR/EC it references; a task implemented before one of its ids changed lists that id under requirements_stale.",
       "script": "tasksOnLatestVersion"
     }
   ]

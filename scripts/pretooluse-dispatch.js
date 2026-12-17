@@ -20,6 +20,8 @@
  * this file is only the read-once + route shim.
  *
  *   troubleshoot guard  → DENY via {permissionDecision:"deny"} on stdout, exit 0 (Bash only)
+ *   requirements guard   → DENY via {permissionDecision:"deny"}, always on — edits to agreed
+ *                          requirements outside an amend window (requirements-edit-guard.js)
  *   explain cache calls  → ALLOW, always on, only PipeCrew's own explain-cache.js
  *                          (explain-cache-autoapprove.js)
  *   deliver auto-approve → ALLOW via {permissionDecision:"allow"} on stdout
@@ -32,6 +34,7 @@ const fs = require('fs');
 const guard = require('./troubleshooter-bash-guard.js');
 const autoapprove = require('./deliver-autoapprove-hook.js');
 const explainCache = require('./explain-cache-autoapprove.js');
+const reqGuard = require('./requirements-edit-guard.js');
 
 // ── Read the PreToolUse payload from stdin, once ────────────────────────────
 let payload;
@@ -54,6 +57,16 @@ if (payload.tool_name === 'Bash' && guard.markerActive()) {
     process.exit(0);
   }
   process.exit(0);
+}
+
+// ── 1b) Versioned-requirements guard (DENY) — always on, ADR-007 ────────────
+// Runs before every ALLOW branch so auto-approve can never pass a silent edit.
+{
+  const res = reqGuard.classify(payload);
+  if (res && res.deny) {
+    process.stdout.write(reqGuard.denyOutput(res.reason));
+    process.exit(0);
+  }
 }
 
 // ── 2) /explain cache calls (ALLOW) — always on, only PipeCrew's own script ──

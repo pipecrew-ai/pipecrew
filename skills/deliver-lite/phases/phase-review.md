@@ -12,7 +12,7 @@ Follow `/deliver` Phase 5.5 (`skills/deliver/phases/phase-5.5-code-review.md`) S
   - `critical_total == 0` → clean. Non-critical findings stay as task files and go in the report; no fix round.
   - all criticals `mechanical` → dispatch the fix round (Step 3) without a gate.
   - any `architectural` critical → the per-repo gate of Step 2. This is the only gate after the lite gate.
-- **No second round.** After the fix round, Step 3's re-review runs once; criticals still open go to the report as residuals.
+- **No re-review, no second round** (same as `/deliver` Step 3 item 6): the fix round's own test run is the check. Anything the implementer reports as skipped or failed goes to the report as a residual.
 
 #### Phase 5.75: Security review (conditional)
 

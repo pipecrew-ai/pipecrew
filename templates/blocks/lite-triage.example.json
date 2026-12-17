@@ -1,0 +1,58 @@
+{
+  "_comment": "Canonical example for the LITE_TRIAGE block emitted by the solution-architect in MODE: lite inside outputs/phase-2-architecture.md (/deliver-lite). It carries the triage of every input item, the contract/migration delta, and the escalation decision. scripts/lite-design.js validate checks it, including the deterministic part of the escalation rule. Field reference in block-schemas.md. Strip _comment from real output.",
+  "mode": "feedback",
+  "feature_slug": "book-list-filters",
+  "items": [
+    {
+      "id": "I-1",
+      "text": "Add a 'publisher' column to the books table",
+      "class": "ui-only",
+      "repos": ["web-app"],
+      "fr_refs": ["FR-1"]
+    },
+    {
+      "id": "I-2",
+      "text": "Filter books by name",
+      "class": "contract-additive",
+      "repos": ["book-service", "web-app", "mock-server"],
+      "fr_refs": ["FR-2", "EC-1"]
+    },
+    {
+      "id": "I-3",
+      "text": "Why is there a separate endpoint for drafts?",
+      "class": "question",
+      "answer": "Drafts are owned by the authoring service; the list endpoint only returns published books.",
+      "evidence": ["book-service/src/books/controller.ts:42", "context/platform.md § Service Map"]
+    },
+    {
+      "id": "I-4",
+      "text": "Should archived books appear in the filter results?",
+      "class": "product-decision",
+      "decision_question": "Include archived books in name-filter results? (yes / no — default no)"
+    },
+    {
+      "id": "I-5",
+      "text": "ISBN is never translated in the UI",
+      "class": "convention",
+      "repos": ["web-app"]
+    },
+    {
+      "id": "I-6",
+      "text": "Reviewers may approve their own books",
+      "class": "escalate",
+      "escalate_reasons": ["new-role-or-auth"]
+    }
+  ],
+  "delta": {
+    "contract": [
+      { "repo_key": "book-service", "kind": "additive", "summary": "GET /books gains optional query param name" }
+    ],
+    "migrations": [],
+    "new_cross_service_events": [],
+    "infra": false,
+    "rollout_order": false
+  },
+  "repos_touched": ["book-service", "web-app", "mock-server"],
+  "open_decisions": ["I-4"],
+  "escalation": { "escalate_all": false, "reasons": [] }
+}

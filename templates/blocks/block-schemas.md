@@ -502,6 +502,38 @@ Reports written before v1.26.0 have no block — `extract-block.js` exits 2. Con
 
 ---
 
+### `LITE_TRIAGE`
+
+**Producer**: `solution-architect` in `MODE: lite` (`/deliver-lite` Phase 2)
+**Consumers**: `scripts/lite-design.js validate` (structure + the deterministic escalation rule), the `/deliver-lite` gate (triage table, answers, decisions), and the Phase 3 / Phase 6 skip decisions (`contract_changed`).
+**File**: `{run_dir}/outputs/phase-2-architecture.md` (and `{run_dir}/outputs/blocks/lite-triage.json` after `split-design.js`).
+**Canonical example**: [`templates/blocks/lite-triage.example.json`](./lite-triage.example.json).
+
+**Field reference:**
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `mode` | enum | `feature` (one small feature) / `feedback` (a batch of items). |
+| `feature_slug` | string | kebab-case; names the run and task ids. |
+| `items[]` | array | Feedback mode: one per input item, in input order. Feature mode: one item per FR group, or a single item for the feature. |
+| `items[].id` | string | `I-N`. |
+| `items[].text` | string | The item as the user wrote it (feedback) or a one-line restatement (feature). |
+| `items[].class` | enum | `ui-only` / `backend-only` / `contract-additive` / `migration-additive` / `question` / `product-decision` / `convention` / `escalate`. |
+| `items[].repos` | array | Repo keys the item touches. Required for the four build classes. |
+| `items[].fr_refs` | array | FR/EC ids in `phase-1-requirements.md` that the item becomes. Required (non-empty) for the four build classes. |
+| `items[].answer` / `evidence[]` | string / array | `question` only — the answer and at least one `file:line` or doc reference. |
+| `items[].decision_question` | string | `product-decision` only — the question put to the user at the gate, with a default. |
+| `items[].escalate_reasons[]` | array | `escalate` only. Enum: `new-domain` / `new-role-or-auth` / `breaking-contract` / `new-cross-service-event` / `data-migration` / `too-many-repos` / `infra` / `rollout-order` / `open-product` / `ux-options`. |
+| `delta.contract[]` | array | `{ repo_key, kind: additive \| breaking, summary }`. Any `breaking` entry forces escalation. |
+| `delta.migrations[]` | array | `{ repo_key, kind: additive \| backfill \| rewrite \| tighten, summary }`. Any non-`additive` entry forces escalation. |
+| `delta.new_cross_service_events[]` | array | Event names. Non-empty forces escalation. |
+| `delta.infra` / `delta.rollout_order` | boolean | `true` forces escalation. |
+| `repos_touched[]` | array | Union of the build items' repos. More than 3 forces escalation. |
+| `open_decisions[]` | array | Item ids of the `product-decision` items. |
+| `escalation` | object | `{ escalate_all, reasons[] }` — `escalate_all: true` when the run as a whole must go to `/deliver`. |
+
+---
+
 ## Adding a new structured block
 
 1. Define the schema here under "Defined block schemas".

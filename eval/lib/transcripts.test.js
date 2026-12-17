@@ -71,6 +71,32 @@ test('subagentsFor: finds the session under projects/, keeps dispatches inside t
   assert(subagentsFor({ id: 'r2', dir: path.join(TMP, 'nope') }, { claudeHome: home }).length === 0, 'missing → []');
 });
 
+test('subagentsFor: nested runs in one session — each dispatch belongs to the innermost run (#136)', () => {
+  const home = path.join(TMP, 'home-nested');
+  const sid = 'sess-n';
+  const sessDir = path.join(home, 'projects', 'C--y');
+  const sub = path.join(sessDir, sid, 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  fs.writeFileSync(path.join(sessDir, `${sid}.jsonl`), '');
+  fs.writeFileSync(path.join(sub, 'agent-outer.jsonl'), jl([user('2026-12-13T12:00:00Z', 'outer work')]));
+  fs.writeFileSync(path.join(sub, 'agent-inner.jsonl'), jl([user('2026-12-13T16:30:00Z', 'inner review')]));
+  fs.writeFileSync(path.join(sub, 'agent-after-inner.jsonl'), jl([user('2026-12-14T09:00:00Z', 'outer again')]));
+  const mk = (name, rows) => {
+    const d = path.join(TMP, name);
+    fs.mkdirSync(d);
+    fs.writeFileSync(path.join(d, 'checkpoints.jsonl'), jl(rows));
+    return { id: name, dir: d };
+  };
+  const outer = mk('outer-tf', [{ ts: '2026-12-13T11:42:19Z', event: 'run_start', session_id: sid }, { ts: '2026-12-16T17:58:53Z', event: 'run_end' }]);
+  const inner = mk('inner-dlv', [{ ts: '2026-12-13T15:55:00Z', event: 'run_start', session_id: sid }, { ts: '2026-12-13T17:42:20Z', event: 'run_end' }]);
+  const other = mk('other-session', [{ ts: '2026-12-13T15:00:00Z', event: 'run_start', session_id: 'sess-zzz' }, { ts: '2026-12-13T18:00:00Z', event: 'run_end' }]);
+  const all = [outer, inner, other];
+  const files = (r, opts) => subagentsFor(r, { claudeHome: home, ...opts }).map(d => d.file).sort().join();
+  assert(files(outer, { allRuns: all }) === 'agent-after-inner.jsonl,agent-outer.jsonl', files(outer, { allRuns: all }));
+  assert(files(inner, { allRuns: all }) === 'agent-inner.jsonl', files(inner, { allRuns: all }));
+  assert(files(outer) === 'agent-after-inner.jsonl,agent-inner.jsonl,agent-outer.jsonl', 'without allRuns: window only (old behaviour)');
+});
+
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

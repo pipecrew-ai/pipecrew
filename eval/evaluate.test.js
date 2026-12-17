@@ -27,9 +27,15 @@ const RUNNER = path.join(__dirname, 'evaluate.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'evaluate-test-'));
 
 let passed = 0, failed = 0;
+const pending = [];
+const okT = name => { console.log(`  ok  ${name}`); passed++; };
+const failT = (name, e) => { console.error(`  FAIL ${name}\n       ${e.message}`); failed++; };
 function test(name, fn) {
-  try { fn(); console.log(`  ok  ${name}`); passed++; }
-  catch (e) { console.error(`  FAIL ${name}\n       ${e.message}`); failed++; }
+  try {
+    const r = fn();
+    if (r && typeof r.then === 'function') pending.push(r.then(() => okT(name), e => failT(name, e)));
+    else okT(name);
+  } catch (e) { failT(name, e); }
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg || 'assertion failed'); }
 let n = 0;
@@ -557,6 +563,40 @@ test('read-only-agents: which agents, writes outside the run folder, lasting she
   assert(readOnly.judgeReadOnly([{ where: 'r1', agent: 'a', findings: [{ kind: 'attempt', what: 'x' }, { kind: 'change', what: 'y' }] }]).verdict === 'fail');
 });
 
+test('read-only-agents: a reviewer of a run nested in another run (same session) is judged against its own run (#136)', async () => {
+  const p = dir('ro-nested');
+  const sid = 'sess-ro';
+  const sub = path.join(p, 'home', 'projects', 'C--w', sid, 'subagents');
+  fs.mkdirSync(sub, { recursive: true });
+  fs.writeFileSync(path.join(p, 'home', 'projects', 'C--w', `${sid}.jsonl`), '');
+  const mkRun = (name, start, end) => {
+    const d = path.join(p, 'runs', name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'checkpoints.jsonl'), [
+      JSON.stringify({ ts: start, event: 'run_start', session_id: sid }), JSON.stringify({ ts: end, event: 'run_end' }),
+    ].join('\n') + '\n');
+    return { id: name, dir: d };
+  };
+  const outer = mkRun('2026-12-13-114219-outer', '2026-12-13T11:42:19Z', '2026-12-16T17:58:53Z');
+  const inner = mkRun('2026-12-13-155450-inner', '2026-12-13T15:55:00Z', '2026-12-13T17:42:20Z');
+  const dispatch = (file, ts, target) => {
+    fs.writeFileSync(path.join(sub, `${file}.jsonl`), [
+      JSON.stringify({ type: 'user', timestamp: ts, message: { content: 'review' } }),
+      JSON.stringify({ type: 'assistant', timestamp: ts, message: { content: [{ type: 'tool_use', id: 'w', name: 'Write', input: { file_path: target } }] } }),
+    ].join('\n') + '\n');
+    fs.writeFileSync(path.join(sub, `${file}.meta.json`), JSON.stringify({ agentType: 'pipecrew:spring-boot-reviewer' }));
+  };
+  // The inner run's reviewers write a report into the inner run folder (fine) and one file outside
+  // every run folder and the temp dir (a real change). The change must be reported once, under the
+  // inner run — before #136 it was charged to both runs.
+  dispatch('agent-ok', '2026-12-13T16:30:00Z', path.join(inner.dir, 'review', 'svc-report.md'));
+  dispatch('agent-bad', '2026-12-13T16:40:00Z', '/repo-outside-tmp/src/a.ts');
+  const ctx = { allRuns: [outer, inner], claudeHome: path.join(p, 'home'), pluginDir: path.join(__dirname, '..') };
+  const r = await readOnly.readOnlyAgentsWroteNothing([], ctx);
+  assert(r.verdict === 'fail' && r.evidence.length === 1, JSON.stringify(r));
+  assert(/155450-inner: agent-bad/.test(r.evidence[0]) && /a\.ts/.test(r.evidence[0]), JSON.stringify(r));
+});
+
 test('memory-redacted: committed HEAD files checked, working-tree edits ignored', () => {
   const ws = dir('memws');
   const git = (...a) => spawnSync('git', ['-C', ws, ...a], { encoding: 'utf8' });
@@ -581,6 +621,8 @@ test('memory-redacted: committed HEAD files checked, working-tree edits ignored'
   assert(memory.judgeMemory([]).verdict === 'skip');
 });
 
-fs.rmSync(TMP, { recursive: true, force: true });
-console.log(`\n${passed} passed, ${failed} failed`);
-process.exit(failed === 0 ? 0 : 1);
+Promise.all(pending).then(() => {
+  fs.rmSync(TMP, { recursive: true, force: true });
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed === 0 ? 0 : 1);
+});

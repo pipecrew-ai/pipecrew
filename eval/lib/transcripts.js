@@ -14,6 +14,7 @@ const os = require('os');
 const path = require('path');
 
 const cache = new Map();
+const infoCache = new Map();
 
 const readLines = file => {
   let text;
@@ -34,6 +35,7 @@ const textOf = content => {
 
 /** Session ids and window from a run's checkpoints. */
 function runInfo(run) {
+  if (infoCache.has(run.dir)) return infoCache.get(run.dir);
   const ids = new Set();
   let start = null, end = null;
   for (const ev of readLines(path.join(run.dir, 'checkpoints.jsonl'))) {
@@ -41,7 +43,9 @@ function runInfo(run) {
     if (ev.event === 'run_start' && !start) start = ev.ts;
     if (ev.event === 'run_end') end = ev.ts;
   }
-  return { ids: [...ids], start: start ? Date.parse(start) : null, end: end ? Date.parse(end) : null };
+  const info = { ids: [...ids], start: start ? Date.parse(start) : null, end: end ? Date.parse(end) : null };
+  infoCache.set(run.dir, info);
+  return info;
 }
 
 function findSession(id, projectsDir) {
@@ -101,11 +105,33 @@ function parseDispatch(lines, meta = {}, file = '') {
 }
 
 /**
+ * Does another run own this dispatch? One session can host several runs at once (a /deliver
+ * started inside a longer /test-and-fix). A dispatch belongs to the innermost run whose window
+ * contains it: same session, latest start. (#136)
+ */
+function ownedByInnerRun(run, t, sessionId, others) {
+  if (t === null) return false;
+  const self = runInfo(run);
+  for (const o of others) {
+    if (!o || o.dir === run.dir) continue;
+    const oi = runInfo(o);
+    if (!oi.ids.includes(sessionId) || oi.start === null) continue;
+    const oEnd = oi.end === null ? Infinity : oi.end;
+    if (t < oi.start || t > oEnd) continue;
+    if (self.start === null || oi.start > self.start) return true;
+  }
+  return false;
+}
+
+/**
  * Every subagent dispatch in a run's window.
  * opts.claudeHome overrides ~/.claude (tests).
+ * opts.allRuns: every run being evaluated — a dispatch that falls inside a run nested in this
+ * one (same session, later start) is left to that run.
  */
 function subagentsFor(run, opts = {}) {
-  const key = `${run.dir}|${opts.claudeHome || ''}`;
+  const others = opts.allRuns || [];
+  const key = `${run.dir}|${opts.claudeHome || ''}|${others.length}`;
   if (cache.has(key)) return cache.get(key);
   const projectsDir = path.join(opts.claudeHome || path.join(os.homedir(), '.claude'), 'projects');
   const { ids, start, end } = runInfo(run);
@@ -123,6 +149,7 @@ function subagentsFor(run, opts = {}) {
       const t = d.ts ? Date.parse(d.ts) : null;
       if (t !== null && start !== null && t < start) continue;
       if (t !== null && end !== null && t > end) continue;
+      if (ownedByInnerRun(run, t, id, others)) continue;
       out.push({ ...d, run: run.id });
     }
   }

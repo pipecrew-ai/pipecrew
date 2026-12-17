@@ -91,7 +91,7 @@ function buildCoverage({ cards, pluginDir, runs, unrecorded = {}, claudeHome }) 
   const dispatchesByAgent = {};
   for (const r of runs) {
     runsBySkill[r.skill] = (runsBySkill[r.skill] || 0) + 1;
-    for (const d of subagentsFor(r, { claudeHome })) dispatchesByAgent[d.name] = (dispatchesByAgent[d.name] || 0) + 1;
+    for (const d of subagentsFor(r, { claudeHome, allRuns: runs })) dispatchesByAgent[d.name] = (dispatchesByAgent[d.name] || 0) + 1;
   }
   return computeCoverage({ cards, skills, agents, phases, runsBySkill, dispatchesByAgent, unrecordedBySkill: unrecorded });
 }

@@ -177,3 +177,24 @@ scope | {short-title} | {file}:{line} | {one-line-problem}
 **Critical rows** carry a 5th pipe field with `mechanical` or `architectural`. The orchestrator uses it to decide whether the fix-round can skip the user gate. Non-critical and scope rows omit the 5th field.
 
 A missing classification on a `critical` row defaults to `architectural` (conservative — forces a user gate). Log it so the reviewer agent prompt can be tightened later.
+
+---
+
+## Re-review mode (after a fix round)
+
+When the dispatch prompt starts with `RE-REVIEW`, you check one fix round, not the whole change:
+
+- **Input:** `FIX DIFF` (a diff file of the fix-round commit only), `REPORT FILE`, and the `CRITICALS` list — one line per critical you raised: `{task-id} | {file}:{line} | {one-line problem}`.
+- **Read** the fix diff and, only when a verdict needs it, the cited lines in the worktree. Do not re-review the rest of the change and do not raise non-critical, scope or suggestion findings.
+- **Judge each critical:** `resolved` (the cause is fixed, not just the example), `open` (not fixed, or only partly), or `worse` (the fix made it worse). One line of evidence each (`file:line`).
+- **New criticals:** only a critical problem the fix diff itself introduced. Nothing else.
+- **Write** the result to `REPORT FILE` and return only this block:
+
+```
+<!-- BEGIN FIX_REVIEW -->
+```json
+{ "verdicts": [ { "task": "{task-id}", "verdict": "resolved | open | worse", "evidence": "{file}:{line} — {one line}" } ],
+  "new_criticals": [ { "title": "…", "location": "{file}:{line}", "problem": "…" } ] }
+```
+<!-- END FIX_REVIEW -->
+```

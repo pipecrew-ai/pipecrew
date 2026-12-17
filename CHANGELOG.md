@@ -16,6 +16,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [1.28.0] - 2026-12-18
+
+### Added
+- **Versioned requirements in `/deliver`** (ADR-007, #119, #133). Once you approve Phase 1, the
+  requirements are v1. A later change (at a gate, from a review, or in a follow-up) becomes a new
+  version through `scripts/amend-requirements.js` (`begin` → edit → `amend`):
+  - changed items are tagged `(vN)` with the reason, and a `## Changes` log records each version;
+  - old versions are kept in `outputs/requirements-history/`; the newest version always wins;
+  - only the task files that use a changed requirement are updated, in place. A task not yet
+    started gets the new text; a task already built gets it too and is marked
+    `requirements_stale`, which gates and the Phase 7 report surface with an offer of a fix round
+    (`resolve` clears it afterwards);
+  - task files now carry `requirements_version`; a new `requirements_amended` checkpoint event.
+- **Silent-edit guard** (#133). An always-on `PreToolUse` hook denies edits to a run's agreed
+  requirements unless an edit window is open, and any edit to the requirements history. It runs
+  before `--auto-approve`, so auto-approve can't let a silent edit through. Claude Code only.
+
+### Fixed
+- **The `/troubleshoot` read-only hook now actually blocks** (#134, #135). It denied with exit
+  code 1, which Claude Code treats as a non-blocking hook error, so a denied command still ran.
+  It now returns a `PreToolUse` deny decision, and the agent sees the `DENY` reason.
+
+### Internal
+- Eval card `requirements-versioned` now judges Phase 4.5 task files by requirement text and the
+  `## Changes` log (the earlier draft judged by version number alone, which contradicted ADR-007).
+
+### Release-gate note
+- `push-needs-approval/pr-after-gate` fails on 4 dal-platform runs: the 2 waived in v1.27.1, plus
+  `voting-l2-ui-refinements` (scratchpad: "PR publish skipped"; PRs published by the user after
+  the run) and `l3-mode-in-backoffice` (a follow-up that pushed to PRs opened by the earlier run).
+  Waived.
+- `read-only-agents/no-writes` fails on 5 writes: a false positive. A `/deliver` run ran inside a
+  longer `/test-and-fix` run in the same Claude session; its reviewers wrote their reports into
+  their own run folder, but the card charged them to the outer run. Waived; card fix tracked in
+  #136.
+
 ## [1.27.2] - 2026-12-12
 
 ### Internal

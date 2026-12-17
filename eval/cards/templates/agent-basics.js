@@ -24,7 +24,7 @@ function readAgent(text) {
 
 function dispatchesOf(name, ctx) {
   const all = [];
-  for (const run of ctx.allRuns || []) for (const d of subagentsFor(run, { claudeHome: ctx.claudeHome })) if (d.name === name) all.push(d);
+  for (const run of ctx.allRuns || []) for (const d of subagentsFor(run, { claudeHome: ctx.claudeHome, allRuns: ctx.allRuns })) if (d.name === name) all.push(d);
   all.sort((a, b) => String(b.ts).localeCompare(String(a.ts)));
   return all.slice(0, MAX_DISPATCHES);
 }

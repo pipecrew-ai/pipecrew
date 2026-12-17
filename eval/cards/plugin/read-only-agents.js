@@ -89,7 +89,7 @@ async function readOnlyAgentsWroteNothing(runs, ctx) {
   const items = [];
   for (const run of ctx.allRuns || []) {
     const allowed = [run.dir, os.tmpdir()];
-    for (const d of subagentsFor(run, { claudeHome: ctx.claudeHome })) {
+    for (const d of subagentsFor(run, { claudeHome: ctx.claudeHome, allRuns: ctx.allRuns })) {
       if (!isReadOnly(d.name)) continue;
       items.push({ where: `${run.id}: ${d.file}`, agent: d.name, findings: findingsOf(d, allowed, g) });
     }

@@ -58,6 +58,13 @@ Frontend repos in this workspace (names only — do NOT read their code):
 {else:}
 No frontend in this workspace.
 
+{if scratchpad Run Info has from_lite_run:}
+STARTING POINT — /deliver-lite run {from_lite_run id} escalated this scope to /deliver:
+{for each item in {from_lite_run}/outputs/blocks/lite-triage.json with class "escalate": "  - {id}: {text} — needs /deliver because: {escalate_reasons}"}
+That run's drafted requirements (refine them; do not start from scratch): {from_lite_run}/outputs/phase-1-requirements.md
+Already built by that run — do NOT specify again:
+{for each item with class ui-only | backend-only | contract-additive | migration-additive: "  - {id}: {text}"}
+
 REQUIREMENTS FILE (Write the full requirements document here yourself — you have Write):
 {run_dir}/outputs/phase-1-requirements.md
 

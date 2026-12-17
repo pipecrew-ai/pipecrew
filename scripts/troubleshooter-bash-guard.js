@@ -184,7 +184,21 @@ function markerActive() {
   return true;
 }
 
-module.exports = { classifyCommand, markerActive, MARKER_PATH, BLOCKLIST, EVASION_PATTERNS };
+/**
+ * PreToolUse deny decision. Claude Code blocks a tool call on this JSON (with exit 0) or on
+ * exit 2; exit 1 is a NON-blocking hook error and the command would still run (issue #134).
+ */
+function denyOutput(reason, command) {
+  return JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse',
+      permissionDecision: 'deny',
+      permissionDecisionReason: `pipecrew /troubleshoot is read-only — DENY: ${reason}${command ? ` (command: ${command})` : ''}`,
+    },
+  });
+}
+
+module.exports = { classifyCommand, markerActive, denyOutput, MARKER_PATH, BLOCKLIST, EVASION_PATTERNS };
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 if (require.main === module) {
@@ -225,5 +239,10 @@ if (require.main === module) {
   if (allow) process.exit(0);
   console.error(`DENY: ${reason}`);
   console.error(`  command: ${cmd}`);
-  process.exit(1);
+  if (invokedFromHook) {
+    // Hook mode: emit the blocking decision Claude Code honours (exit 1 would not block).
+    process.stdout.write(denyOutput(reason, cmd));
+    process.exit(0);
+  }
+  process.exit(1); // CLI modes (argv / raw stdin): non-zero for scripted callers.
 }

@@ -19,7 +19,7 @@
  * The actual logic lives in the two modules (each still standalone + unit-tested);
  * this file is only the read-once + route shim.
  *
- *   troubleshoot guard  → DENY via exit 1 + stderr reason (Bash only)
+ *   troubleshoot guard  → DENY via {permissionDecision:"deny"} on stdout, exit 0 (Bash only)
  *   explain cache calls  → ALLOW, always on, only PipeCrew's own explain-cache.js
  *                          (explain-cache-autoapprove.js)
  *   deliver auto-approve → ALLOW via {permissionDecision:"allow"} on stdout
@@ -49,9 +49,9 @@ if (payload.tool_name === 'Bash' && guard.markerActive()) {
     ? payload.tool_input.command : '';
   const { allow, reason } = guard.classifyCommand(command);
   if (!allow) {
-    console.error(`DENY: ${reason}`);
-    console.error(`  command: ${command}`);
-    process.exit(1);
+    // JSON deny + exit 0 blocks the call; exit 1 is a non-blocking hook error (#134).
+    process.stdout.write(guard.denyOutput(reason, command));
+    process.exit(0);
   }
   process.exit(0);
 }

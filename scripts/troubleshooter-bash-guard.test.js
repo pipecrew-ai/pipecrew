@@ -3,8 +3,9 @@
  * Unit tests for troubleshooter-bash-guard.js.
  * Zero deps: run with `node troubleshooter-bash-guard.test.js`.
  *
- * Each case asserts the guard either ALLOWS (exit 0) or DENIES (exit 1)
- * a given command. Cases come in two banks:
+ * Each CLI-mode case asserts the guard either ALLOWS (exit 0) or DENIES (exit 1)
+ * a given command. Hook-mode cases (JSON payload on stdin) assert a blocking JSON
+ * deny on exit 0 — exit 1 would not block in Claude Code (#134). Cases come in two banks:
  *   - ALLOW: legitimate read-only commands the troubleshooter needs.
  *   - DENY:  mutations and evasion attempts the guard must catch.
  */
@@ -235,12 +236,18 @@ expectDeny('python -c "import os; os.system(\'rm -rf /\')"', 'allowlist');
 
 console.log('\n=== HOOK MODE: JSON-on-stdin payload extraction ===\n');
 
+// Hook mode must answer in a form Claude Code honours: a JSON deny decision on stdout with
+// exit 0 (exit 1 is a NON-blocking hook error — issue #134). Allow = exit 0 and no decision.
+function hookDecision(r) {
+  try { return JSON.parse(r.stdout).hookSpecificOutput || null; } catch (_) { return null; }
+}
+
 function expectHookAllow(name, payload, markerSetup) {
   const fn = markerSetup || ((f) => f());
   fn(() => {
     const r = runStdin(payload);
-    if (r.exitCode === 0) { console.log(`  HOOK ALLOW ok   ${name}`); passed++; }
-    else { console.error(`  HOOK ALLOW FAIL ${name}\n         exit ${r.exitCode}: ${r.stderr.trim()}`); failed++; }
+    if (r.exitCode === 0 && !hookDecision(r)) { console.log(`  HOOK ALLOW ok   ${name}`); passed++; }
+    else { console.error(`  HOOK ALLOW FAIL ${name}\n         exit ${r.exitCode}: ${r.stdout.trim()} ${r.stderr.trim()}`); failed++; }
   });
 }
 
@@ -248,16 +255,17 @@ function expectHookDeny(name, payload, markerSetup, expectedReason) {
   const fn = markerSetup || ((f) => f());
   fn(() => {
     const r = runStdin(payload);
-    if (r.exitCode === 1) {
-      if (!expectedReason || r.stderr.toLowerCase().includes(expectedReason.toLowerCase())) {
+    const d = hookDecision(r);
+    if (r.exitCode === 0 && d && d.hookEventName === 'PreToolUse' && d.permissionDecision === 'deny') {
+      if (!expectedReason || d.permissionDecisionReason.toLowerCase().includes(expectedReason.toLowerCase())) {
         console.log(`  HOOK DENY  ok   ${name}`);
         passed++;
       } else {
-        console.error(`  HOOK DENY  FAIL ${name}\n         expected reason matching "${expectedReason}", got: ${r.stderr.trim()}`);
+        console.error(`  HOOK DENY  FAIL ${name}\n         expected reason matching "${expectedReason}", got: ${d.permissionDecisionReason}`);
         failed++;
       }
     } else {
-      console.error(`  HOOK DENY  FAIL ${name}\n         expected exit 1, got ${r.exitCode}`);
+      console.error(`  HOOK DENY  FAIL ${name}\n         expected exit 0 + JSON deny, got exit ${r.exitCode}: ${r.stdout.trim()}`);
       failed++;
     }
   });

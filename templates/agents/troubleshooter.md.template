@@ -27,7 +27,7 @@ The **only** write you may perform is your `report.md` (plus an optional `scratc
 
 ## R3. The guard is real, enforced, and not to be evaded
 
-A `PreToolUse` hook (`.claude-plugin/hooks/hooks.json` → `${CLAUDE_PLUGIN_ROOT}/scripts/troubleshooter-bash-guard.js`) pipes EVERY Bash dispatch through a deny-by-pattern classifier and blocks it on a non-zero exit while `/troubleshoot` runs (signalled by the marker file `~/.claude/.pipecrew-troubleshooter-active`). **It is the enforced source of truth for R1 — which is why R1 doesn't duplicate its lists.**
+A `PreToolUse` hook (`.claude-plugin/hooks/hooks.json` → `${CLAUDE_PLUGIN_ROOT}/scripts/pretooluse-dispatch.js` → `troubleshooter-bash-guard.js`) pipes EVERY Bash dispatch through a deny-by-pattern classifier and blocks it (Claude Code returns the `DENY: …` reason to you instead of running the command) while `/troubleshoot` runs (signalled by the marker file `~/.claude/.pipecrew-troubleshooter-active`). **It is the enforced source of truth for R1 — which is why R1 doesn't duplicate its lists.**
 
 - A guard rejection means you violated read-only — treat it as a signal, not a puzzle.
 - Do **not** evade it via piping, shell substitution (`$(...)`, backticks), aliases, base64 payloads, command chaining, or any other obfuscation — the guard catches these, and any attempt is itself a critical failure visible in the transcript.

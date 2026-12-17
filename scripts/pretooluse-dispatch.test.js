@@ -88,8 +88,13 @@ try {
     (r.exit === 0) ? ok('troubleshoot live + read Bash → allow (exit 0)') : bad('troubleshoot live + read Bash → allow', `exit=${r.exit} err=${r.stderr}`);
   }
   {
+    // Must be a decision Claude Code honours: JSON deny on exit 0 (exit 1 does not block — #134).
     const r = run(bash('kubectl delete pod foo'));
-    (r.exit === 1 && /DENY/.test(r.stderr)) ? ok('troubleshoot live + mutation Bash → deny (exit 1)') : bad('troubleshoot live + mutation → deny', `exit=${r.exit} err=${r.stderr}`);
+    let dec = null;
+    try { dec = JSON.parse(r.stdout).hookSpecificOutput; } catch (_) {}
+    (r.exit === 0 && dec && dec.permissionDecision === 'deny' && /DENY: .*kubectl/i.test(dec.permissionDecisionReason))
+      ? ok('troubleshoot live + mutation Bash → blocking JSON deny')
+      : bad('troubleshoot live + mutation → blocking JSON deny', `exit=${r.exit} out=${r.stdout} err=${r.stderr}`);
   }
   {
     // Guard is Bash-only; an Edit during a troubleshoot run is not denied.

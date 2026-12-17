@@ -117,6 +117,12 @@ Eight phases run automatically — **the contract lands before any code is writt
 | **7 · Report** | execution report with real token + dollar cost, context refresh |
 | **8 · Publish** | draft PRs in every repo (`--with-pr`), cross-linked, with provenance trailers |
 
+**Requirements are versioned.** Once you approve Phase 1, the requirements are v1. A later change
+(at a gate, from a review, or in a follow-up) becomes v2, v3, … — the newest version wins, old ones
+are kept, and only the task files that use a changed requirement are updated. Tasks already built
+against the old text are flagged stale and offered a fix round. A hook blocks silent edits to agreed
+requirements.
+
 ### The crew sizes itself
 
 Phase detection is **config-driven** — the phases for repos you don't have simply never run. No flags

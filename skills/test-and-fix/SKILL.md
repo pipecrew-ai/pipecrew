@@ -7,13 +7,14 @@ description: "Test one feature on one environment and fix what fails, in a close
 
 ## Usage
 ```
-/test-and-fix --feature=<slug> [--env=<name>] [--max-iterations=2] [--no-review] [--commit] [--no-worktrees] [--workspace=<slug>]
+/test-and-fix --feature=<slug> [--cases=<TC-ids>] [--env=<name>] [--max-iterations=2] [--no-review] [--commit] [--no-worktrees] [--workspace=<slug>]
 ```
 
 ### Flags
 | Flag | Default | Effect |
 |------|---------|--------|
 | `--feature` | required | Feature slug — `{ws}/testcases/{slug}.md` must exist |
+| `--cases` | whole feature | Comma-separated case ids (`TC-{feature}-NN`). Every tester pass in the run — baseline, flaky confirm, re-verify, final — covers ONLY these cases |
 | `--env` | none → code-grounded | A key of `config.workspace.environments`. Decides the reach mode (below) |
 | `--max-iterations` | `2` | Fix rounds. Clamped to 1..3 |
 | `--no-review` | review ON | Skip the final read-only reviewer pass |
@@ -43,6 +44,7 @@ Same entries `/run-regression` uses, plus two optional fields read only by this 
 /test-and-fix --feature=book-upload                      # code-grounded, fix against current code
 /test-and-fix --feature=book-upload --env=staging        # deploy gate each round
 /test-and-fix --feature=book-upload --env=local --commit
+/test-and-fix --feature=book-upload --cases=TC-book-upload-03,TC-book-upload-07 --env=staging   # only the cases a change touched
 /test-and-fix --feature=book-upload --env=production     # verify + diagnose only, prints hand-offs
 /test-and-fix --feature=checkout --env=staging           # no cases yet → drafts them from platform.md first
 ```
@@ -57,14 +59,15 @@ Same entries `/run-regression` uses, plus two optional fields read only by this 
 4. **Bash-guard marker.** `~/.claude/.pipecrew-troubleshooter-active` is armed only around troubleshooter dispatches and removed (`rm -f`) right after them, before ANY implementer dispatch, and first thing in every error path.
 5. **Never push, open a PR, or merge.** Commit only with `--commit`.
 6. **Verdicts are the tester's.** Relay them; never round up `consistent` or `unverifiable`.
-7. **Shared rules apply.** Checkpoint events per `rules/observability.md` (`skill: "test-and-fix"`; `agent_start`/`agent_end` around every dispatch; per-repo descriptions encode the repo), gates via `scripts/gate.js open/close`, retries per `rules/transient-failures.md`, implementer/reviewer `subagent_type` via the TYPE_TO_AGENT table in `skills/deliver/phases/dispatch-rules.md`.
+7. **`--cases` scopes the whole run.** When `{case_ids}` is set, every tester dispatch passes `case_ids` ⊆ `{case_ids}` — the baseline and the final pass pass `{case_ids}` itself, never the whole feature.
+8. **Shared rules apply.** Checkpoint events per `rules/observability.md` (`skill: "test-and-fix"`; `agent_start`/`agent_end` around every dispatch; per-repo descriptions encode the repo), gates via `scripts/gate.js open/close`, retries per `rules/transient-failures.md`, implementer/reviewer `subagent_type` via the TYPE_TO_AGENT table in `skills/deliver/phases/dispatch-rules.md`.
 
 ### Step 0: Preflight
 
 1. Registry: `node {plugin_dir}/scripts/workspace-registry.js --resolve --json` (+ `--workspace=<slug>`) → `{slug}`, `{workspace_root}`; `{ws}` = `{workspace_root}/{slug}`. Validate: `node {plugin_dir}/scripts/validate-config.js {ws}/config.json` — stop on failure.
 2. `{run_dir}` = `{ws}/runs/test-and-fix/{YYYY-MM-DD-HHMMSS}-{feature}/` with `tasks/` and `rounds/`. Emit `run_start`.
-3. Suite: `{ws}/testcases/{feature}.md` exists → continue. Missing (INDEX.md may be missing too) → ask `No cases for {feature} yet — draft them now from platform.md? (yes / no)`. `no` → list INDEX's features (if any) and stop. `yes` → load `phases/phase-design.md`, then continue here with the `{feature}` it returns.
-4. Env: no `--env` → reach `a`, `env: none`. With `--env`: read `config.workspace.environments[{name}]` (unknown → list configured names and ask). `production: true` → reach `prod`; grep the feature file for `prod_safe.*true` — none → say so and stop. `local: true` or `serves_from` → reach `b`. Else → reach `c`. `{observability}` = `{ws}/context/observability.json` if it exists, else `none`. **Every tester dispatch in this skill passes `observability: {observability}`** and, in the env object, `observability_env` when the entry sets it.
+3. Suite: `{ws}/testcases/{feature}.md` exists → continue (with `--cases`: de-duplicate the ids; every id must match `TC-{feature}-NN` — list any that don't and stop; `{case_ids}` = the ids, else none). Missing (INDEX.md may be missing too) → ask `No cases for {feature} yet — draft them now from platform.md? (yes / no)`. `no` → list INDEX's features (if any) and stop. `yes` → load `phases/phase-design.md`, then continue here with the `{feature}` it returns. With `--cases` and no suite → stop: `--cases needs existing cases — draft them first with /design-tests`.
+4. Env: no `--env` → reach `a`, `env: none`. With `--env`: read `config.workspace.environments[{name}]` (unknown → list configured names and ask). `production: true` → reach `prod`; grep the feature file for `prod_safe.*true` — none → say so and stop. With `{case_ids}`: an id whose case is not `prod_safe` is excluded and listed in the run plan as `excluded (not prod_safe)`; none left → say so and stop. `local: true` or `serves_from` → reach `b`. Else → reach `c`. `{observability}` = `{ws}/context/observability.json` if it exists, else `none`. **Every tester dispatch in this skill passes `observability: {observability}`** and, in the env object, `observability_env` when the entry sets it.
 5. `{branch}` = `fix/{feature}-{env name | local}-{YYYY-MM-DD}`. `{troubleshooter}` = `{slug}-troubleshooter` (absent from the session's agent list → note it; diagnose groups will be parked).
 6. Browser check — `/run-regression` Step 2, only for reach `b`/`c`/`prod` with `Surface: ui` cases → `{browser_available}`.
 7. Run-plan gate (`gate.js open --phase=verify --gate=approval`). Reach `prod` requires an explicit `yes`:
@@ -72,7 +75,7 @@ Same entries `/run-regression` uses, plus two optional fields read only by this 
    Test and fix — {slug} · {feature}
      Env:      {name + base_url | code-grounded}
      Reach:    {a code-grounded | b local (serve {serves_from} from the worktree) | c deployed (deploy gate each round) | prod (verify + diagnose only)}
-     Cases:    {M}{, prod_safe only}
+     Cases:    {M | {N} selected ({ids})}{, prod_safe only}{, excluded (not prod_safe): {ids}}
      Rounds:   up to {max-iterations} · Review: {on | off} · Commit: {on | off} · Worktrees: {on | off}
      Browser:  {available | unavailable → ui cases code-grounded | n/a}
      Logs:     {integration checks via observability.json | none (no observability.json)}

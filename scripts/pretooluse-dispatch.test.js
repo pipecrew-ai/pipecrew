@@ -119,6 +119,27 @@ try {
 
   // ── Malformed / non-PreToolUse input → no-op ─────────────────────────────
   clearMarkers(); setTroubleshoot();
+  // ── Versioned-requirements guard: always on, and wins over auto-approve ───
+  {
+    const reqRun = path.join(tmpRun, 'reqrun');
+    fs.mkdirSync(path.join(reqRun, 'outputs'), { recursive: true });
+    const reqFile = path.join(reqRun, 'outputs', 'phase-1-requirements.md');
+    fs.writeFileSync(reqFile, '---\nrequirements_version: 1\n---\n\n- FR-1: one\n');
+    const denied = (r) => r.stdout.includes('"permissionDecision":"deny"');
+
+    clearMarkers();
+    const r1 = run(tool('Edit', { file_path: reqFile }));
+    (r1.exit === 0 && denied(r1)) ? ok('agreed requirements Edit, no marker → deny') : bad('agreed requirements Edit → deny', `exit=${r1.exit} out=${r1.stdout}`);
+
+    setDeliver();
+    const r2 = run(tool('Edit', { file_path: reqFile }));
+    (denied(r2) && !allowed(r2)) ? ok('deliver auto-approve active → still deny') : bad('auto-approve must not pass a silent edit', `out=${r2.stdout}`);
+    clearMarkers();
+
+    fs.writeFileSync(path.join(reqRun, 'outputs', '.requirements-edit-open'), '{}\n');
+    const r3 = run(tool('Edit', { file_path: reqFile }));
+    (r3.exit === 0 && !denied(r3)) ? ok('agreed requirements Edit inside a window → no-op') : bad('window open → no deny', `out=${r3.stdout}`);
+  }
   {
     const r = run('not json at all');
     (r.exit === 0 && !r.stderr) ? ok('non-JSON stdin → no-op') : bad('non-JSON stdin → no-op', `exit=${r.exit} err=${r.stderr}`);

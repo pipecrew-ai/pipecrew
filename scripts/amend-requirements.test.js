@@ -246,6 +246,28 @@ test('amend before Phase 4.5 (no tasks dir) and with CRLF files (EC-7, EC-8, EC-
   assert(fs.existsSync(path.join(d, 'checkpoints.jsonl')));
 });
 
+// ---------- begin (edit window) ----------
+
+test('begin: needs init; opens the window; amend closes it; exit 3 closes it; exit 5 keeps it', () => {
+  const d = makeRun();
+  const win = path.join(d, 'outputs', '.requirements-edit-open');
+  assert(run(['begin', '--run-dir', d]).code === 4, 'begin before init must fail');
+  run(['init', '--run-dir', d]);
+  const b = run(['begin', '--run-dir', d]);
+  assert(b.code === 0 && b.json.window_open && !b.json.already_open && fs.existsSync(win), b.err);
+  assert(run(['begin', '--run-dir', d]).json.already_open === true);
+  assert(run(['status', '--run-dir', d]).json.edit_window_open === true);
+
+  editReq(d, BASE_ITEMS + '\n- FR-3: New.', BASE_IDS);          // index not updated
+  assert(run(amendArgs(d)).code === 5 && fs.existsSync(win), 'exit 5 keeps the window open');
+  editReq(d, BASE_ITEMS + '\n- FR-3: New.', [...BASE_IDS, 'FR-3']);
+  assert(run(amendArgs(d)).code === 0 && !fs.existsSync(win), 'amend closes the window');
+
+  run(['begin', '--run-dir', d]);
+  assert(run(amendArgs(d)).code === 3 && !fs.existsSync(win), 'nothing changed closes the window');
+  assert(run(['status', '--run-dir', d]).json.edit_window_open === false);
+});
+
 // ---------- status / resolve ----------
 
 test('status lists stale tasks; resolve clears them and bumps the version (D8)', () => {

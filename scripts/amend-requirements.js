@@ -9,7 +9,9 @@
  *
  * Usage:
  *   node amend-requirements.js init    --run-dir <d>
- *   node amend-requirements.js amend   --run-dir <d> --reason "<why>" --source gate|review|followup [--skill deliver] [--date YYYY-MM-DD]
+ *   node amend-requirements.js begin   --run-dir <d>     (opens the edit window; the PreToolUse guard
+ *                                                         blocks edits to agreed requirements otherwise)
+ *   node amend-requirements.js amend  --run-dir <d> --reason "<why>" --source gate|review|followup [--skill deliver] [--date YYYY-MM-DD]
  *   node amend-requirements.js status  --run-dir <d>
  *   node amend-requirements.js resolve --run-dir <d> --task <task-id>
  *
@@ -59,6 +61,7 @@ function write(p, text) {
 function paths(runDir) {
   return {
     req: path.join(runDir, 'outputs', 'phase-1-requirements.md'),
+    window: path.join(runDir, 'outputs', '.requirements-edit-open'),
     hist: path.join(runDir, 'outputs', 'requirements-history'),
     tasks: path.join(runDir, 'tasks'),
     checkpoints: path.join(runDir, 'checkpoints.jsonl'),
@@ -96,6 +99,22 @@ function init(runDir) {
   const snapshotted = !fs.existsSync(h);
   if (snapshotted) write(h, md);
   return { command: 'init', version, stamped, snapshot: path.relative(runDir, h).replace(/\\/g, '/'), snapshot_written: snapshotted };
+}
+
+// ---------- begin (open the edit window the PreToolUse guard checks) ----------
+
+function begin(runDir) {
+  const p = paths(runDir);
+  const md = read(p.req);
+  const version = lib.requirementsVersion(md);
+  if (version === null) fail(4, `run not initialised for versioned requirements — run: node amend-requirements.js init --run-dir ${runDir}`);
+  const already = fs.existsSync(p.window);
+  if (!already) write(p.window, JSON.stringify({ opened_at: new Date().toISOString(), from_version: version }) + '\n');
+  return { command: 'begin', version, window_open: true, already_open: already };
+}
+
+function closeWindow(p) {
+  try { fs.unlinkSync(p.window); } catch (_) { /* not open */ }
 }
 
 // ---------- amend ----------
@@ -221,7 +240,8 @@ function amend(runDir, args) {
   }
   for (const id of Object.keys(oldBodies)) if (!(id in newBodies)) diff.removed.push(id);
   if (!diff.changed.length && !diff.added.length && !diff.removed.length) {
-    fail(3, `nothing changed since v${prevVersion} — edit outputs/phase-1-requirements.md first`);
+    closeWindow(p);
+    fail(3, `nothing changed since v${prevVersion} — edit window closed (run begin again to edit)`);
   }
 
   const version = prevVersion + 1;
@@ -267,6 +287,7 @@ function amend(runDir, args) {
   };
   try { fs.appendFileSync(p.checkpoints, JSON.stringify(ev) + '\n'); }
   catch (e) { fail(1, `cannot append checkpoint (${e.message})`); }
+  closeWindow(p);
 
   return {
     command: 'amend',
@@ -294,7 +315,7 @@ function status(runDir) {
     .map(t => ({ ...t, built_against: t.built_against === null ? null : Number(t.built_against) }));
   const assigned = new Set(tasks.flatMap(t => taskRefs(t.text)));
   const unassigned = tasks.length ? Object.keys(lib.bodyIndex(md)).filter(id => !assigned.has(id)) : [];
-  return { command: 'status', version: version === null ? 1 : version, versioned: version !== null, stale_tasks: stale, unassigned };
+  return { command: 'status', version: version === null ? 1 : version, versioned: version !== null, edit_window_open: fs.existsSync(p.window), stale_tasks: stale, unassigned };
 }
 
 function resolve(runDir, taskId) {
@@ -317,13 +338,14 @@ function main(argv) {
   const args = parseArgs(argv);
   const cmd = args._[0];
   const runDir = args['run-dir'];
-  if (!cmd || !runDir || runDir === true) fail(2, 'Usage: amend-requirements.js init|amend|status|resolve --run-dir <d> [...]');
+  if (!cmd || !runDir || runDir === true) fail(2, 'Usage: amend-requirements.js init|begin|amend|status|resolve --run-dir <d> [...]');
   switch (cmd) {
     case 'init': return init(runDir);
+    case 'begin': return begin(runDir);
     case 'amend': return amend(runDir, args);
     case 'status': return status(runDir);
     case 'resolve': return resolve(runDir, args.task);
-    default: return fail(2, `unknown command '${cmd}' — use init | amend | status | resolve`);
+    default: return fail(2, `unknown command '${cmd}' — use init | begin | amend | status | resolve`);
   }
 }
 

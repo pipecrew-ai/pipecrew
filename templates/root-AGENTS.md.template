@@ -17,6 +17,7 @@ Before working on a repo, read its workspace's `context/platform.md` (domain + a
 |---|---|
 | A feature shipped end-to-end across repos (requirements → design → implementation → review) | `/pipecrew:deliver <description>` |
 | A small, well-specified mechanical change (audit fix, codemod, convention sweep) | `/pipecrew:patch` — bounce to `/deliver` if it grows requirements or contract changes |
+| A small feature with obvious requirements, or a batch of UAT/demo feedback on a branch in flight (at most an additive contract change, ≤ 3 repos) | `/pipecrew:deliver-lite "<description>"` or `/pipecrew:deliver-lite --feedback=<file>` — escalates to `/deliver` when it outgrows the fast lane |
 | A bug or incident investigated from a symptom (read-only triage) | `/pipecrew:troubleshoot <symptom>` |
 | A concept, flow, service, or piece of code explained — product or technical perspective, with sources | `/pipecrew:explain <question>` |
 | A branch or PR reviewed in one repo | `/pipecrew:review` |

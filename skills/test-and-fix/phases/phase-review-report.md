@@ -2,9 +2,9 @@
 
 Skip Steps 1–2 when no fix was applied.
 
-### Step 1: Final full-scope pass
+### Step 1: Final pass over the run's scope
 
-Emit `phase_start` (`phase: "final"`). Tester over the whole feature: `case_files: [{ws}/testcases/{feature}.md]`, no `case_ids`, `run_dir: {run_dir}/rounds/final`, same env / worktree rules as the last re-verify. Extract failures.
+Emit `phase_start` (`phase: "final"`). Tester over the run's scope: `case_files: [{ws}/testcases/{feature}.md]`, `case_ids: [{case_ids}]` with `--cases`, else no `case_ids` (whole feature), `run_dir: {run_dir}/rounds/final`, same env / worktree rules as the last re-verify. Extract failures.
 
 Cases that passed in r0 and fail now → **regressions introduced**. Gate (`gate.js --phase=final --gate=approval`):
 ```
@@ -46,6 +46,8 @@ Never push. Without `--commit` → list the worktree paths and the branch, uncom
 Write `{run_dir}/report.md`:
 ```markdown
 # Test and fix — {slug} · {feature} · {env | code-grounded} · {YYYY-MM-DD}
+
+Scope: {whole feature | {N} selected cases ({ids})}
 
 **Result: ALL PASS | RESIDUALS | VERIFY ONLY (production)** — {one sentence}. Reach: {mode}{; caveat: re-verified code-grounded, verdicts capped at consistent}.
 

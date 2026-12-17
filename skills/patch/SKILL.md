@@ -192,7 +192,9 @@ Refuse and hand off the moment the *what* is unknown. Concrete trip-wires:
 - The change spans repos with a *new* wire-shape that must be designed (producer/consumer).
 
 When bouncing: print `This needs design — run: /deliver "<restated change>" [flags]` and stop the
-affected item. A one-line config/code edit is a patch; "publishers can choose contract type" is not.
+affected item. When the change is small — obvious requirements, at most an additive contract change
+(a new optional field, query param or endpoint), ≤ 3 repos — print
+`This needs a small design — run: /deliver-lite "<restated change>"` instead. A one-line config/code edit is a patch; "publishers can choose contract type" is not.
 
 ## What this skill does NOT do
 - No product-owner, no architecture phase, no task-planner.

@@ -19,7 +19,7 @@ started; this is the reference you come back to.
 
 ## Skills
 
-The full pipeline is one command — but **every capability is also a standalone skill** you can run on demand. Twenty in all:
+The full pipeline is one command — but **every capability is also a standalone skill** you can run on demand. Twenty-four in all:
 
 **Ideate & onboard**
 
@@ -35,6 +35,7 @@ The full pipeline is one command — but **every capability is also a standalone
 | Skill | Purpose |
 |-------|---------|
 | `/deliver` | End-to-end feature pipeline — the full eight-phase run |
+| `/deliver-lite` | Fast lane — a small feature, or a batch of UAT/demo feedback on a branch in flight: one architect pass, ONE gate, then build + review (+ `--env` re-runs only the touched cases). Additive contract changes only, ≤ 3 repos; anything bigger escalates to `/deliver --from-lite` |
 | `/mock-requirements` | Before `/deliver` — author a feature's requirements + HTML mock screens in a capped PO↔UX session; artifact reused by `/deliver --from-mock` |
 | `/patch` | Lightweight memory-backed fixes — audit findings, codemods, migrations via reusable recipes |
 | `/review` | Standalone per-repo code review against the contract |
@@ -388,7 +389,7 @@ auto-discovers the shared `skills/` and `agents/`.
 cursor-agent --plugin-dir /path/to/pipecrew
 ```
 
-**What ships to Cursor today:** all 23 skills and the full 36-agent crew, dispatched via Cursor's
+**What ships to Cursor today:** all 24 skills and the full 36-agent crew, dispatched via Cursor's
 Task-tool subagents. The lifecycle **hooks** (update nudge, `/troubleshoot` read-only guard,
 `/deliver --auto-approve`, and the site-view "needs approval" banner) are Claude-Code-only for
 now — a Cursor `hooks.json` port is tracked as a follow-up. Nothing else differs.

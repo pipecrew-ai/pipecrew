@@ -79,7 +79,7 @@ Or in one command (Claude Code v2.1.275+): `claude plugin install pipecrew --mar
 cursor-agent --plugin-dir /path/to/pipecrew
 ```
 
-Same repo, dual-target — all 23 skills and the 36-agent crew ship to both; a few lifecycle hooks
+Same repo, dual-target — all 24 skills and the 36-agent crew ship to both; a few lifecycle hooks
 are Claude-Code-only for now ([details](docs/CHEATSHEET.md#cursor-notes)).
 
 Updates ship as [GitHub Releases](https://github.com/pipecrew-ai/pipecrew/releases) — enable
@@ -133,6 +133,7 @@ exist for.
 | Your project onboarded | `/discover` |
 | A feature shipped end-to-end across repos | `/deliver "<description>"` |
 | Requirements + HTML mock screens authored before delivery | `/mock-requirements "<description>"` |
+| A small feature, or a batch of UAT/demo feedback on a branch in flight — one design pass, one gate | `/deliver-lite "<description>"` · `/deliver-lite --feedback=<file>` |
 | A small, well-specified mechanical change | `/patch` |
 | A branch or PR reviewed in one repo | `/review` |
 | A feature branch verified across repos | `/assess` |

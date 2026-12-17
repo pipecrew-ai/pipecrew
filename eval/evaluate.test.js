@@ -13,6 +13,7 @@ const { validateCard, loadCards, folderErrors } = require('./lib/cards');
 const { cmpVersion } = require('./lib/runs');
 const { judgeTotals, judgeSessions, judgeStale } = require('./cards/deliver/token-report-per-run');
 const { judgeCoverage } = require('./cards/deliver/context-refresh-coverage');
+const lite = require('./cards/deliver-lite/lite-fast-lane');
 const { judgeAll } = require('./cards/plugin/memory-numbers');
 const { judgeTools, judgeBlocks, readAgent } = require('./cards/templates/agent-basics');
 const { openPhases, openGates, judgePhases, judgeGates, judgeEnded } = require('./cards/templates/skill-basics');
@@ -595,6 +596,39 @@ test('read-only-agents: a reviewer of a run nested in another run (same session)
   const r = await readOnly.readOnlyAgentsWroteNothing([], ctx);
   assert(r.verdict === 'fail' && r.evidence.length === 1, JSON.stringify(r));
   assert(/155450-inner: agent-bad/.test(r.evidence[0]) && /a\.ts/.test(r.evidence[0]), JSON.stringify(r));
+});
+
+test('lite-fast-lane: gates, escalation via lite-design.js validate, /deliver layout', async () => {
+  const g = (phase, q = 'q') => ({ event: 'gate_open', phase, question: q });
+  const ps = phase => ({ event: 'phase_start', phase });
+  assert(lite.gateProblems([g('2'), g('2'), ps('3'), ps('5'), g('5.5'), g('tests')]).length === 0, 'revision rounds at phase 2 + late fix/deploy gates are fine');
+  const bad = lite.gateProblems([g('2'), g('4.5'), ps('5'), g('6')]);
+  assert(bad.length === 2 && /before the build in phase 4\.5/.test(bad[0]) && /after the build in phase 6/.test(bad[1]), JSON.stringify(bad));
+
+  const p = dir('lite-card');
+  const mk = (name, triage, extra = {}) => {
+    const d = path.join(p, 'runs', 'deliver', name);
+    fs.mkdirSync(path.join(d, 'outputs', 'blocks'), { recursive: true });
+    fs.writeFileSync(path.join(d, 'outputs', 'blocks', 'lite-triage.json'), JSON.stringify(triage));
+    fs.writeFileSync(path.join(d, 'outputs', 'blocks', 'requirements-index.json'), JSON.stringify({ requirements: [{ id: 'FR-1', summary: 'x' }], edge_cases: [] }));
+    fs.writeFileSync(path.join(d, 'outputs', 'blocks', 'task-skeleton.json'), JSON.stringify({ tasks: [{ repo_key: 'web', repo_role: 'frontend', spec_policy: 'n/a', sub_tasks: [{ title: 't', tier: 'M', fr_refs: ['FR-1'], summary: 's' }] }] }));
+    fs.writeFileSync(path.join(d, 'outputs', 'blocks', 'risks.json'), '{"deferred_items":[]}');
+    for (const [rel, text] of Object.entries(extra)) fs.writeFileSync(path.join(d, rel), text);
+    return { id: name, dir: d, finished: true, workspaceDir: p };
+  };
+  const base = { mode: 'feature', feature_slug: 'x', items: [{ id: 'I-1', text: 't', class: 'ui-only', repos: ['web'], fr_refs: ['FR-1'] }], delta: { contract: [], migrations: [] }, repos_touched: ['web'], open_decisions: [], escalation: { escalate_all: false } };
+  const okRun = mk('2026-12-18-100000-ok', base, { 'outputs/phase-1-requirements.md': '---\nrequirements_version: 1\n---\n- FR-1: x\n', 'outputs/phase-2-architecture.md': 'x', 'report.md': 'r' });
+  const breaking = JSON.parse(JSON.stringify(base));
+  breaking.delta.contract = [{ repo_key: 'web', kind: 'breaking', summary: 'rename' }];
+  const badRun = mk('2026-12-18-110000-bad', breaking, { 'outputs/phase-1-requirements.md': '- FR-1: x\n' });
+  const ctx = { pluginDir: path.join(__dirname, '..') };
+  assert((await lite.escalationHonoured([okRun], ctx)).verdict === 'pass');
+  const e = await lite.escalationHonoured([okRun, badRun], ctx);
+  assert(e.verdict === 'fail' && /110000-bad: breaking-contract/.test(e.evidence[0]), JSON.stringify(e));
+  assert(lite.layoutProblems(okRun.dir).length === 0, JSON.stringify(lite.layoutProblems(okRun.dir)));
+  const lp = lite.layoutProblems(badRun.dir);
+  assert(lp.includes('missing report.md') && lp.includes('requirements not versioned (no requirements_version)'), JSON.stringify(lp));
+  assert((await lite.deliverLayout([{ ...badRun, finished: false }])).verdict === 'skip');
 });
 
 test('memory-redacted: committed HEAD files checked, working-tree edits ignored', () => {

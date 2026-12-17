@@ -9,6 +9,7 @@ Dispatch **`pipecrew:tester`** · description `"Test-and-fix verify — {feature
 workspace_root: {workspace_root}
 slug: {slug}
 case_files: [{ws}/testcases/{feature}.md]
+{case_ids: [{case_ids}]   ← only with --cases}
 env: {none | {name, production, base_url, services, observability_env, notes}}
 observability: {observability}
 browser_available: {browser_available}

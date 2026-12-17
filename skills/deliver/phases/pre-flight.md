@@ -295,6 +295,10 @@ from_mock_defect: {defect string} | null
 Add these three fields to the scratchpad Run Info section. When `--from-mock` was not passed,
 set all three to `null` (or omit them — the Phase guards treat absent as null).
 
+**Step 1.9: Check for `--from-lite`.**
+
+With `--from-lite=<run_id>`: `{runs_dir}/<run_id>/outputs/blocks/lite-triage.json` must exist — else stop: `"✗ {run_id} is not a /deliver-lite run under runs/deliver/."`. Record `from_lite_run: {runs_dir}/<run_id>` in scratchpad Run Info. Phase 1 reads it.
+
 **Step 2: Compute `run_id`.**
 
 Derive a kebab-cased feature slug from the feature description: lowercase, replace any run of non-alphanumeric characters with a single `-`, strip leading/trailing dashes, truncate to 24 chars. Prepend the current UTC timestamp in `YYYY-MM-DD-HHMMSS` format:

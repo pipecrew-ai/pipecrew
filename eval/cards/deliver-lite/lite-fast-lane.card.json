@@ -1,0 +1,35 @@
+{
+  "id": "lite-fast-lane",
+  "title": "/deliver-lite stays a fast lane",
+  "promise": "A /deliver-lite run asks the user once before building, builds only what fits the fast lane, and leaves the same run layout as /deliver.",
+  "related_extra": ["scripts/lite-design.js", "agents/solution-architect.md"],
+  "checks": [
+    {
+      "id": "one-gate-before-build",
+      "level": "skill",
+      "skill": "deliver-lite",
+      "phase": "2",
+      "type": "script",
+      "pass_when": "Every gate opened before the first build event is in phase 2; after the build, gates appear only in phases 5.5 (fix round), 5.75 or tests.",
+      "script": "oneGateBeforeBuild"
+    },
+    {
+      "id": "escalation-honoured",
+      "level": "skill",
+      "skill": "deliver-lite",
+      "phase": "2",
+      "type": "script",
+      "pass_when": "lite-design.js validate passes on the run's saved design: no breaking contract, non-additive migration, new event, infra, rollout order or more than 3 repos in what was built, and every task requirement belongs to a build item.",
+      "script": "escalationHonoured"
+    },
+    {
+      "id": "deliver-layout",
+      "level": "skill",
+      "skill": "deliver-lite",
+      "phase": "7",
+      "type": "script",
+      "pass_when": "A finished run has outputs/phase-1-requirements.md (with requirements_version unless everything escalated), outputs/phase-2-architecture.md, outputs/blocks/lite-triage.json and report.md.",
+      "script": "deliverLayout"
+    }
+  ]
+}

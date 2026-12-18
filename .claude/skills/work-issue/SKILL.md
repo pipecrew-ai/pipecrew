@@ -1,6 +1,6 @@
 ---
 name: work-issue
-description: "Maintainer-only: take a PipeCrew GitHub issue (bug, enhancement, bundle or question) from triage to an open PR — verify it, pick the path (fix / small enhancement / ADR first / split / reply), spec it as a task file, implement, run the plugin's own checks, open a PR that closes or references the issue. Stops at the PR; merging and releasing are separate (/release). Use when the maintainer says \"work on issue #N\" in the plugin repo. Repo-local; not shipped with the plugin."
+description: "Maintainer-only: take a PipeCrew GitHub issue (bug, enhancement, bundle or question) from triage to an open PR — verify it, pick the path (fix / small enhancement / ADR first / split / reply), spec it as a task file, implement (inline, or the workspace's plugin implementer for larger changes), run the plugin's own checks and an independent review, open a PR that closes or references the issue. Stops at the PR; merging and releasing are separate (/release). Use when the maintainer says \"work on issue #N\" in the plugin repo. Repo-local; not shipped with the plugin."
 argument-hint: "<issue number>"
 ---
 
@@ -32,7 +32,9 @@ When two paths fit, take the bigger one and say why.
 
 ## 4. Small enhancement
 1. Task file (§6) with the agreed shape; if the shape is a real choice, ask the maintainer in prose first (one short question, a recommendation included).
-2. Branch `feat/<slug>`, implement.
+2. Branch `feat/<slug>`, implement:
+   - up to ~3 files → inline;
+   - more → dispatch the plugin workspace's generated implementer for this repo (`<slug>-plugin-implementer`; check it exists in the agent list) with `repo_path`, `task_file`, a one-paragraph `feature_summary` and the task file's FR/EC as `requirements`. Read its diff and its Work log entry before going on; fix or re-dispatch what it got wrong.
 
 ## 5. Large enhancement — ADR first
 1. Dispatch `pipecrew:solution-architect` with `MODE: brainstorm`, the plugin workspace, the issue text and what §1 verified; return inline.
@@ -50,8 +52,23 @@ When two paths fit, take the bigger one and say why.
 - Private-term check: `git diff main... | grep -i -w -f "${PIPECREW_PRIVATE_TERMS:-$HOME/.claude/pipecrew/private-terms.txt}"` — every hit must be a generic use (an event publisher, a rule book); replace anything else. Skip with a note when the file doesn't exist. Examples use the shop domain (order-service, catalog-service, storefront, admin-frontend; customer / store_admin; Order, Product).
 - `CHANGELOG.md` `## [Unreleased]`: one entry under Added / Changed / Fixed / Internal, written for users.
 
-## 8. PR
-Re-run the tests you touched right before committing, as their own step — never chain a commit after an edit in one command (a failed edit then ships unnoticed). Commit (conventional prefix; trailers per the session), push, verify the push landed, `gh pr create` with: what changed, why, the checks and their results, anything not verified, and `Closes #<n>` (or `Part of #<n>`). Report the PR URL and stop.
+## 8. Independent review (every path that changes files)
+Dispatch a fresh `general-purpose` agent (Sonnet) as the reviewer. Give it the issue number, the task file path and `git diff main...` — NOT your reasoning or conclusions. Brief:
+```
+Review this PipeCrew plugin change. Read the issue, the task file and the diff; open any file the diff touches.
+Report findings as Critical / Non-critical / Suggestion, each with file:line and why. Check:
+- it fixes what the issue and task file ask, and nothing else (no scope creep, no unrelated rewording);
+- prompt files (agents/, agent-skills/, skills/, rules/, templates/): every instruction keeps its meaning unless the
+  task says to change it; an agent split is a pure move; examples are generic and read as examples;
+- every path, script, rule and template reference in changed lines resolves;
+- tests: the new or changed test fails without the change and passes with it; nothing is asserted that the code doesn't do;
+- CHANGELOG entry matches the change and is written for users.
+Do not edit files. End with: VERDICT: APPROVE | CHANGES.
+```
+Fix every Critical (and Non-critical ones you agree with), re-run §7's checks for what you changed, and send the reviewer the fix summary for one re-check. Still CHANGES after that → list the open findings in the PR. Never pass your own reasoning to the reviewer as fact.
+
+## 9. PR
+Re-run the tests you touched right before committing, as their own step — never chain a commit after an edit in one command (a failed edit then ships unnoticed). Commit (conventional prefix; trailers per the session), push, verify the push landed, `gh pr create` with: what changed, why, the checks and their results, anything not verified, and `Closes #<n>` (or `Part of #<n>`). Include the review verdict and what was fixed from it. Report the PR URL and stop.
 
 ## Never
 - Merge, release, or close the issue yourself.

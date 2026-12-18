@@ -3,6 +3,9 @@
 Launch the `solution-architect` agent. **Pass file paths, not contents.** **Build the spec list dynamically from the workspace config** — do NOT hardcode service names or paths.
 
 ```
+MODE: design
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/design.md
+
 Use the solution-architect agent to design the technical architecture for this feature.
 
 Workspace: {workspace.name} (slug: {workspace.slug})

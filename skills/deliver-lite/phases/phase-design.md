@@ -7,6 +7,7 @@ Emit `phase_start` (`phase: "2"`, `stage: "Lite design"`).
 **Tool**: `Agent` · **subagent_type**: `pipecrew:solution-architect` · **description**: `"Lite design — {feature-slug}"`
 ```
 MODE: lite
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/lite.md
 mode: {mode}
 workspace_root: {workspace_root}
 slug: {slug}

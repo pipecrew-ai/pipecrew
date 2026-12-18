@@ -406,6 +406,30 @@ test('agent-basics judges: tools (harness tools allowed, null = all), blocks (an
   assert(readAgent('---\nname: x\n---\n').tools === null);
 });
 
+test('agent-skill-loaded judges: skill read before writing, named skill, requires, brainstorm bleed (ADR-010)', () => {
+  const { judgeSkillRead, judgeBleed, skillsOf } = require('./cards/templates/agent-skill-loaded');
+  const R = (skill) => ({ name: 'Read', input: { file_path: `C:/p/agent-skills/solution-architect/${skill}.md` } });
+  const W = { name: 'Write', input: { file_path: 'x' } };
+  const d = (file, calls, prompt = '', final = '') => ({ run: 'r', file, toolCalls: calls, prompt, final, written: '' });
+  const skills = { design: [], lite: ['design'], brainstorm: [] };
+  assert(judgeSkillRead('solution-architect', skills, [d('a', [R('design'), W], 'MODE: design\nAGENT SKILL: {plugin_dir}/agent-skills/solution-architect/design.md')]).verdict === 'pass');
+  const late = judgeSkillRead('solution-architect', skills, [d('a', [W, R('design')])]);
+  assert(late.verdict === 'fail' && /read no skill before writing/.test(late.evidence[0]), JSON.stringify(late));
+  const wrong = judgeSkillRead('solution-architect', skills, [d('a', [R('design')], 'AGENT SKILL: /x/agent-skills/solution-architect/lite.md')]);
+  assert(wrong.verdict === 'fail' && /told lite/.test(wrong.evidence[0]), JSON.stringify(wrong));
+  const req = judgeSkillRead('solution-architect', skills, [d('a', [R('lite'), W])]);
+  assert(req.verdict === 'fail' && /lite needs design/.test(req.evidence[0]), JSON.stringify(req));
+  assert(judgeSkillRead('solution-architect', skills, [d('a', [R('lite'), R('design'), W])]).verdict === 'pass');
+  const winPath = { name: 'Read', input: { file_path: 'C:\\p\\agent-skills\\solution-architect\\brainstorm.md' } };
+  assert(judgeSkillRead('solution-architect', skills, [d('a', [winPath])]).verdict === 'pass', 'Windows separators');
+  assert(judgeBleed('solution-architect', [d('a', [R('design')])]).verdict === 'skip');
+  assert(judgeBleed('solution-architect', [d('a', [R('brainstorm')], '', 'Option A …')]).verdict === 'pass');
+  assert(judgeBleed('solution-architect', [d('a', [R('brainstorm')], '', '<!-- BEGIN API_DESIGN -->')]).verdict === 'fail');
+  const real = skillsOf(path.resolve(__dirname, '..'), 'solution-architect');
+  assert(real && JSON.stringify(real.lite) === '["design"]' && real.brainstorm, JSON.stringify(real));
+  assert(skillsOf(path.resolve(__dirname, '..'), 'reporter') === null, 'unsplit agent → null');
+});
+
 test('skill-basics judges: open phases, unanswered gates, run ended / abandoned', () => {
   assert(openPhases([{ event: 'phase_start', phase: '1' }, { event: 'phase_end', phase: '1' }, { event: 'phase_start', phase: 2 }]).join() === '2');
   assert(judgePhases([]).verdict === 'skip');

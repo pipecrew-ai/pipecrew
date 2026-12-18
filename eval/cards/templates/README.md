@@ -25,6 +25,7 @@ So a new agent or skill is checked from day one, with no card written for it.
 | Card | Promise | Checks |
 |---|---|---|
 | `agent-basics` | Every agent stays within its tools and hands back its output blocks. | `tools-respected`, `output-blocks` |
+| `agent-skill-loaded` | An agent split into agent skills (ADR-010) reads the right skill before writing, and a brainstorm stays at options. | `skill-read-first`, `no-mode-bleed` |
 | `skill-basics` | Every skill run closes what it opens: phases end, gates get an answer, the run ends. | `phases-closed`, `gates-answered`, `run-ended` |
 
 The loader only accepts template cards here, and template cards only here.

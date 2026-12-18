@@ -118,7 +118,7 @@ For each item:
    new recipe stub if the pattern looks reusable.
 3. **No match AND non-trivial** (a genuine design fork — which mechanism? which side of a
    trade-off?): this is the ONLY place `/patch` may escalate. Either:
-   - dispatch a single, narrow `solution-architect` micro-call **for that item only**, or
+   - dispatch a single, narrow `solution-architect` micro-call **for that item only** (`MODE: brainstorm`, `AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/brainstorm.md`), or
    - if the fork is genuinely a feature/contract decision → **bounce to `/deliver`** (see
      Escalation boundary) and drop the item from this run with a note.
    Capture the resolution as a **new recipe** (written in Step 7) so the next instance is free.

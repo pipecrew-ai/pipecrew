@@ -15,7 +15,7 @@ const path = require('path');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const SCRIPTS_DIR = path.join(PLUGIN_ROOT, 'scripts');
-const SEARCH_DIRS = ['agents', 'skills', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
+const SEARCH_DIRS = ['agents', 'agent-skills', 'skills', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
 
 let passed = 0, failed = 0;
 function test(name, fn) {

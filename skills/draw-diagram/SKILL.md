@@ -111,7 +111,7 @@ When the user invokes `/draw-diagram`:
 
    **Workspace mode** — `solution-architect` in discovery mode:
    - **subagent_type**: `pipecrew:solution-architect`
-   - **prompt** must include: this is a **diagram-only** invocation (no `platform.md` rewrite), the mode (canonical / topic / audit), the **diagram style** (`flowchart` default, or `c4` if `--c4` was passed), the **C4 level** if applicable, and instruct the architect to **read the right rules file** and produce ONLY `architecture-overview.mmd` in flowchart mode:
+   - **prompt** starts with `MODE: discovery` and `AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/discovery.md`, then must include: this is a **diagram-only** invocation (no `platform.md` rewrite), the mode (canonical / topic / audit), the **diagram style** (`flowchart` default, or `c4` if `--c4` was passed), the **C4 level** if applicable, and instruct the architect to **read the right rules file** and produce ONLY `architecture-overview.mmd` in flowchart mode:
      - flowchart style → `{plugin_dir}/rules/discovery-diagrams.md`
      - C4 style → `{plugin_dir}/rules/c4-diagrams.md`
 
@@ -134,6 +134,7 @@ When the user invokes `/draw-diagram`:
 
 **Workspace mode**:
 ```
+MODE: discovery
 Use the pipecrew:solution-architect agent in discovery mode for workspace
 {slug}. Diagram-only refresh — do NOT rewrite platform.md. Read
 {plugin_dir}/rules/discovery-diagrams.md first. Produce

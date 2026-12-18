@@ -1,10 +1,12 @@
 # Discovery-Mode Diagram Rules
 
-**Load only in `/discover` Phase B2** — the solution-architect reads this file when generating the architecture diagram. It is NOT included in the agent's system prompt to keep the context window lean during `/deliver` design-mode invocations.
+**Load when drawing a flowchart diagram** — in `/discover` Phase B2 and in `/draw-diagram` (canonical overview, topic or audit). Never in design or lite mode. It is NOT included in the agent's system prompt.
 
-The architect produces one Mermaid file during discovery:
+The canonical diagram is one Mermaid file:
 
 1. `architecture-overview.mmd` — high-level C4-style block diagram for a new team member.
+
+`/draw-diagram --topic` adds focused topic diagrams beside it — see "Topic diagrams" at the end.
 
 It renders live in the site-view "Project" drawer via `mermaid.js`.
 
@@ -15,6 +17,8 @@ It renders live in the site-view "Project" drawer via `mermaid.js`.
 **Audience**: a new team member who just joined. They need to understand the system shape in under 30 seconds. If the diagram takes longer to read than that, simplify.
 
 ### Block taxonomy — ONLY these four categories, each in its own subgraph
+
+Leave out a category the workspace doesn't have (e.g. no queues → no `Queues / Topics` subgraph). Never draw an empty subgraph.
 
 1. **Frontends** — user-facing SPAs / web apps
 2. **Backend services** — HTTP services AND async Lambdas/workers (Lambdas count as services here)
@@ -96,7 +100,7 @@ Services get the largest/bold font — they're the visual-dominant row. Data sou
 
 Walk this checklist item-by-item. If any item fails, fix the diagram. Do NOT return a diagram that fails even one item — compliance is enforced.
 
-1. **All 4 subgraphs present**: `Frontends`, `"Backend services"`, `"Queues / Topics"`, `"Data sources"`. Nothing else.
+1. **Only the 4 category subgraphs**: `Frontends`, `"Backend services"`, `"Queues / Topics"`, `"Data sources"` — each one the workspace has, none empty, nothing else.
 2. **Lambdas are INSIDE `Backend services`** (not their own category). Every Python Lambda, every async worker, every non-HTTP code unit = a backend service node.
 3. **No excluded blocks**: zero user/actor nodes, zero external-system nodes (Zoho, Stripe, etc.), zero edge infra (CloudFront, ALB, Nginx), zero Secrets Manager, zero capability-domain groupings ("Identity", "Review Workflow"), zero mock servers.
 4. **Every edge is labeled**. Run your eye down every `-->` and `-.->` line. Even service→own-DB edges need a label — use `access` if nothing better fits.
@@ -110,6 +114,21 @@ Walk this checklist item-by-item. If any item fails, fix the diagram. Do NOT ret
 12. **Lexical safety**: grep for `-.` followed by any text containing `.` before `.->` — that's a parse error waiting to happen.
 
 If all 12 pass, the diagram is ready to return. If you catch one on step 9 but fixing it cascades into a step 3 violation, fix both — do not return partial compliance.
+
+## Topic diagrams (`/draw-diagram --topic=<name>`)
+
+A topic diagram shows one concern (e.g. `auth-flow`, `event-flow`, `data-flow-orders`), not the whole system. Write it to `diagrams/{topic}.mmd`; never touch `architecture-overview.mmd`.
+
+**Same as the overview:** the init directive on line 1, the classDef palette (give each node the class of what it is: `frontend`, `service`, `queue`, `data`; a step or action with no component behind it uses `service`, and a person or something a person sees uses `frontend`), every edge labeled, `-->` sync and `-.->` async, and the lexical-safety rules (no HTML tags except `<br/>`).
+
+**Different from the overview:**
+- The four-category taxonomy does not apply. Draw only the elements on the path of the concern, in the order the flow runs (`flowchart LR` for a flow, `flowchart TB` for a structure).
+- Use subgraphs only when they group something real for this topic (a service's internals, an environment, a stage). No empty subgraphs.
+- An actor node is allowed when the flow starts with a person (e.g. `Customer`), and an external system is allowed when the topic is about it (e.g. a payment provider in `payment-flow`).
+- Edge labels may be up to three words and may be numbered steps (`1 login`, `2 verify token`) when order matters.
+- Target ≤ 12 nodes. If the concern needs more, split it into two topics.
+
+**Self-check for a topic diagram:** overview items 4, 7, 8 and 11–12 apply, plus: every node is on the path of the concern; no empty subgraph; node count ≤ 12.
 
 ---
 

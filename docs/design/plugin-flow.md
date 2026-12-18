@@ -66,7 +66,7 @@ Output: `config.json`, `platform.md`, per-repo `CLAUDE.md`, domain agents.
 | **Attention-first (signal vs noise)** | Phase files lazy-loaded — only active phase in working memory |
 | **U-shape / lost-in-the-middle** | CRITICAL blocks at top; one-line phase-done suffix anchors recency |
 | **Structured-block extraction** | JSON-in-markdown via `extract-block.js` — consumers parse, never LLM |
-| **Conditional context loading** | `c4-diagram-rules.md` *vs* `discovery-diagram-rules.md` — load one, not both |
+| **Conditional context loading** | `c4-diagrams.md` *vs* `discovery-diagrams.md` — load one, not both |
 | **Hard rules R0–R9** | Implementer-common-rules — cited explicitly in each agent |
 | **Effort tuning** | `effort: high` for reviewers/architect; default for mechanical agents |
 | **Model tiering** | Reviewers on Haiku 4.5; architect/security on Opus |
@@ -93,7 +93,7 @@ The above are plugin-wide patterns. The list below is the concrete set of change
 | **JSON-block-first structured outputs** — `AFFECTED_SERVICES`, `API_DESIGN`, `DATA_MODEL`, `INFRASTRUCTURE_IMPACT`, `CONTRACT_DESIGN` | Downstream consumers (`extract-block.js`) parse JSON deterministically instead of re-reading prose. Prose section follows for nuance, but the navigable index is machine-readable. |
 | **`spec_policy` per service**: `api-first` / `code-first` / `no-api` | Pipeline uses this to pick the right Phase 3 sub-flow (spec edit vs no-op vs event-schema edit). Architect has to be explicit. |
 | **Two modes**: discovery vs design | Discovery mode reads code + writes platform.md; design mode reads platform.md + writes tech design. Same agent, two prompts — keeps the discovery-only file references out of design-mode context. |
-| **Conditional diagram rules-file load** (flowchart xor C4) | Architect reads `discovery-diagram-rules.md` *or* `c4-diagram-rules.md` based on caller flag — never both. |
+| **Conditional diagram rules-file load** (flowchart xor C4) | Architect reads `discovery-diagrams.md` *or* `c4-diagrams.md` based on caller flag — never both. |
 | **Spec gap analysis section** (CRITICAL) | Forces architect to flag spec drift explicitly before designing on top of it. |
 | **Breaking-change authorization gate** | Contract changes require explicit "BREAKING — authorized" annotation. Default refuses breaking changes. |
 
@@ -148,7 +148,7 @@ The plugin treats the context window as a **scarce, attention-weighted resource*
 | **Tokens are precious — don't dump, distill** | Architect outputs structured JSON blocks (`API_DESIGN`, `DATA_MODEL`); downstream consumers parse with `extract-block.js` instead of re-reading prose. One source-of-truth, many cheap reads. |
 | **Brief the LLM like a smart intern who just walked in** | Every agent prompt is self-contained: feature summary + requirements + endpoints + spec paths. No reliance on parent-conversation memory. |
 | **Delete the scaffolding that doesn't carry weight** | Reviewer agents on Haiku 4.5 (not Opus); mechanical implementers on Sonnet (not Opus). Effort tuning (`effort: high`) reserved for tasks where deeper reasoning actually changes the answer. |
-| **One thing at a time** | Conditional rules-file loading: `c4-diagram-rules.md` **xor** `discovery-diagram-rules.md` — never both. Loading the wrong one is cheaper than loading both. |
+| **One thing at a time** | Conditional rules-file loading: `c4-diagrams.md` **xor** `discovery-diagrams.md` — never both. Loading the wrong one is cheaper than loading both. |
 | **Compress before prompt, don't ask the model to compress** | `extract-block.js`, `validate-config.js`, `gate.js` — zero-dep Node scripts handle deterministic work. Don't pay LLM tokens for work `JSON.parse` does for free. |
 | **Files outlive sessions; conversations don't** | Scratchpad + checkpoints.jsonl are the durable memory. Conversation history is treated as ephemeral cache. |
 | **Bias toward fewer, sharper rules** | R0–R9 hard rules cited literally in every implementer agent. Not "follow best practices" — specific, numbered, enforceable. |

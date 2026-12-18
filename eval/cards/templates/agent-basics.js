@@ -29,7 +29,14 @@ function dispatchesOf(name, ctx) {
   return all.slice(0, MAX_DISPATCHES);
 }
 
-const agentFile = ctx => fs.readFileSync(path.join(ctx.pluginDir, ctx.check.target.file), 'utf8');
+// The agent file plus its agent skills (ADR-010): a split agent's blocks live in agent-skills/{name}/*.md.
+function agentFile(ctx) {
+  const text = fs.readFileSync(path.join(ctx.pluginDir, ctx.check.target.file), 'utf8');
+  const dir = path.join(ctx.pluginDir, 'agent-skills', ctx.check.target.name);
+  let skills = [];
+  try { skills = fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')); } catch { /* not split */ }
+  return [text, ...skills].join('\n');
+}
 const noDispatch = name => ({ verdict: 'skip', summary: 'no dispatch in the evaluated runs', reason: `no transcript of ${name} in the evaluated runs` });
 const where = d => `${d.run}: ${d.file}`;
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Layer 1 — every `templates/blocks/X.example.json` reference (or its
- * `{plugin_dir}/templates/blocks/X.example.json` form) in agents/, skills/,
+ * `{plugin_dir}/templates/blocks/X.example.json` form) in agents/, agent-skills/, skills/,
  * and docs/ points to a file that actually exists in templates/blocks/.
  *
  * Why this matters: agent prompts cite these as the canonical schema for
@@ -15,7 +15,7 @@ const path = require('path');
 
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 const BLOCKS_DIR = path.join(PLUGIN_ROOT, 'templates', 'blocks');
-const SEARCH_DIRS = ['agents', 'skills', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
+const SEARCH_DIRS = ['agents', 'agent-skills', 'skills', 'docs'].map(d => path.join(PLUGIN_ROOT, d));
 
 let passed = 0, failed = 0;
 function test(name, fn) {
@@ -74,7 +74,7 @@ test('no orphan example files (every templates/blocks/*.example.json is referenc
   const present = fs.readdirSync(BLOCKS_DIR).filter(f => f.endsWith('.example.json'));
   const orphans = present.filter(f => !refs.has(f));
   if (orphans.length > 0) {
-    throw new Error(`orphan(s): ${orphans.join(', ')} — defined but cited nowhere in agents/skills/docs`);
+    throw new Error(`orphan(s): ${orphans.join(', ')} — defined but cited nowhere in agents/agent-skills/skills/docs`);
   }
 });
 

@@ -81,6 +81,7 @@ Questions if present) first. Produce the delimited
 
 ```
 MODE: brainstorm
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/brainstorm.md
 
 Explore the TECHNICAL solution space for the problem below. Diverge into 2–3
 genuinely distinct approaches (each with pros/cons, a rough complexity signal,

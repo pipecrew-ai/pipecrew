@@ -135,7 +135,7 @@ usual.
 
 ### Phase B2 — architect synthesis (incremental sub-mode)
 Dispatch `solution-architect` with `MODE: discovery-incremental` (instead of
-`MODE: discovery`). The prompt changes:
+`MODE: discovery`), keeping the `AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/discovery.md` line. The prompt changes:
 - **Inputs**: the existing `context/platform.md` (read it — it is the source of
   truth for the known repos), the existing `config.json`, and the NEW repos'
   profiles from B2.0. Do NOT read profiles for existing repos (there are none

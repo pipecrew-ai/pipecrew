@@ -1,0 +1,24 @@
+{
+  "id": "agent-skill-loaded",
+  "title": "Agents load their agent skill",
+  "promise": "An agent split into a core plus agent skills (ADR-010) reads the skill it needs before it writes anything, reads the one its caller named, and a brainstorm stays at options.",
+  "applies_to": "agents",
+  "checks": [
+    {
+      "id": "skill-read-first",
+      "level": "agent",
+      "type": "script",
+      "since": "1.30.0",
+      "pass_when": "Every dispatch of an agent that has agent-skills/{agent}/ Reads one of those skill files (plus every skill its requires lists) before its first Write or Edit; when the prompt has an AGENT SKILL: line, that exact file is among the ones read. Agents without agent skills, and runs from before the split, skip.",
+      "script": "skillReadFirst"
+    },
+    {
+      "id": "no-mode-bleed",
+      "level": "agent",
+      "type": "script",
+      "since": "1.30.0",
+      "pass_when": "A dispatch that loaded only the brainstorm skill hands back no <!-- BEGIN … --> design block.",
+      "script": "noModeBleed"
+    }
+  ]
+}

@@ -11,6 +11,7 @@ Launch the `solution-architect` agent in discovery mode. It reads the per-repo p
 
 ```
 MODE: discovery
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/discovery.md
 
 You are onboarding to a new project: {workspace.name}.
 {domain.domain_notes}

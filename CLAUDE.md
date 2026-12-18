@@ -23,6 +23,7 @@ A git-based Claude Code plugin marketplace. Users install it from GitHub and get
 |-----|--------------|
 | `skills/` | One dir per slash-skill; `SKILL.md` is the entry, `phases/` holds the pipeline steps |
 | `agents/` | Sub-agent definitions dispatched by the skills |
+| `agent-skills/` | Per-mode instructions a split agent Reads on demand (ADR-010) — not harness skills, never auto-loaded |
 | `scripts/` | Zero-dependency Node helpers + their co-located `*.test.js` |
 | `rules/` | Cross-cutting contracts every skill obeys — **`observability.md` is the checkpoint source of truth** |
 | `templates/` | JSON Schemas + block templates (e.g. `checkpoints-event.schema.json`) |
@@ -95,6 +96,11 @@ node scripts/<name>.test.js # a single unit test
   chapters: Understand → Contract → Build → Verify → Ship → Learn). The site-view server, the
   checkpoint validator, and any future reporter derive stages from it. `phase` is authoritative;
   `stage_group` is an optional, derived, validated echo.
+- **Agent skills (ADR-010).** A multi-mode agent = a core in `agents/{agent}.md` + one file per mode in
+  `agent-skills/{agent}/{skill}.md` (frontmatter `name`, `agent`, `description`, `when`, `requires`).
+  To add a mode: add a skill file + a row in the core's "Agent skills" table — never a new section in
+  the core. Splitting an agent is a pure **move** (no rewording): `node scripts/check-agent-split.js
+  --agent=<name>` must say MOVE OK; `scripts/agent-skills.test.js` keeps the index in sync.
 - **Site-view:** a single stage-flow UI (`skills/site-view/public/index.html`) served at `/`,
   backed by `/state` + `/events`. (The pre-stage-flow page and the `/v1` route were retired in
   v1.8.0 — there is one page to maintain.)

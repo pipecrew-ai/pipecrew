@@ -16,6 +16,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Or enable hands-off updates once: `/plugin` → **Marketplaces** → `pipecrew` → **Enable auto-update**.
 Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Watch → Custom → Releases) to be notified of new versions.
 
+## [Unreleased]
+
+### Changed
+- **`solution-architect` split into a core + agent skills (ADR-010).** The agent file now holds the
+  shared rules and an index; each mode lives in `agent-skills/solution-architect/{discovery,design,lite,brainstorm}.md`
+  and is read only when needed (lite also reads design). The text was moved, not rewritten —
+  `scripts/check-agent-split.js` verifies every original line is present exactly once. Per-dispatch
+  prompt: ≈14.5k tokens → ≈2.6k core + the one skill.
+- **Works on a direct dispatch.** With no `MODE:` line the architect picks a skill from the request
+  (default `brainstorm`) and says which; no workspace → resolves from the current directory, else
+  repo-only; no run dir → answers inline. Callers (`/discover`, `/deliver`, `/deliver-lite`,
+  `/brainstorm`, `/draw-diagram`, `/patch`) now pass an `AGENT SKILL:` line; `/deliver` Phase 2 and
+  `/patch` also pass `MODE:` now. The root `AGENTS.md` routing row says how to dispatch it directly.
+- **`/draw-diagram` loads only the diagram rules.** The "Diagram style" section moved out of the
+  discovery skill into its own `diagram-drawing` skill (discovery requires it, so `/discover` is
+  unchanged); `/draw-diagram` points the architect at it instead of the whole discovery skill.
+
+### Internal
+- New template evaluation card `agent-skill-loaded` (skill read before writing; the named skill;
+  `requires`; no design blocks from a brainstorm), from plugin 1.30.0. `agent-basics` reads a split
+  agent's skill files for its output blocks. `scripts/agent-skills.test.js`, `scripts/check-agent-split.js` (+ test).
+  Reference-resolution tests also scan `agent-skills/`.
+- `docs/design/standalone-usage.md`: corrected — `{plugin_dir}` is not substituted in agent bodies (#142).
+- Behaviour comparison on real runs after the split is pending (the first `/deliver`,
+  `/deliver-lite` and `/brainstorm --technical` runs on this version).
+
 ## [1.29.0] - 2026-12-18
 
 ### Added

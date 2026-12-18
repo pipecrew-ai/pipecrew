@@ -137,11 +137,27 @@ This is rarely worth doing manually — `/deliver` exists precisely because the 
 
 ---
 
+## Agent skills — multi-mode agents dispatched directly (ADR-010)
+
+An agent with several modes keeps a small core prompt and loads one **agent skill** per mode from
+`agent-skills/{agent}/{skill}.md` (today: `solution-architect` → `discovery`, `design`, `lite`,
+`brainstorm`, plus `diagram-drawing`, which `discovery` requires and `/draw-diagram` loads on its
+own). On a direct dispatch:
+
+- **Pass `MODE: <skill>` as the first line.** The agent reads the matching skill (plus any skill it
+  `requires`, e.g. `lite` → `design`). With no `MODE:` line it infers one from the request
+  (default `brainstorm`, which only advises) and names its choice in the first line of its reply.
+- **Name the workspace** (slug + its context path), or let the agent resolve it from the current
+  directory; outside any workspace it works repo-only and says platform context was missing.
+- **Name an output path or ask for the answer inline.** With no run dir it never invents `runs/…`.
+- The agent finds its skill files through `${CLAUDE_PLUGIN_ROOT}`, falling back to a search of the
+  installed plugin folders; if none is found it says so and continues with the core only.
+
 ## Common gotchas if you go standalone
 
 1. **Implementers expect their task file to exist.** R0 (HARD RULE in `rules/implementer-common.md`) is "task file is your source of truth." Without one, they'll error out or produce thin output.
 
-2. **`{plugin_dir}` references inside agent prompts** assume the plugin is installed. If you copy-paste an agent prompt elsewhere, you'd need to substitute paths. Inside Claude Code with the plugin installed, this resolves automatically.
+2. **`{plugin_dir}` references inside agent prompts are NOT substituted by the harness** (verified 2026-12-18; issue #142). A skill passes real paths in its dispatch, but a direct dispatch leaves the agent with the literal token. `${CLAUDE_PLUGIN_ROOT}` IS substituted in Claude Code agent bodies; agents split into agent skills use it to find their skill files (see "Agent skills" below).
 
 3. **Workspace agents are slug-specific.** Outside the workspace they were published for, fall back to the generic `pipecrew:product-brainstormer` / `pipecrew:ux-consultant` versions.
 

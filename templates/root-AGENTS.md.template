@@ -50,7 +50,7 @@ Skills orchestrate multi-agent pipelines; for a single consultation, analysis, o
 
 | Need | Agent (`subagent_type`) |
 |---|---|
-| Technical design or architecture opinion | `pipecrew:solution-architect` (`MODE: brainstorm` for consultations) |
+| Technical design or architecture opinion | `pipecrew:solution-architect` — first line `MODE: brainstorm` (consultation, options only), `design` (full design from agreed requirements) or `lite` (scope a small change or feedback list); name the workspace (slug + its domain-context path above) and an output path, or say "return inline" |
 | Product requirements (FR/EC) from a feature idea | `<slug>-product-owner` |
 | Read-only incident triage report | `<slug>-troubleshooter` |
 | Read-only, cited explanation of a concept, flow, or code path | `pipecrew:explainer` (`PERSPECTIVE: product` or `technical` as the first line) |

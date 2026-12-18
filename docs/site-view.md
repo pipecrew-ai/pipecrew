@@ -45,8 +45,8 @@ A local HTTP + SSE server at `{plugin_dir}/skills/site-view/server.js` that watc
 
 ```bash
 node {plugin_dir}/skills/site-view/server.js \
-  --workspace=dal \
-  --run-id=2026-04-15-200215-contract-view-and-list
+  --workspace=shop \
+  --run-id=2026-04-15-200215-delivery-options-view-and-list
 ```
 
 ### Auto-start from `/deliver`
@@ -94,7 +94,7 @@ File presence alone → orchestrator is paused. File body (parsed as JSON) popul
   "phase":           "3",
   "gate":            "approval",
   "question":        "Approve these spec changes to continue to Phase 4?",
-  "context_summary": "2 specs edited: +321/-20 on contract-api"
+  "context_summary": "2 specs edited: +321/-20 on order-api"
 }
 ```
 
@@ -116,9 +116,9 @@ State shape:
 
 ```js
 {
-  workspace:         "dal",
-  runId:             "2026-04-15-200215-contract-view-and-list",
-  featureName:       "contract-view-and-list",
+  workspace:         "shop",
+  runId:             "2026-04-15-200215-delivery-options-view-and-list",
+  featureName:       "delivery-options-view-and-list",
   scratchpadPath:    "…/scratchpad.md",
   updatedAt:         "2026-04-16T11:30:00.000Z",
   characters:        [ { id, role, phase, agent, repo, status, tokens, duration, dispatches, retrying }, … ],
@@ -144,7 +144,7 @@ One character per pipeline role. The agent's reported name (from scratchpad's Ag
 
 | Role | Character | Matches names containing |
 |------|-----------|--------------------------|
-| Pip | Product Owner | `product-owner`, `product-brainstormer`, `dal-product-owner`, `acme-product-owner`, … |
+| Pip | Product Owner | `product-owner`, `product-brainstormer`, `shop-product-owner`, `acme-product-owner`, … |
 | Archie | Architect | `solution-architect` |
 | Yara | Spec Editor | `openapi-spec-editor`, `spec-editor` |
 | Shield | Security Consultant | `security-consultant`, `security-reviewer`, `security-auditor` |
@@ -154,7 +154,7 @@ One character per pipeline role. The agent's reported name (from scratchpad's Ag
 | Echo | Mock Implementer | `mock-implementer`, `node-mock-implementer` |
 | Stratos | Infra Implementer | `cdk-stack-implementer`, `cdk-implementer`, `infra-implementer` |
 | Crit | Code Reviewer | `spring-boot-reviewer`, `react-reviewer`, `nestjs-reviewer`, `nextjs-reviewer`, `fastapi-reviewer`, `flask-reviewer`, `django-reviewer`, `python-worker-reviewer`, `cdk-reviewer`, `terraform-reviewer` |
-| Judge | Assessor | `assessor`, `dal-assessor`, `acme-assessor` |
+| Judge | Assessor | `assessor`, `shop-assessor`, `acme-assessor` |
 | Scribe | Reporter | `reporter` (Phase 7 summary author) |
 | Sage | Context Manager | `context-manager` (Phase 7 history distiller) |
 | Loop | Feedback Learner | `feedback-learner` (Phase 8 — only fires if the user opts in to feedback at Step 8.6; closing the pyramid is keyed on Loop reaching `done`) |
@@ -163,7 +163,7 @@ One character per pipeline role. The agent's reported name (from scratchpad's Ag
 
 **Matching rules** (in `agentToRole()`):
 - Exact match on any pattern → role
-- Ends with `-{pattern}` → role (so workspace-published agents like `dal-assessor` resolve)
+- Ends with `-{pattern}` → role (so workspace-published agents like `shop-assessor` resolve)
 - Ends with `:{pattern}` → role (so plugin-qualified names like `pipecrew:spring-boot-implementer` resolve)
 - Substring match → role (fallback)
 
@@ -216,7 +216,7 @@ node {plugin_dir}/scripts/gate.js open \
   --phase=3 \
   --gate=approval \
   --question="Approve these spec changes?" \
-  --context="2 specs edited: +321/-20 on contract-api"
+  --context="2 specs edited: +321/-20 on order-api"
 
 # Immediately after receiving the answer
 node {plugin_dir}/scripts/gate.js close --run-dir={run_dir}
@@ -242,7 +242,7 @@ The banner stays up forever and the tab title keeps its `⏸` prefix. On the nex
 
 Each feature run has its own server instance watching its own run directory. Parallel UIs are disambiguated three ways:
 
-1. **Browser tab title** — `{workspace} · {feature-name}` (feature-name is the human-readable slug from the `run_id`, e.g. `contract-view-and-list`). Your tab list shows one entry per run.
+1. **Browser tab title** — `{workspace} · {feature-name}` (feature-name is the human-readable slug from the `run_id`, e.g. `delivery-options-view-and-list`). Your tab list shows one entry per run.
 2. **Header in the UI** — large feature-name + small monospaced `run_id` below it.
 3. **Port** — each server binds its own port. If `5173` is taken, the next server auto-increments through `5174`, `5175`, …, up to ten retries.
 
@@ -255,11 +255,11 @@ Each feature run has its own server instance watching its own run directory. Par
 ```bash
 # First run
 node {plugin_dir}/skills/site-view/server.js \
-  --workspace=dal --run-id=2026-04-15-200215-contract-view-and-list
+  --workspace=shop --run-id=2026-04-15-200215-delivery-options-view-and-list
 
 # Second run (different terminal, port auto-increments)
 node {plugin_dir}/skills/site-view/server.js \
-  --workspace=dal --run-id=2026-04-16-091234-next-feature
+  --workspace=shop --run-id=2026-04-16-091234-next-feature
 ```
 
 Both open browser tabs with distinguishable titles. When `--run-id` is omitted, the server picks the most recently modified run — fine for a single-run workflow, but **always pass `--run-id` in parallel-run scenarios** so each UI is locked to its intended run.
@@ -286,7 +286,7 @@ The script at `{plugin_dir}/scripts/simulate-run.js` (exposed as the `/simulate-
 3. Phase 2 (architect) → finishes
 4. Phase 3 (openapi-spec-editor) → finishes
 5. Phase 4 (spec sync) marked COMPLETED in one step
-6. Phase 5 parallel fan-out — 4 tasks (publisher + backoffice + frontend + mock) IN_PROGRESS simultaneously; `retry` event on backoffice; staggered completion
+6. Phase 5 parallel fan-out — 4 tasks (order + admin + frontend + mock) IN_PROGRESS simultaneously; `retry` event on admin; staggered completion
 7. Phase 5.5 code review — 3 reviewer dispatches + second `fix-round` gate
 8. Phase 6 assessor
 9. Phase 7 summary + `run_end`

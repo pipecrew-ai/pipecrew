@@ -91,7 +91,7 @@ The caller found a cached answer whose sources partly changed. The prompt carrie
 
 1. Read the previous answer, then read **only** the changed files (or the changed sections of them). Read an unchanged file only if a changed one now points somewhere new.
 2. Rewrite just the lines that depend on what changed; keep everything else verbatim, citations included.
-3. Add a `**Changed since last answer:**` line right under the title — one fragment per change ("publisherSlug drift fixed in platform-topology.md § 4.2", "retry count 5 → 3 (template.yaml:88)"), or "No change in substance" if the edits didn't affect the answer.
+3. Add a `**Changed since last answer:**` line right under the title — one fragment per change ("customerSlug drift fixed in platform-topology.md § 4.2", "retry count 5 → 3 (template.yaml:88)"), or "No change in substance" if the edits didn't affect the answer.
 4. Re-emit the full sources block — previous sources plus anything newly read.
 
 ## Writing style

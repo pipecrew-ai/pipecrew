@@ -10,21 +10,21 @@ description: "Standalone code review. Diffs a feature branch against main in one
 ```
 
 ### Arguments
-- `repo-key`: a key from the workspace config's `repos` block (e.g., `publisher-service`)
+- `repo-key`: a key from the workspace config's `repos` block (e.g., `order-service`)
 - OR `repo-path`: absolute path to a repo (if not using workspace config)
 
 ### Flags
 | Flag | Required | Default | Description |
 |------|----------|---------|-------------|
-| `--branch` | yes | — | Feature branch to review (e.g., `feature/contract-types`) |
+| `--branch` | yes | — | Feature branch to review (e.g., `feature/delivery-options`) |
 | `--workspace` | no | auto-detect | Workspace slug — used to find config for repo type |
 | `--type` | no | from config | Override tech stack type (spring-boot, react, nextjs, nestjs, fastapi) |
 | `--base` | no | `main` | Base branch to diff against |
 
 ### Examples
 ```
-/review publisher-service --branch=feature/contract-types
-/review publisher-service --branch=feature/contract-types --workspace=my-platform
+/review order-service --branch=feature/delivery-options
+/review order-service --branch=feature/delivery-options --workspace=my-platform
 /review /path/to/repo --branch=feature/upload --type=spring-boot --base=develop
 ```
 

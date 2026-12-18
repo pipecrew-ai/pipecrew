@@ -115,8 +115,8 @@ const RULES = [
     // Charset deliberately EXCLUDES path separators (. / -) so dotted/slashed/
     // hyphenated code identifiers and paths split into short harmless segments.
     // NOTE: '/' MUST stay out of this class — including it makes long slash-paths
-    // (e.g. /v1/publishers/publishers/user/) and slash-joined enum lists
-    // (PASSED_LEVEL_1/2/3) match, and isCredentialish()'s base64ish test then
+    // (e.g. /v1/customers/customers/user/) and slash-joined enum lists
+    // (PAID/SHIPPED/DELIVERED) match, and isCredentialish()'s base64ish test then
     // flags the lone '/' as a secret. Keep underscore + base64 padding chars
     // (+ = ~) only; real base64 secrets also carry mixed case / length and are
     // caught by isCredentialish without needing '/'.

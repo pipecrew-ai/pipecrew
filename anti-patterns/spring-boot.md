@@ -5,8 +5,8 @@ Seed list of predictable failure modes to inject into Phase 4.5 task files for `
 ## Exception → HTTP status convention
 
 - Many repos map `IllegalArgumentException` → **400**. If the spec documents **404** for "not-found", a bespoke `XxxNotFoundException` must be created AND registered in `GlobalExceptionHandler` before the endpoint ships. Tests that assert `isBadRequest()` for a cross-entity-not-found are asserting the bug, not the spec.
-- `PublisherNotFoundException` and siblings that extend `IllegalArgumentException` create handler-ordering fragility — prefer extending `RuntimeException` directly and relying on explicit `@ExceptionHandler` dispatch.
-- For "exists but forbidden" cross-entity cases (e.g., publisher-A tries to read publisher-B's row), return the same 404 as "doesn't exist" to avoid existence leaks. Do NOT return 403 — it leaks that the ID is valid.
+- `CustomerNotFoundException` and siblings that extend `IllegalArgumentException` create handler-ordering fragility — prefer extending `RuntimeException` directly and relying on explicit `@ExceptionHandler` dispatch.
+- For "exists but forbidden" cross-entity cases (e.g., customer-A tries to read customer-B's row), return the same 404 as "doesn't exist" to avoid existence leaks. Do NOT return 403 — it leaks that the ID is valid.
 
 ## JPQL / Hibernate 6 (Spring Boot 3.2+)
 
@@ -53,7 +53,7 @@ Seed list of predictable failure modes to inject into Phase 4.5 task files for `
 
 ## Hard-coded config / secrets
 
-- Any bucket name, queue name, or secret in `application-*.yaml` must cross-reference a provisioned resource in the infra repo. Missing bucket = runtime `NoSuchBucket`. Cross-check against `abvi-infra/**` (or equivalent) during the architect phase and flag via an infra sub-task if new resources are needed.
+- Any bucket name, queue name, or secret in `application-*.yaml` must cross-reference a provisioned resource in the infra repo. Missing bucket = runtime `NoSuchBucket`. Cross-check against `infra/**` (or equivalent) during the architect phase and flag via an infra sub-task if new resources are needed.
 - Hard-coded secrets, API keys, or bypass headers committed to YAML are critical findings — move to Secrets Manager.
 
 ## OpenAPI code generation

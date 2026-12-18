@@ -160,7 +160,7 @@ await agent(commitPrompt(plan.reuses, results), { phase: 'Commit' })
 
 **Validation criteria** for the pilot:
 - Wall-clock at parity or better than the markdown-driven dispatch
-- Schema retry catches at least one malformed REPO_PROFILE in real ABVI runs
+- Schema retry catches at least one malformed REPO_PROFILE in real workspace runs
 - Resume from journal works inside a single session (kill mid-run, re-invoke)
 - site-view + `checkpoints.jsonl` still populate correctly
 

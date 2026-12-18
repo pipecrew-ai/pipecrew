@@ -13,13 +13,13 @@ The project name was already collected in Pre-phase 0 (used to create the scratc
 Domain details for {workspace.name}. Three quick questions:
 
 1. **Domain in one sentence**: What does it do?
-   (e.g., "Arabic-language book publishing and review platform")
+   (e.g., "Online shop where customers browse products, order, and track delivery")
 
 2. **User roles**: Who uses it? List the roles.
-   (e.g., Publisher, Manager, Reviewer, Admin)
+   (e.g., Customer, Store Admin, Support Agent)
 
 3. **Languages + RTL**: Which UI languages, and is RTL needed?
-   (e.g., "English + Arabic, yes RTL" or "English only, no RTL")
+   (e.g., "English + a right-to-left language, yes RTL" or "English only, no RTL")
 ```
 
 From these answers + Pre-phase 0 name, derive:

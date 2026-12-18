@@ -16,11 +16,11 @@ description: "Author a feature's requirements + static HTML mock screens in a ca
 
 ### Examples
 ```
-/mock-requirements "publishers choose contract type"
-/mock-requirements "bulk book status change" --workspace=dal-platform
+/mock-requirements "customers choose a delivery option"
+/mock-requirements "bulk order status change" --workspace=shop-platform
 /mock-requirements "add 2FA to login flow"
 /mock-requirements status
-/mock-requirements status --workspace=dal-platform
+/mock-requirements status --workspace=shop-platform
 ```
 
 ## Instructions
@@ -104,7 +104,7 @@ Derive `{feature-slug}` from the feature description: lowercase, replace any run
 non-alphanumeric characters with a single `-`, strip leading/trailing dashes, truncate to
 24 characters.
 
-Example: `"Publishers choose contract type"` → `publishers-choose-contrac`
+Example: `"Customers choose a delivery option"` → `customers-choose-a-deliv`
 
 This is the same rule `/deliver`'s pre-flight uses (Step 2 in `phases/pre-flight.md`), so
 `--from-mock=<slug>` resolves to the same path.

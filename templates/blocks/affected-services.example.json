@@ -2,29 +2,43 @@
   "_comment": "Canonical example for the AFFECTED_SERVICES block emitted by the solution-architect inside outputs/phase-2-architecture.md. Field reference and consumer list live in block-schemas.md. Producers must match this structure; consumers extract via scripts/extract-block.js. The _comment field is illustrative only — strip it from real output.",
   "services": [
     {
-      "name": "publisher-service",
+      "name": "catalog-service",
       "spec_policy": "api-first",
       "endpoints_added": [
-        { "method": "POST", "path": "/books/{id}/upload" }
+        { "method": "POST", "path": "/v1/products/{productId}/images" },
+        { "method": "POST", "path": "/v1/products/{productId}/images/bulk" }
       ],
-      "endpoints_modified": [],
+      "endpoints_modified": [
+        { "method": "GET", "path": "/v1/products/{productId}" }
+      ],
       "handlers_added": [],
-      "fr_ids": ["FR-1", "FR-2"],
-      "ec_ids": ["EC-1"]
+      "fr_ids": ["FR-1", "FR-2", "FR-3"],
+      "ec_ids": ["EC-1", "EC-2", "EC-3"]
     },
     {
-      "name": "notification-worker",
+      "name": "order-service",
+      "spec_policy": "code-first",
+      "endpoints_added": [],
+      "endpoints_modified": [
+        { "method": "GET", "path": "/v1/orders/{orderId}" }
+      ],
+      "handlers_added": [],
+      "fr_ids": ["FR-5"],
+      "ec_ids": []
+    },
+    {
+      "name": "image-worker",
       "spec_policy": "no-api",
       "endpoints_added": [],
       "endpoints_modified": [],
-      "handlers_added": ["handle_book_uploaded"],
-      "fr_ids": ["FR-5"],
+      "handlers_added": ["handle_product_image_uploaded"],
+      "fr_ids": ["FR-4"],
       "ec_ids": []
     }
   ],
-  "spec_edit_order": ["publisher-service"],
+  "spec_edit_order": ["catalog-service"],
   "frontend_required": true,
   "mock_required": true,
   "cross_repo_integration": true,
-  "cross_repo_rationale": "publisher-service publishes book_uploaded which notification-worker consumes, and the frontend binds to POST /books/{id}/upload — a real producer/consumer surface that spans repos. Set false only when the modified repos change independently with no shared contract, no service-to-service call, no cross-stack ref, and no frontend-to-backend binding."
+  "cross_repo_rationale": "catalog-service publishes product.image-uploaded which image-worker consumes, order-service calls catalog-service for thumbnails, and the frontend binds to POST /v1/products/{productId}/images — a real producer/consumer surface that spans repos. Set false only when the modified repos change independently with no shared contract, no service-to-service call, no cross-stack ref, and no frontend-to-backend binding."
 }

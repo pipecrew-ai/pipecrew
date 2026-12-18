@@ -64,7 +64,7 @@ const WS_DIR = path.join(WORKSPACE_ROOT, WORKSPACE_SLUG);
 const RUN_IDS = {
   discover: '2026-04-25-100000-simulate-run-demo',
   deliver_a: '2026-04-25-110000-bulk-upload',
-  deliver_b: '2026-04-25-120000-contract-modals',
+  deliver_b: '2026-04-25-120000-order-modals',
   learn_a:   '2026-04-25-130000-pr-142',
   learn_b:   '2026-04-25-140000-run-bulk-upload',
 };
@@ -77,7 +77,7 @@ function appendJsonl(p, ev) { fs.appendFileSync(p, JSON.stringify(ev) + '\n'); }
 
 // ─── Sample Phase 1 / Phase 2 doc generators ──────────────────
 // These produce realistic-shape content for the demo workspace's two
-// /deliver runs (Bulk Upload + Contract Modals) so the site-view's
+// /deliver runs (Bulk Upload + Order Modals) so the site-view's
 // drawer + downstream tooling can render the full schema. The shape
 // matches what the real product-owner / solution-architect produce in
 // /deliver Phase 1 / Phase 2 — including the BEGIN/END section markers
@@ -89,35 +89,35 @@ const PHASE1_SAMPLES = {
 
 <!-- BEGIN OVERVIEW -->
 ## Overview
-- **User Story**: As a Publisher, I want to upload up to 50 PDF book files in one batch so I can submit my catalog without one-at-a-time uploads.
-- **Business Value**: Cuts publisher onboarding time from ~8 hours (one-at-a-time) to ~10 minutes for a typical 50-book catalog.
-- **Affected Roles**: Publisher (primary), ALC Manager (secondary — sees the new books in review queue).
+- **User Story**: As a Store Admin, I want to upload up to 50 product images in one batch so I can list a new collection without one-at-a-time uploads.
+- **Business Value**: Cuts catalog setup time from ~8 hours (one-at-a-time) to ~10 minutes for a typical 50-product collection.
+- **Affected Roles**: Store Admin (primary), Customer (secondary — sees the new products in the storefront once they are published).
 <!-- END OVERVIEW -->
 
 <!-- BEGIN FUNCTIONAL_REQUIREMENTS -->
 ## Functional Requirements
-- FR-1: Publisher can upload up to 50 PDF files in a single bulk request, max 100MB per file.
-- FR-2: Each file is associated with a Book entity created in DRAFT state.
-- FR-3: Upload validates file format (PDF only) and size limit before persistence.
-- FR-4: Successful upload returns a per-file response with the new Book id and S3 location.
+- FR-1: Store Admin can upload up to 50 image files (JPEG or PNG) in a single bulk request, max 10MB per file.
+- FR-2: Each file creates a Product entity in DRAFT state with the file as its main image.
+- FR-3: Upload validates file format (JPEG/PNG only) and size limit before persistence.
+- FR-4: Successful upload returns a per-file response with the new Product id and S3 location.
 - FR-5: Failed files in the batch don't block successful files — partial-success returns per-file status.
-- FR-6: Search-svc indexes each new Book within 30s of upload via the \`book.uploaded\` event.
+- FR-6: Search-svc indexes each new Product within 30s of upload via the \`product.created\` event.
 - FR-7: Frontend shows per-file upload progress and per-file success/failure on completion.
-- FR-8: Only the publisher who initiated the batch can see its files (ownership enforcement).
+- FR-8: Only the store admin who initiated the batch can see its files (ownership enforcement).
 <!-- END FUNCTIONAL_REQUIREMENTS -->
 
 <!-- BEGIN EDGE_CASES -->
 ## Edge Cases & Error Handling
-- EC-1: Reject files larger than 100MB with HTTP 413 Payload Too Large per file.
-- EC-2: Reject non-PDF files with HTTP 400 — error message names the offending filename.
+- EC-1: Reject files larger than 10MB with HTTP 413 Payload Too Large per file.
+- EC-2: Reject non-image files with HTTP 400 — error message names the offending filename.
 - EC-3: Batches over 50 files are rejected with HTTP 400 before any persistence.
 - EC-4: Partial S3 upload failure (network drop mid-batch) — retry that file once, mark failed if retry also fails.
-- EC-5: Publisher session expires mid-upload — return HTTP 401, frontend prompts re-login and offers to resume the batch.
+- EC-5: Store Admin session expires mid-upload — return HTTP 401, frontend prompts re-login and offers to resume the batch.
 <!-- END EDGE_CASES -->
 
 <!-- BEGIN OUT_OF_SCOPE -->
 ## Out of Scope
-- Bulk delete or bulk status change. Single-book operations remain the path for non-create cases.
+- Bulk delete or bulk status change. Single-product operations remain the path for non-create cases.
 - Background scheduling — uploads are synchronous-respond, not deferred to a queue.
 - Auto-retry of failed files. The user re-attempts via UI.
 <!-- END OUT_OF_SCOPE -->
@@ -126,18 +126,18 @@ const PHASE1_SAMPLES = {
 \`\`\`json
 {
   "requirements": [
-    { "id": "FR-1", "summary": "Publisher uploads up to 50 PDFs in one batch, max 100MB per file" },
-    { "id": "FR-2", "summary": "Each file becomes a Book in DRAFT state" },
+    { "id": "FR-1", "summary": "Store Admin uploads up to 50 product images in one batch, max 10MB per file" },
+    { "id": "FR-2", "summary": "Each file becomes a Product in DRAFT state" },
     { "id": "FR-3", "summary": "Upload validates format + size before persistence" },
-    { "id": "FR-4", "summary": "Per-file response includes new Book id + S3 location" },
+    { "id": "FR-4", "summary": "Per-file response includes new Product id + S3 location" },
     { "id": "FR-5", "summary": "Per-file partial-success — failures don't block successes" },
-    { "id": "FR-6", "summary": "Search-svc indexes each new Book within 30s via book.uploaded SQS event" },
+    { "id": "FR-6", "summary": "Search-svc indexes each new Product within 30s via product.created SQS event" },
     { "id": "FR-7", "summary": "Frontend shows per-file progress + per-file success/failure" },
-    { "id": "FR-8", "summary": "Only initiating publisher can see batch files" }
+    { "id": "FR-8", "summary": "Only the initiating store admin can see batch files" }
   ],
   "edge_cases": [
-    { "id": "EC-1", "summary": "Reject files >100MB with HTTP 413", "applies_to": ["FR-1", "FR-3"] },
-    { "id": "EC-2", "summary": "Reject non-PDF files with HTTP 400", "applies_to": ["FR-3"] },
+    { "id": "EC-1", "summary": "Reject files >10MB with HTTP 413", "applies_to": ["FR-1", "FR-3"] },
+    { "id": "EC-2", "summary": "Reject non-image files with HTTP 400", "applies_to": ["FR-3"] },
     { "id": "EC-3", "summary": "Reject batches >50 files with HTTP 400 before persistence", "applies_to": ["FR-1"] },
     { "id": "EC-4", "summary": "Retry single S3 upload failure once, mark failed if retry fails", "applies_to": ["FR-5"] },
     { "id": "EC-5", "summary": "Session expiry mid-upload returns 401; frontend prompts re-login", "applies_to": ["FR-7"] }
@@ -147,27 +147,27 @@ const PHASE1_SAMPLES = {
 <!-- END REQUIREMENTS_INDEX -->
 `,
 
-  'contract-modals': `# Feature: Contract Modals
+  'order-modals': `# Feature: Order Modals
 
 <!-- BEGIN OVERVIEW -->
 ## Overview
-- **User Story**: As an ALC Manager, I want to view contract details inline in a modal so I don't lose the list context when reviewing one contract.
-- **Business Value**: Replaces three nav-out routes with inline modals — cuts contract-review clicks per session by ~40% and keeps the table state intact.
-- **Affected Roles**: ALC Manager (primary), Publisher (sees a read-only modal).
+- **User Story**: As a Store Admin, I want to view order details inline in a modal so I don't lose the list context when reviewing one order.
+- **Business Value**: Replaces three nav-out routes with inline modals — cuts order-review clicks per session by ~40% and keeps the table state intact.
+- **Affected Roles**: Store Admin (primary), Customer (sees a read-only modal for their own orders).
 <!-- END OVERVIEW -->
 
 <!-- BEGIN FUNCTIONAL_REQUIREMENTS -->
 ## Functional Requirements
-- FR-1: ALC Manager can open a contract detail modal from the contract list row without leaving the list page.
-- FR-2: Modal shows contract type, status, parties, dates, and the linked book's title.
+- FR-1: Store Admin can open an order detail modal from the order list row without leaving the list page.
+- FR-2: Modal shows delivery option, status, customer, dates, and the ordered products' names.
 - FR-3: Modal supports closing via Escape key, clicking outside, or the close button.
-- FR-4: Publisher sees a read-only version of the same modal; no edit affordances render.
-- FR-5: Backend exposes \`GET /api/v1/contracts/{id}/detail\` returning the full record needed by the modal.
+- FR-4: Customer sees a read-only version of the same modal; no edit affordances render.
+- FR-5: Backend exposes \`GET /api/v1/orders/{id}/detail\` returning the full record needed by the modal.
 <!-- END FUNCTIONAL_REQUIREMENTS -->
 
 <!-- BEGIN EDGE_CASES -->
 ## Edge Cases & Error Handling
-- EC-1: Contract not found (404) — modal shows "This contract no longer exists" and a Close button.
+- EC-1: Order not found (404) — modal shows "This order no longer exists" and a Close button.
 - EC-2: User loses permission mid-session — modal closes and the list re-fetches.
 - EC-3: Rapid open/close interactions — debounce so we don't fire 5 detail fetches.
 <!-- END EDGE_CASES -->
@@ -175,18 +175,18 @@ const PHASE1_SAMPLES = {
 <!-- BEGIN OUT_OF_SCOPE -->
 ## Out of Scope
 - Edit-in-modal. The Edit action navigates to the existing edit page (existing behavior preserved).
-- Contract creation flow. This feature is read-only display.
+- Order creation flow. This feature is read-only display.
 <!-- END OUT_OF_SCOPE -->
 
 <!-- BEGIN REQUIREMENTS_INDEX -->
 \`\`\`json
 {
   "requirements": [
-    { "id": "FR-1", "summary": "ALC Manager opens contract detail modal from list row without leaving the page" },
-    { "id": "FR-2", "summary": "Modal shows type, status, parties, dates, linked book title" },
+    { "id": "FR-1", "summary": "Store Admin opens order detail modal from list row without leaving the page" },
+    { "id": "FR-2", "summary": "Modal shows delivery option, status, customer, dates, ordered product names" },
     { "id": "FR-3", "summary": "Modal closes via Escape, outside click, or close button" },
-    { "id": "FR-4", "summary": "Publisher sees read-only modal — no edit affordances" },
-    { "id": "FR-5", "summary": "Backend exposes GET /api/v1/contracts/{id}/detail with joined data" }
+    { "id": "FR-4", "summary": "Customer sees read-only modal — no edit affordances" },
+    { "id": "FR-5", "summary": "Backend exposes GET /api/v1/orders/{id}/detail with joined data" }
   ],
   "edge_cases": [
     { "id": "EC-1", "summary": "Not found (404) — modal shows graceful empty state", "applies_to": ["FR-1", "FR-5"] },
@@ -207,12 +207,12 @@ const PHASE2_SAMPLES = {
 {
   "contracts": [
     {
-      "repo_key": "book-events",
+      "repo_key": "product-events",
       "format": "avro",
-      "rationale": "Bulk endpoint emits a new batch-uploaded event for downstream indexing",
+      "rationale": "Bulk endpoint emits a new batch-created event for downstream indexing",
       "files": [
         {
-          "path": "schemas/book.batch.uploaded.avsc",
+          "path": "schemas/product.batch.created.avsc",
           "change_kind": "added",
           "classification": "additive",
           "summary": "New event type — no existing consumers"
@@ -220,13 +220,13 @@ const PHASE2_SAMPLES = {
       ]
     }
   ],
-  "edit_order": ["book-events"],
+  "edit_order": ["product-events"],
   "breaking_changes_authorized": false
 }
 \`\`\`
 
 ## Notes
-- **book-events**: introduces \`book.batch.uploaded\` so search-svc and any future batch-aware consumer can subscribe.
+- **product-events**: introduces \`product.batch.created\` so search-svc and any future batch-aware consumer can subscribe.
 <!-- END AFFECTED_CONTRACTS -->
 
 <!-- BEGIN AFFECTED_SERVICES -->
@@ -234,10 +234,10 @@ const PHASE2_SAMPLES = {
 {
   "services": [
     {
-      "name": "publisher-service",
+      "name": "order-service",
       "spec_policy": "api-first",
       "endpoints_added": [
-        { "method": "POST", "path": "/api/v1/books/bulk" }
+        { "method": "POST", "path": "/api/v1/products/bulk" }
       ],
       "endpoints_modified": [],
       "handlers_added": [],
@@ -249,20 +249,20 @@ const PHASE2_SAMPLES = {
       "spec_policy": "no-api",
       "endpoints_added": [],
       "endpoints_modified": [],
-      "handlers_added": ["handle_book_uploaded"],
+      "handlers_added": ["handle_product_created"],
       "fr_ids": ["FR-6"],
       "ec_ids": []
     }
   ],
-  "spec_edit_order": ["publisher-service"],
+  "spec_edit_order": ["order-service"],
   "frontend_required": true,
   "mock_required": true
 }
 \`\`\`
 
 ## Notes
-- **publisher-service**: owns the new bulk endpoint + per-file persistence + S3 upload orchestration.
-- **search-service**: already consumes \`book.uploaded\` per-record events; no change needed for the indexing path.
+- **order-service**: owns the new bulk endpoint + per-file persistence + S3 upload orchestration.
+- **search-service**: already consumes \`product.created\` per-record events; no change needed for the indexing path.
 
 ## Spec Edit Order — rationale
 Single api-first service; trivial.
@@ -273,29 +273,29 @@ Frontend integrates the new endpoint via an \`useBulkUpload()\` hook. Mock mirro
 
 <!-- BEGIN ARCHITECTURE_DECISION -->
 ## Architecture Decision
-The bulk endpoint orchestrates per-file persistence in a synchronous request — files are validated, persisted to RDS + S3, and emit the \`book.uploaded\` event individually as each succeeds. Per-file partial-success is captured in the response array. **Runner-up considered**: deferring uploads to an SQS queue with a polling-status endpoint. Rejected because publishers expect a synchronous per-file outcome, and the latency tail (50 × 100MB ≈ 30s end-to-end at typical S3 throughput) is acceptable.
+The bulk endpoint orchestrates per-file persistence in a synchronous request — files are validated, persisted to RDS + S3, and emit the \`product.created\` event individually as each succeeds. Per-file partial-success is captured in the response array. **Runner-up considered**: deferring uploads to an SQS queue with a polling-status endpoint. Rejected because store admins expect a synchronous per-file outcome, and the latency tail (50 × 10MB ≈ 30s end-to-end at typical S3 throughput) is acceptable.
 <!-- END ARCHITECTURE_DECISION -->
 
 <!-- BEGIN DATA_MODEL -->
 ## Data Model
-- **Book** (existing): no schema change. New rows persist with status DRAFT.
+- **Product** (existing): no schema change. New rows persist with status DRAFT.
 - **BulkUploadRequest** (NEW): tracks the batch envelope.
   - id (UUID, PK)
-  - publisher_id (FK)
+  - admin_id (FK)
   - file_count, success_count, failure_count
   - submitted_at (timestamp)
-- **Migrations**: one Liquibase changeset adds \`bulk_upload_request\` table with FK index on publisher_id.
+- **Migrations**: one Liquibase changeset adds \`bulk_upload_request\` table with FK index on admin_id.
 <!-- END DATA_MODEL -->
 
 <!-- BEGIN API_DESIGN -->
 ## API Design
 
-### POST /api/v1/books/bulk
-- **Auth**: Publisher
-- **Request**: multipart/form-data, field name \`files\` (1–50 entries), each ≤ 100MB
+### POST /api/v1/products/bulk
+- **Auth**: Store Admin
+- **Request**: multipart/form-data, field name \`files\` (1–50 entries), each ≤ 10MB
 - **Response 200**: \`BulkUploadResponse { batch_id, results: BulkUploadResult[] }\`
-- **BulkUploadResult**: \`{ filename, status: "success" | "failed", book_id?, s3_url?, error? }\`
-- **Errors**: 400 (>50 files, non-PDF, oversized — at the batch level), 401 (session expiry), 413 (per-file size — surfaced inline in the result array)
+- **BulkUploadResult**: \`{ filename, status: "success" | "failed", product_id?, s3_url?, error? }\`
+- **Errors**: 400 (>50 files, non-image, oversized — at the batch level), 401 (session expiry), 413 (per-file size — surfaced inline in the result array)
 <!-- END API_DESIGN -->
 
 <!-- BEGIN FRONTEND_ARCHITECTURE -->
@@ -308,10 +308,10 @@ The bulk endpoint orchestrates per-file persistence in a synchronous request —
     { "name": "useBulkUpload", "path": "src/features/bulk-upload/hooks/useBulkUpload.ts", "kind": "hook", "change_kind": "added", "purpose": "React Query mutation streaming per-file progress via XHR upload events", "children": [] }
   ],
   "routes": [
-    { "path": "/publisher/books/bulk-upload", "change_kind": "added", "page_component": "BulkUploadPage", "guard": "publisher" }
+    { "path": "/admin/products/bulk-upload", "change_kind": "added", "page_component": "BulkUploadPage", "guard": "store_admin" }
   ],
   "api_integration": [
-    { "service_function": "uploadBulk", "file": "src/features/bulk-upload/api/services.ts", "endpoint": "POST /api/v1/books/bulk", "request_type": "BulkUploadRequest", "response_type": "BulkUploadResponse" }
+    { "service_function": "uploadBulk", "file": "src/features/bulk-upload/api/services.ts", "endpoint": "POST /api/v1/products/bulk", "request_type": "BulkUploadRequest", "response_type": "BulkUploadResponse" }
   ]
 }
 \`\`\`
@@ -330,22 +330,22 @@ React Query mutation \`uploadBulk\` with per-file optimistic updates. No global 
 - \`bulk_upload.errors.batch_too_large\`
 
 ### Styling notes
-Reuse the existing design-system primitives. RTL: progress bars fill right-to-left in Arabic; close icons mirror.
+Reuse the existing design-system primitives. RTL: progress bars fill right-to-left in right-to-left languages; close icons mirror.
 <!-- END FRONTEND_ARCHITECTURE -->
 
 <!-- BEGIN INFRASTRUCTURE_IMPACT -->
 ## Infrastructure Impact
-- **publisher-service ECS task**: bump request body size limit at the load-balancer to 5 GB (50 × 100MB).
-- **books-bucket-{stage} S3**: no change — multipart upload with existing IAM role.
-- **No new queues**: existing \`book-events\` queue is reused.
+- **order-service ECS task**: bump request body size limit at the load-balancer to 500 MB (50 × 10MB).
+- **product-images-{stage} S3**: no change — multipart upload with existing IAM role.
+- **No new queues**: existing \`product-events\` queue is reused.
 - **CloudWatch**: add a metric filter for "bulk_upload_partial_failure" log line for ops visibility.
 <!-- END INFRASTRUCTURE_IMPACT -->
 
 <!-- BEGIN IMPLEMENTATION_ORDER -->
 ## Implementation Order
-1. Phase 3a: contract addition (\`book.batch.uploaded.avsc\`).
-2. Phase 3b: spec edit (publisher-service \`POST /books/bulk\`).
-3. Phase 5a: backend (publisher-service migration + endpoint).
+1. Phase 3a: contract addition (\`product.batch.created.avsc\`).
+2. Phase 3b: spec edit (order-service \`POST /products/bulk\`).
+3. Phase 5a: backend (order-service migration + endpoint).
 4. Phase 5b: frontend (in parallel with 5a).
 5. Phase 5c: mock.
 6. Phase 5d: infra (ALB body size bump + CloudWatch filter).
@@ -359,30 +359,30 @@ Reuse the existing design-system primitives. RTL: progress bars fill right-to-le
     { "id": "R-2", "summary": "Memory pressure on the ECS task during 50-file in-flight uploads", "severity": "medium", "mitigation": "Stream files directly to S3 without buffering in the service; alert on container memory >80%" }
   ],
   "deferred_items": [
-    { "id": "DEF-1", "tag": "follow-up", "summary": "Auto-stream directly to S3 without intermediate buffering", "rationale": "Land if post-launch memory metrics show pressure; current allocation is sized for the projected load", "owning_repo": "publisher-service" },
-    { "id": "DEF-2", "tag": "v2", "summary": "Re-upload only the failed files from a batch", "rationale": "v1 ships per-file failure surface; the re-upload UX needs its own design pass", "owning_repo": "publisher-frontend" }
+    { "id": "DEF-1", "tag": "follow-up", "summary": "Auto-stream directly to S3 without intermediate buffering", "rationale": "Land if post-launch memory metrics show pressure; current allocation is sized for the projected load", "owning_repo": "order-service" },
+    { "id": "DEF-2", "tag": "v2", "summary": "Re-upload only the failed files from a batch", "rationale": "v1 ships per-file failure surface; the re-upload UX needs its own design pass", "owning_repo": "frontend" }
   ]
 }
 \`\`\`
 
 ## Risks & Trade-offs — detail (prose)
-Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejected for v1 because the 100 MB per-file cap keeps each upload under typical session lifetime; reconsider if files grow.
+Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejected for v1 because the 10 MB per-file cap keeps each upload under typical session lifetime; reconsider if files grow.
 <!-- END RISKS -->
 
 <!-- BEGIN TASK_SKELETON -->
 \`\`\`json
 {
-  "feature_summary": "publishers upload up to 50 PDFs in one batch with per-file partial-success",
+  "feature_summary": "store admins upload up to 50 product images in one batch with per-file partial-success",
   "tasks": [
     {
-      "repo_key": "publisher-service",
+      "repo_key": "order-service",
       "repo_role": "api-service",
       "spec_policy": "api-first",
       "sub_tasks": [
         { "id_hint": "be-migration", "title": "Liquibase changeset for bulk_upload_request", "tier": "M", "fr_refs": ["FR-2"], "summary": "new table + FK index" },
         { "id_hint": "be-dtos", "title": "DTOs / Models", "tier": "M", "fr_refs": ["FR-1", "FR-4", "FR-5"], "summary": "BulkUploadRequest entity + BulkUploadResult DTO + response wrapper" },
         { "id_hint": "be-service", "title": "Service layer", "tier": "M", "fr_refs": ["FR-2", "FR-3", "FR-4", "FR-5", "FR-8"], "summary": "validate + persist per-file + emit per-file events + ownership check" },
-        { "id_hint": "be-controller", "title": "Controller endpoint", "tier": "M", "fr_refs": ["FR-1"], "summary": "POST /books/bulk with multipart parsing" },
+        { "id_hint": "be-controller", "title": "Controller endpoint", "tier": "M", "fr_refs": ["FR-1"], "summary": "POST /products/bulk with multipart parsing" },
         { "id_hint": "be-tests", "title": "Tests", "tier": "M", "fr_refs": ["FR-1", "FR-3", "FR-5"], "summary": "unit (validator) + integration (50 valid + 5 invalid)" },
         { "id_hint": "be-stream", "title": "Stream files to S3 without buffering", "tier": "D", "fr_refs": ["FR-1"], "summary": "memory optimization", "deferral_reason": "RISKS §1 — only if memory metrics show pressure post-launch" }
       ]
@@ -397,7 +397,7 @@ Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejec
         { "id_hint": "fe-dropzone", "title": "BulkUploadDropzone component", "tier": "M", "fr_refs": ["UX-1"], "summary": "drag-and-drop + multi-file picker" },
         { "id_hint": "fe-progress", "title": "BulkUploadProgressList component", "tier": "M", "fr_refs": ["UX-2", "UX-3", "FR-7"], "summary": "per-file progress bars + final status icons" },
         { "id_hint": "fe-page", "title": "Page + routing", "tier": "M", "fr_refs": ["FR-1"], "summary": "BulkUploadPage + role guard" },
-        { "id_hint": "fe-i18n", "title": "i18n keys", "tier": "M", "fr_refs": ["UX-4"], "summary": "en + ar" },
+        { "id_hint": "fe-i18n", "title": "i18n keys", "tier": "M", "fr_refs": ["UX-4"], "summary": "en + one right-to-left locale" },
         { "id_hint": "fe-tests", "title": "Tests", "tier": "M", "fr_refs": ["FR-7"], "summary": "hook + component tests with msw" },
         { "id_hint": "fe-retry", "title": "Re-upload-failed-only affordance", "tier": "D", "fr_refs": ["FR-5"], "summary": "v2 UX — selective retry button", "deferral_reason": "RISKS §2 — out of scope for this slice" }
       ]
@@ -408,7 +408,7 @@ Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejec
       "spec_policy": "n/a",
       "sub_tasks": [
         { "id_hint": "mock-data", "title": "Mock data + scenarios", "tier": "M", "fr_refs": ["FR-1", "FR-5"], "summary": "happy path + 5-failure scenario" },
-        { "id_hint": "mock-handler", "title": "Endpoint handler", "tier": "M", "fr_refs": ["FR-1"], "summary": "POST /books/bulk with per-file response shape" }
+        { "id_hint": "mock-handler", "title": "Endpoint handler", "tier": "M", "fr_refs": ["FR-1"], "summary": "POST /products/bulk with per-file response shape" }
       ]
     },
     {
@@ -416,7 +416,7 @@ Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejec
       "repo_role": "infrastructure",
       "spec_policy": "n/a",
       "sub_tasks": [
-        { "id_hint": "infra-alb", "title": "ALB body size bump", "tier": "M", "fr_refs": ["FR-1"], "summary": "5 GB max-body on the publisher-service listener" },
+        { "id_hint": "infra-alb", "title": "ALB body size bump", "tier": "M", "fr_refs": ["FR-1"], "summary": "500 MB max-body on the order-service listener" },
         { "id_hint": "infra-metric", "title": "CloudWatch metric filter", "tier": "M", "fr_refs": ["FR-5"], "summary": "filter on bulk_upload_partial_failure log line" }
       ]
     }
@@ -426,7 +426,7 @@ Alternative considered: chunked-upload protocol (tus.io) for resumability. Rejec
 <!-- END TASK_SKELETON -->
 `,
 
-  'contract-modals': `# Technical Design — Contract Modals
+  'order-modals': `# Technical Design — Order Modals
 
 <!-- BEGIN AFFECTED_CONTRACTS -->
 \`\`\`json
@@ -449,7 +449,7 @@ No contract repos affected — this feature is read-only display backed by exist
       "name": "demo-backend",
       "spec_policy": "api-first",
       "endpoints_added": [
-        { "method": "GET", "path": "/api/v1/contracts/{id}/detail" }
+        { "method": "GET", "path": "/api/v1/orders/{id}/detail" }
       ],
       "endpoints_modified": [],
       "handlers_added": [],
@@ -464,29 +464,29 @@ No contract repos affected — this feature is read-only display backed by exist
 \`\`\`
 
 ## Notes
-Single backend change — a join endpoint that returns the contract record plus the linked Book title and party display names so the modal needs one fetch instead of three.
+Single backend change — a join endpoint that returns the order record plus the ordered Product names and the customer display name so the modal needs one fetch instead of three.
 
 ## Frontend / Mock notes
-Frontend builds a generic Modal primitive and a ContractDetailModal that consumes the new endpoint.
+Frontend builds a generic Modal primitive and an OrderDetailModal that consumes the new endpoint.
 <!-- END AFFECTED_SERVICES -->
 
 <!-- BEGIN ARCHITECTURE_DECISION -->
 ## Architecture Decision
-Server-side join in the new \`/detail\` endpoint instead of three client-side fetches. Cuts modal-open latency by ~600ms and avoids an N+1 across the contract list. **Runner-up**: GraphQL-style field selection. Rejected — workspace doesn't have a GraphQL infrastructure and the cost of introducing one for a single endpoint is unjustified.
+Server-side join in the new \`/detail\` endpoint instead of three client-side fetches. Cuts modal-open latency by ~600ms and avoids an N+1 across the order list. **Runner-up**: GraphQL-style field selection. Rejected — workspace doesn't have a GraphQL infrastructure and the cost of introducing one for a single endpoint is unjustified.
 <!-- END ARCHITECTURE_DECISION -->
 
 <!-- BEGIN DATA_MODEL -->
 ## Data Model
-No schema change. The \`/detail\` endpoint joins existing tables (Contract, Book, Party) read-only.
+No schema change. The \`/detail\` endpoint joins existing tables (Order, Product, Customer) read-only.
 <!-- END DATA_MODEL -->
 
 <!-- BEGIN API_DESIGN -->
 ## API Design
 
-### GET /api/v1/contracts/{id}/detail
-- **Auth**: ALC Manager (full read) or Publisher (own contracts only — same scoping as the list endpoint)
-- **Response 200**: \`ContractDetail { id, type, status, parties: PartyDisplay[], dates, book: { id, title } }\`
-- **Errors**: 404 if the contract isn't visible to the caller, 401 on auth failure
+### GET /api/v1/orders/{id}/detail
+- **Auth**: Store Admin (full read) or Customer (own orders only — same scoping as the list endpoint)
+- **Response 200**: \`OrderDetail { id, delivery_option, status, customer: CustomerDisplay, dates, items: { product_id, name }[] }\`
+- **Errors**: 404 if the order isn't visible to the caller, 401 on auth failure
 <!-- END API_DESIGN -->
 
 <!-- BEGIN FRONTEND_ARCHITECTURE -->
@@ -494,12 +494,12 @@ No schema change. The \`/detail\` endpoint joins existing tables (Contract, Book
 {
   "components": [
     { "name": "Modal", "path": "src/components/ui/Modal.tsx", "kind": "component", "change_kind": "added", "purpose": "Reusable modal primitive with focus-trap and Escape-to-close", "children": [] },
-    { "name": "ContractDetailModal", "path": "src/features/contracts/ContractDetailModal.tsx", "kind": "component", "change_kind": "added", "purpose": "Renders contract detail inside the Modal primitive; role-aware action footer", "children": ["Modal"] },
-    { "name": "useContractDetail", "path": "src/features/contracts/useContractDetail.ts", "kind": "hook", "change_kind": "added", "purpose": "React Query hook fetching one contract's detail by id", "children": [] }
+    { "name": "OrderDetailModal", "path": "src/features/orders/OrderDetailModal.tsx", "kind": "component", "change_kind": "added", "purpose": "Renders order detail inside the Modal primitive; role-aware action footer", "children": ["Modal"] },
+    { "name": "useOrderDetail", "path": "src/features/orders/useOrderDetail.ts", "kind": "hook", "change_kind": "added", "purpose": "React Query hook fetching one order's detail by id", "children": [] }
   ],
   "routes": [],
   "api_integration": [
-    { "service_function": "getContractDetail", "file": "src/api/contracts.ts", "endpoint": "GET /api/v1/contracts/{id}/detail", "request_type": "GetContractDetailParams", "response_type": "ContractDetail" }
+    { "service_function": "getOrderDetail", "file": "src/api/orders.ts", "endpoint": "GET /api/v1/orders/{id}/detail", "request_type": "GetOrderDetailParams", "response_type": "OrderDetail" }
   ]
 }
 \`\`\`
@@ -507,12 +507,12 @@ No schema change. The \`/detail\` endpoint joins existing tables (Contract, Book
 ## Frontend Architecture — detail (prose)
 
 ### State Management
-React Query \`useContractDetail(id)\` with id-keyed cache. The list-row click handler swaps the existing \`navigate('/contracts/{id}')\` call for opening the modal with the row's id.
+React Query \`useOrderDetail(id)\` with id-keyed cache. The list-row click handler swaps the existing \`navigate('/orders/{id}')\` call for opening the modal with the row's id.
 
 ### i18n key additions
-- \`contracts.modal.title\`
-- \`contracts.modal.close\`
-- \`contracts.modal.errors.not_found\`
+- \`orders.modal.title\`
+- \`orders.modal.close\`
+- \`orders.modal.errors.not_found\`
 
 ### Styling notes
 Modal primitive sets the workspace a11y baseline (focus trap, Escape, aria-modal). RTL: close button flips to the right.
@@ -527,7 +527,7 @@ None — pure code change.
 ## Implementation Order
 1. Phase 3b: spec edit (demo-backend new endpoint).
 2. Phase 5a: backend (read-only join service + controller).
-3. Phase 5b: frontend Modal primitive + ContractDetailModal.
+3. Phase 5b: frontend Modal primitive + OrderDetailModal.
 4. Phase 5c: mock.
 <!-- END IMPLEMENTATION_ORDER -->
 
@@ -535,7 +535,7 @@ None — pure code change.
 \`\`\`json
 {
   "risks": [
-    { "id": "R-1", "summary": "Join endpoint must enforce the same caller-can-see-this-contract rule the list endpoint uses", "severity": "high", "mitigation": "Reuse the existing ownership filter in the service layer; reviewer's Pattern Adherence pass catches misuse" },
+    { "id": "R-1", "summary": "Join endpoint must enforce the same caller-can-see-this-order rule the list endpoint uses", "severity": "high", "mitigation": "Reuse the existing ownership filter in the service layer; reviewer's Pattern Adherence pass catches misuse" },
     { "id": "R-2", "summary": "Modal accessibility is load-bearing for the workspace's a11y baseline", "severity": "medium", "mitigation": "Focus trap + Escape are non-negotiable; UX consultant must verify against the design-system contract" }
   ],
   "deferred_items": [
@@ -551,17 +551,17 @@ Alternative considered: render the same modal in a side drawer instead. Rejected
 <!-- BEGIN TASK_SKELETON -->
 \`\`\`json
 {
-  "feature_summary": "ALC managers and publishers view contract detail in an inline modal",
+  "feature_summary": "store admins and customers view order detail in an inline modal",
   "tasks": [
     {
       "repo_key": "demo-backend",
       "repo_role": "api-service",
       "spec_policy": "api-first",
       "sub_tasks": [
-        { "id_hint": "be-dto", "title": "DTO", "tier": "M", "fr_refs": ["FR-5"], "summary": "ContractDetail response DTO with joined fields" },
-        { "id_hint": "be-service", "title": "Service layer (read-only join)", "tier": "M", "fr_refs": ["FR-5"], "summary": "fetch contract + book + parties; enforce ownership" },
-        { "id_hint": "be-controller", "title": "Controller endpoint", "tier": "M", "fr_refs": ["FR-5"], "summary": "GET /contracts/{id}/detail" },
-        { "id_hint": "be-tests", "title": "Tests", "tier": "M", "fr_refs": ["FR-5"], "summary": "happy path + 404 for non-visible contract" }
+        { "id_hint": "be-dto", "title": "DTO", "tier": "M", "fr_refs": ["FR-5"], "summary": "OrderDetail response DTO with joined fields" },
+        { "id_hint": "be-service", "title": "Service layer (read-only join)", "tier": "M", "fr_refs": ["FR-5"], "summary": "fetch order + products + customer; enforce ownership" },
+        { "id_hint": "be-controller", "title": "Controller endpoint", "tier": "M", "fr_refs": ["FR-5"], "summary": "GET /orders/{id}/detail" },
+        { "id_hint": "be-tests", "title": "Tests", "tier": "M", "fr_refs": ["FR-5"], "summary": "happy path + 404 for non-visible order" }
       ]
     },
     {
@@ -570,10 +570,10 @@ Alternative considered: render the same modal in a side drawer instead. Rejected
       "spec_policy": "n/a",
       "sub_tasks": [
         { "id_hint": "fe-modal-primitive", "title": "Modal primitive", "tier": "M", "fr_refs": ["FR-3", "UX-1"], "summary": "focus-trap + Escape handler + backdrop" },
-        { "id_hint": "fe-hook", "title": "useContractDetail hook", "tier": "M", "fr_refs": ["FR-2"], "summary": "React Query fetcher" },
-        { "id_hint": "fe-modal", "title": "ContractDetailModal component", "tier": "M", "fr_refs": ["FR-1", "FR-2", "FR-4", "UX-2"], "summary": "role-aware action footer" },
+        { "id_hint": "fe-hook", "title": "useOrderDetail hook", "tier": "M", "fr_refs": ["FR-2"], "summary": "React Query fetcher" },
+        { "id_hint": "fe-modal", "title": "OrderDetailModal component", "tier": "M", "fr_refs": ["FR-1", "FR-2", "FR-4", "UX-2"], "summary": "role-aware action footer" },
         { "id_hint": "fe-wireup", "title": "Wire row click → modal open", "tier": "M", "fr_refs": ["FR-1"], "summary": "replace navigate call in list" },
-        { "id_hint": "fe-i18n", "title": "i18n keys", "tier": "M", "fr_refs": ["UX-4"], "summary": "en + ar" },
+        { "id_hint": "fe-i18n", "title": "i18n keys", "tier": "M", "fr_refs": ["UX-4"], "summary": "en + one right-to-left locale" },
         { "id_hint": "fe-tests", "title": "Tests", "tier": "M", "fr_refs": ["FR-1", "FR-3", "FR-4"], "summary": "open + close + role-based footer" }
       ]
     },
@@ -582,8 +582,8 @@ Alternative considered: render the same modal in a side drawer instead. Rejected
       "repo_role": "mock-server",
       "spec_policy": "n/a",
       "sub_tasks": [
-        { "id_hint": "mock-data", "title": "Mock data", "tier": "M", "fr_refs": ["FR-2"], "summary": "ContractDetail fixture with joined book + parties" },
-        { "id_hint": "mock-handler", "title": "Endpoint handler", "tier": "M", "fr_refs": ["FR-5"], "summary": "GET /contracts/{id}/detail" }
+        { "id_hint": "mock-data", "title": "Mock data", "tier": "M", "fr_refs": ["FR-2"], "summary": "OrderDetail fixture with joined products + customer" },
+        { "id_hint": "mock-handler", "title": "Endpoint handler", "tier": "M", "fr_refs": ["FR-5"], "summary": "GET /orders/{id}/detail" }
       ]
     }
   ]
@@ -626,19 +626,19 @@ function writeConfig() {
     domain: 'Demo platform exercising every section of the PipeCrew site-view drawer with a diverse multi-stack workspace (Java + TypeScript + Python backends, React frontend, Node mock, CDK + Terraform infra). Repos here are fake — paths point under /tmp/demo-repos/* and don\'t need to exist for the visualizer to work.',
     repos: {
       // ─── Backends — three services, three stacks ───
-      'publisher-svc': {
-        path: tmp('demo-publisher-svc'),
+      'order-svc': {
+        path: tmp('demo-order-svc'),
         type: 'spring-boot',
         role: 'api-service',
         spec_file: 'src/main/resources/openapi/api.yaml',
-        description: 'Demo Spring Boot API — publishers, books, catalog (Java 21 + JPA + Liquibase).',
+        description: 'Demo Spring Boot API — customers, products, orders (Java 21 + JPA + Liquibase).',
       },
       'search-svc': {
         path: tmp('demo-search-svc'),
         type: 'nestjs',
         role: 'api-service',
         spec_file: 'openapi.yaml',
-        description: 'Demo NestJS API — search index over publisher data (TypeScript + TypeORM + ElasticSearch).',
+        description: 'Demo NestJS API — search index over product data (TypeScript + TypeORM + ElasticSearch).',
       },
       'billing-svc': {
         path: tmp('demo-billing-svc'),
@@ -660,7 +660,7 @@ function writeConfig() {
         type: 'react',
         role: 'frontend',
         design_system_path: 'agent-context/common/DESIGN_SYSTEM.md',
-        description: 'Demo React frontend (Vite + React Query + i18n + RTL Arabic support).',
+        description: 'Demo React frontend (Vite + React Query + i18n + RTL support).',
       },
       // ─── Mock ───
       mock: {
@@ -684,8 +684,8 @@ function writeConfig() {
       },
     },
     services: {
-      'publisher-svc':   { repo: 'publisher-svc',         spec_policy: 'api-first', spec_file: 'src/main/resources/openapi/api.yaml', description: 'Publisher / book catalog API.' },
-      'search-svc':      { repo: 'search-svc',            spec_policy: 'api-first', spec_file: 'openapi.yaml',                        description: 'Search API over publisher data.' },
+      'order-svc':       { repo: 'order-svc',             spec_policy: 'api-first', spec_file: 'src/main/resources/openapi/api.yaml', description: 'Customer / product / order API.' },
+      'search-svc':      { repo: 'search-svc',            spec_policy: 'api-first', spec_file: 'openapi.yaml',                        description: 'Search API over product data.' },
       'billing-svc':     { repo: 'billing-svc',           spec_policy: 'api-first', spec_file: 'app/openapi.yaml',                    description: 'Invoicing / payments / subscriptions.' },
       'notifications':   { repo: 'notifications-worker',  spec_policy: 'no-api',                                                       description: 'SQS-driven notification dispatcher.' },
     },
@@ -714,7 +714,7 @@ shared platform (Terraform) and per-service application stacks (CDK).
             ┌─────────────────┼─────────────────┐
             ▼                 ▼                 ▼
     ┌──────────────┐  ┌──────────────┐  ┌──────────────┐
-    │ publisher-svc│  │  search-svc  │  │  billing-svc │
+    │  order-svc   │  │  search-svc  │  │  billing-svc │
     │  Spring Boot │  │   NestJS     │  │   FastAPI    │
     └──────┬───────┘  └──────┬───────┘  └──────┬───────┘
            │                 │                 │
@@ -736,11 +736,11 @@ shared platform (Terraform) and per-service application stacks (CDK).
 
 | Service                | Repo                  | Stack          | Spec policy | Owns                                    |
 |------------------------|-----------------------|----------------|-------------|-----------------------------------------|
-| Publisher              | publisher-svc         | Spring Boot    | api-first   | Publishers, books, catalog              |
-| Search                 | search-svc            | NestJS         | api-first   | Search index over publisher data        |
+| Orders                 | order-svc             | Spring Boot    | api-first   | Customers, products, orders             |
+| Search                 | search-svc            | NestJS         | api-first   | Search index over product data          |
 | Billing                | billing-svc           | FastAPI        | api-first   | Invoices, payments, subscriptions       |
 | Notifications worker   | notifications-worker  | Python (SQS)   | no-api      | Email + push dispatch                   |
-| Frontend               | frontend              | React (Vite)   | —           | Customer + back-office UI               |
+| Frontend               | frontend              | React (Vite)   | —           | Storefront + admin UI                   |
 | Mock server            | mock                  | Express        | —           | Local-dev mirror of all three backends  |
 | Infra (per-service)    | infra-cdk             | AWS CDK        | —           | S3 / SQS / Lambda / CloudFront per svc  |
 | Infra (shared)         | infra-terraform       | Terraform      | —           | VPC, IAM, RDS, KMS, OpenSearch domain   |
@@ -749,21 +749,22 @@ shared platform (Terraform) and per-service application stacks (CDK).
 
 | Entity        | Owner         | Notes |
 |---------------|---------------|-------|
-| Publisher     | publisher-svc | id, name, contract_type |
-| Book          | publisher-svc | uploaded to S3, indexed by search-svc |
-| SearchIndex   | search-svc    | OpenSearch index, refreshed via SQS events from publisher-svc |
-| Invoice       | billing-svc   | per-publisher monthly billing |
+| Customer      | order-svc     | id, name, default delivery option |
+| Product       | order-svc     | images uploaded to S3, indexed by search-svc |
+| Order         | order-svc     | status (e.g. PAID, SHIPPED), delivery option |
+| SearchIndex   | search-svc    | OpenSearch index, refreshed via SQS events from order-svc |
+| Invoice       | billing-svc   | per-order invoice |
 | Subscription  | billing-svc   | active subscription state machine |
 | Notification  | notifications-worker | queued in SQS, fanned out to email/push |
-| User          | publisher-svc | shared identity, JWT issued here |
+| User          | order-svc     | shared identity, JWT issued here |
 
 ## Tech Stack
 
-- **publisher-svc**: Spring Boot 3.5, Java 21, JPA/Hibernate, Liquibase migrations, JWT via Nimbus JOSE.
+- **order-svc**: Spring Boot 3.5, Java 21, JPA/Hibernate, Liquibase migrations, JWT via Nimbus JOSE.
 - **search-svc**: NestJS 10, TypeScript, TypeORM + ElasticSearch client, JWT via Passport.
 - **billing-svc**: FastAPI 0.110, Python 3.12, SQLAlchemy 2.x + Alembic, JWT via python-jose.
 - **notifications-worker**: Python 3.12, boto3, structlog, DynamoDB-backed idempotency.
-- **frontend**: React 18, Vite, TanStack Query, i18next (EN + AR with RTL).
+- **frontend**: React 18, Vite, TanStack Query, i18next (EN + a right-to-left language).
 - **mock**: Node 20 + Express, json-server-style routes mirroring all three backend specs.
 - **infra-cdk**: AWS CDK 2.x (TypeScript), three stages: dev / staging / prod. Owns per-service S3, SQS, Lambda, CloudFront.
 - **infra-terraform**: Terraform 1.7, S3+DynamoDB state backend. Owns shared VPC, IAM, RDS instances, KMS keys, OpenSearch domain.
@@ -774,7 +775,7 @@ Discovered in Phase B2.5 on ${isoOf(7).slice(0, 10)}. The general Tech Stack
 block above describes the workspace baseline; these per-repo overrides apply
 where a specific repo diverges.
 
-#### publisher-svc
+#### order-svc
 - Migration tool: Liquibase (baseline says Flyway in some templates) — evidence: \`db/changelog/db.changelog-master.yaml\`.
 
 #### search-svc
@@ -785,10 +786,10 @@ where a specific repo diverges.
 
 ## Integration Patterns
 
-- Frontend → backends: TanStack Query, stale-while-revalidate cache, JWT issued by publisher-svc.
-- publisher-svc → S3: presigned URLs for book content (no streamed bodies).
-- publisher-svc → SQS: lifecycle events (\`book.published\`, \`book.archived\`).
-- search-svc consumes \`book.*\` events to refresh its OpenSearch index.
+- Frontend → backends: TanStack Query, stale-while-revalidate cache, JWT issued by order-svc.
+- order-svc → S3: presigned URLs for product images (no streamed bodies).
+- order-svc → SQS: lifecycle events (\`product.created\`, \`product.archived\`).
+- search-svc consumes \`product.*\` events to refresh its OpenSearch index.
 - notifications-worker consumes \`*.notify\` events from any service.
 - billing-svc emits \`invoice.created\` to SQS; notifications-worker fans out emails.
 - Frontend → mock: only in local dev (NEXT_PUBLIC_API_URL=http://localhost:4010).
@@ -860,38 +861,38 @@ flowchart LR
   end
 
   subgraph "Backend services"
-    pub[publisher-svc]
+    ord[order-svc]
     search[search-svc]
     billing[billing-svc]
     worker[notifications-worker]
   end
 
   subgraph "Queues / Topics"
-    bookq[[book-events]]
+    prodq[[product-events]]
     invq[[invoice-events]]
     notifq[[notification-queue]]
   end
 
   subgraph "Data sources"
-    pubdb[(publisher_db)]
+    orddb[(orders_db)]
     billdb[(billing_db)]
     os[(search index)]
     idem[(idempotency)]
-    s3[(books S3)]
+    s3[(product images S3)]
   end
 
-  fe -->|REST| pub
+  fe -->|REST| ord
   fe -->|REST| search
   fe -->|REST| billing
-  pub -->|access| pubdb
-  pub -->|access| s3
+  ord -->|access| orddb
+  ord -->|access| s3
   billing -->|access| billdb
   search -->|access| os
   worker -->|access| idem
-  pub -.->|publish| bookq
+  ord -.->|publish| prodq
   billing -.->|publish| invq
-  bookq -.->|consume| search
-  bookq -.->|consume| notifq
+  prodq -.->|consume| search
+  prodq -.->|consume| notifq
   invq -.->|consume| worker
   notifq -.->|consume| worker
 
@@ -901,9 +902,9 @@ flowchart LR
   classDef data     fill:#E8F0FE,stroke:#1A73E8,stroke-width:1.5px,color:#0B3D91,font-size:14px
 
   class fe frontend
-  class pub,search,billing,worker service
-  class bookq,invq,notifq queue
-  class pubdb,billdb,os,idem,s3 data
+  class ord,search,billing,worker service
+  class prodq,invq,notifq queue
+  class orddb,billdb,os,idem,s3 data
 `;
   write(path.join(WS_DIR, 'context', 'diagrams', 'architecture-overview.mmd'), overview);
 }
@@ -1156,7 +1157,7 @@ async function runDeliverRunLive({ runId, featureName, featureSlug, withPr, days
   // Multi-stack fan-out — five implementers cover three backends (Java, TS,
   // Python via the nestjs path), the frontend, the mock, and one infra repo.
   const taskDefs = [
-    { num: 1, id: `${featureSlug}-a1`, repo: 'demo-publisher-svc', agent: 'spring-boot-implementer', files: 8  },
+    { num: 1, id: `${featureSlug}-a1`, repo: 'demo-order-svc',     agent: 'spring-boot-implementer', files: 8  },
     { num: 2, id: `${featureSlug}-a2`, repo: 'demo-search-svc',    agent: 'nestjs-implementer',          files: 6  },
     { num: 3, id: `${featureSlug}-a3`, repo: 'demo-frontend',      agent: 'react-implementer',   files: 12 },
     { num: 4, id: `${featureSlug}-a4`, repo: 'demo-mock',          agent: 'mock-implementer',   files: 2  },
@@ -1218,7 +1219,7 @@ ${dispatchRows}
 ${phaseRows}
 
 ## Architecture Flags
-- **Affected Services**: publisher-svc, search-svc, frontend, mock, infra-cdk
+- **Affected Services**: order-svc, search-svc, frontend, mock, infra-cdk
 - **Frontend Required**: Yes
 - **Mock Required**: Yes
 - **Infra Required**: Yes
@@ -1237,7 +1238,7 @@ ${dispatchSection}`;
   //   2: solution-architect     (phase 2)
   //   3: openapi-spec-editor    (phase 3)
   //   4: task-planner           (phase 4.5)
-  //   5: spring-boot-api-impl   (phase 5 — publisher-svc)
+  //   5: spring-boot-api-impl   (phase 5 — order-svc)
   //   6: nestjs-implementer     (phase 5 — search-svc)
   //   7: react-feature-impl     (phase 5 — frontend)
   //   8: mock-endpoint-impl     (phase 5 — mock)
@@ -1259,14 +1260,14 @@ ${dispatchSection}`;
     { event: 'run_start', skill: 'deliver', run_id: runId, workspace_slug: WORKSPACE_SLUG, args: `"${featureName}" --with-pr` },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '1',   stage: 'Requirements',           agent_type: 'product-owner',                description: `Requirements for ${featureName}`,                       status: 'ok', total_tokens: 41200,  duration_ms: 145000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '2',   stage: 'Architecture',           agent_type: 'solution-architect',           description: `Technical design for ${featureName}`,                   status: 'ok', total_tokens: 86000,  duration_ms: 240000 },
-    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '3',   stage: 'Spec edit',              agent_type: 'openapi-spec-editor',          description: 'OpenAPI spec edits across publisher-svc + search-svc',  status: 'ok', total_tokens: 52000,  duration_ms: 510000 },
+    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '3',   stage: 'Spec edit',              agent_type: 'openapi-spec-editor',          description: 'OpenAPI spec edits across order-svc + search-svc',      status: 'ok', total_tokens: 52000,  duration_ms: 510000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '4.5', stage: 'Implementation plan',    agent_type: 'task-planner',                 description: `Hydrate task skeleton for ${featureName}`,              status: 'ok', total_tokens: 12000,  duration_ms: 25000  },
-    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Backend implementation', agent_type: 'spring-boot-implementer',  description: 'publisher-svc (Spring Boot)',                           status: 'ok', total_tokens: 135000, duration_ms: 375000 },
+    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Backend implementation', agent_type: 'spring-boot-implementer',  description: 'order-svc (Spring Boot)',                               status: 'ok', total_tokens: 135000, duration_ms: 375000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Backend implementation', agent_type: 'nestjs-implementer',           description: 'search-svc (NestJS)',                                   status: 'ok', total_tokens: 112000, duration_ms: 320000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Frontend implementation',agent_type: 'react-implementer',    description: 'frontend (React)',                                      status: 'ok', total_tokens: 159000, duration_ms: 422000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Mock implementation',    agent_type: 'mock-implementer',    description: 'mock (Express)',                                        status: 'ok', total_tokens: 91000,  duration_ms: 192000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5',   stage: 'Infra implementation',   agent_type: 'cdk-stack-implementer',        description: 'infra-cdk (AWS CDK)',                                   status: 'ok', total_tokens: 64000,  duration_ms: 210000 },
-    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5.5', stage: 'Code review',            agent_type: 'spring-boot-reviewer',    description: 'Backend review — publisher-svc',                        status: 'ok', total_tokens: 82000,  duration_ms: 465000 },
+    { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5.5', stage: 'Code review',            agent_type: 'spring-boot-reviewer',    description: 'Backend review — order-svc',                            status: 'ok', total_tokens: 82000,  duration_ms: 465000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '5.5', stage: 'Code review',            agent_type: 'react-reviewer',          description: 'Frontend review',                                       status: 'ok', total_tokens: 119000, duration_ms: 360000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '6',   stage: 'Cross-repo assessment',  agent_type: `${WORKSPACE_SLUG}-assessor`,   description: 'Cross-repo wire-shape + requirement coverage',          status: 'ok', total_tokens: 174000, duration_ms: 460000 },
     { event: 'agent_end', skill: 'deliver', run_id: runId, phase: '7',   stage: 'Report',                 agent_type: 'reporter',                     description: 'Execution report writer',                               status: 'ok', total_tokens: 38000,  duration_ms: 140000 },
@@ -1395,7 +1396,7 @@ ${dispatchSection}`;
       emitCp(4);
     },
     // Phase 5 — multi-stack fan-out. Five implementers run in parallel
-    // (publisher-svc Spring Boot, search-svc NestJS, frontend React, mock,
+    // (order-svc Spring Boot, search-svc NestJS, frontend React, mock,
     // infra-cdk) plus the UX consultant. Tya (UX) is preseeded queued by
     // the server, so her queued → working → done transition rides on
     // dispatch-log rows.
@@ -1434,7 +1435,7 @@ ${dispatchSection}`;
     () => {
       setPhase('5.5', 'IN_PROGRESS');
       upsertDispatch('crit-be', {
-        phase: '5.5', agent: 'spring-boot-reviewer (demo-publisher-svc)',
+        phase: '5.5', agent: 'spring-boot-reviewer (demo-order-svc)',
         duration: '—', tokens: '—', outcome: 'in_progress',
       });
       upsertDispatch('crit-fe', {
@@ -1482,7 +1483,7 @@ ${dispatchSection}`;
     // chip shows fix-r1).
     () => {
       upsertDispatch('bruno-fix', {
-        phase: '5.5-fix', agent: 'spring-boot-implementer (demo-publisher-svc)',
+        phase: '5.5-fix', agent: 'spring-boot-implementer (demo-order-svc)',
         duration: '—', tokens: '—', outcome: 'in_progress',
       });
       upsertDispatch('pixel-fix', {
@@ -1747,7 +1748,7 @@ if (STEP_MS === 0) {
   });
 }
 writeDeliverRun({
-  runId: RUN_IDS.deliver_b, featureName: 'Contract Modals', featureSlug: 'contract-modals',
+  runId: RUN_IDS.deliver_b, featureName: 'Order Modals', featureSlug: 'order-modals',
   withPr: false, daysAgo: 4, pickedUpRealRun: false,
 });
 writeLearnRun({

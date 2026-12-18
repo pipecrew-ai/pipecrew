@@ -50,7 +50,7 @@ One file per repo, one baseline, at `agent-context/.refresh-state.json`:
 ```json
 {
   "schema": 1,
-  "repo": "publisher-service",
+  "repo": "order-service",
   "baseline": {
     "head_sha": "4a9e8f2c…",
     "branch": "main",

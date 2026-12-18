@@ -39,9 +39,9 @@ When the user invokes `/siteview-list`:
 
 PORT  PID     WORKSPACE  RUN ID                                           CHARS  INPUT  FEATURE
 ----  ------  ---------  ------------------------------------------------  -----  -----  -------
-5173  20828   dal        2026-04-16-114907-simulated-demo                  10     no     simulated-demo
-5177  16352   dal        2026-04-16-122519-book-content-upload             16     no     book-content-upload
-5178  13252   dal        2026-04-17-024620-simulated-demo                  15     no     simulated-demo
+5173  20828   shop       2026-04-16-114907-simulated-demo                  10     no     simulated-demo
+5177  16352   shop       2026-04-16-122519-product-image-upload            16     no     product-image-upload
+5178  13252   shop       2026-04-17-024620-simulated-demo                  15     no     simulated-demo
 ```
 
 ## Full reference

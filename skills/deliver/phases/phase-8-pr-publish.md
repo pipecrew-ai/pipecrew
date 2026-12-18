@@ -106,7 +106,7 @@ Per repo (max 5 concurrent):
      --body-file <(cat {tmp_body_file}) \
      --base {target_branch}
    ```
-   `{target_branch}` from workspace config (`publish.target_branch`, defaults to `dev` if set, otherwise `main`). `{repo-short}` is the repo's short tag from `config.json` (e.g. `publisher`, `pms-fe`).
+   `{target_branch}` from workspace config (`publish.target_branch`, defaults to `dev` if set, otherwise `main`). `{repo-short}` is the repo's short tag from `config.json` (e.g. `order`, `web`).
 
 6. **Capture the PR URL** from `gh pr create` stdout. Record `(repo-name → pr-url, pr-number)` in scratchpad.
 
@@ -169,7 +169,7 @@ If any repo failed Step 8.3, list it under a separate `### Failed publishes` sub
   "publish_command": "/deliver --with-pr",
   "prs": [
     {
-      "repo": "publisher-service",
+      "repo": "order-service",
       "branch": "feature/bulk-upload",
       "pr_number": 142,
       "url": "https://github.com/.../pull/142",
@@ -312,7 +312,7 @@ Emit the final `run_end` event to `{run_dir}/checkpoints.jsonl`:
   "ts": "2026-04-15T17:42:10Z",
   "event": "run_end",
   "skill": "deliver",
-  "run_id": "2026-04-15-142744-book-upload",
+  "run_id": "2026-04-15-142744-product-image-upload",
   "status": "completed",
   "duration_ms": 10766000,
   "phase_8": {

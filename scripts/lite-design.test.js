@@ -23,7 +23,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 const CONFIG = {
   repos: {
-    'book-service': { path: '/repos/book-service', type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
+    'order-service': { path: '/repos/order-service', type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
     'web-app': { path: '/repos/web-app', type: 'react', role: 'frontend' },
     'mock-server': { path: '/repos/mock-server', type: 'node-mock', role: 'mock-server' },
     'auth-service': { path: '/repos/auth-service', type: 'spring-boot', role: 'api-service' },
@@ -33,43 +33,43 @@ const CONFIG = {
 // Mixed fixture: ui-only + contract-additive + question + escalate (issue #132 acceptance).
 const TRIAGE = {
   mode: 'feedback',
-  feature_slug: 'book-list-filters',
+  feature_slug: 'order-list-filters',
   items: [
-    { id: 'I-1', text: 'Publisher column', class: 'ui-only', repos: ['web-app'], fr_refs: ['FR-1'] },
-    { id: 'I-2', text: 'Filter by name', class: 'contract-additive', repos: ['book-service', 'web-app'], fr_refs: ['FR-2', 'EC-1'] },
-    { id: 'I-3', text: 'Why a drafts endpoint?', class: 'question', answer: 'Drafts live in authoring.', evidence: ['book-service/src/Books.java:42'] },
-    { id: 'I-4', text: 'Reviewers approve own books', class: 'escalate', escalate_reasons: ['new-role-or-auth'] },
+    { id: 'I-1', text: 'Customer column', class: 'ui-only', repos: ['web-app'], fr_refs: ['FR-1'] },
+    { id: 'I-2', text: 'Filter by name', class: 'contract-additive', repos: ['order-service', 'web-app'], fr_refs: ['FR-2', 'EC-1'] },
+    { id: 'I-3', text: 'Why a drafts endpoint?', class: 'question', answer: 'Drafts live in authoring.', evidence: ['order-service/src/Orders.java:42'] },
+    { id: 'I-4', text: 'Customers approve own refunds', class: 'escalate', escalate_reasons: ['new-role-or-auth'] },
   ],
-  delta: { contract: [{ repo_key: 'book-service', kind: 'additive', summary: 'GET /books ?name=' }], migrations: [], new_cross_service_events: [], infra: false, rollout_order: false },
-  repos_touched: ['book-service', 'web-app'],
+  delta: { contract: [{ repo_key: 'order-service', kind: 'additive', summary: 'GET /orders ?name=' }], migrations: [], new_cross_service_events: [], infra: false, rollout_order: false },
+  repos_touched: ['order-service', 'web-app'],
   open_decisions: [],
   escalation: { escalate_all: false, reasons: [] },
 };
 
 const SKELETON = {
-  feature_summary: 'Book list: publisher column + name filter',
+  feature_summary: 'Order list: customer column + name filter',
   tasks: [
-    { repo_key: 'book-service', repo_role: 'api-service', spec_policy: 'api-first', sub_tasks: [
+    { repo_key: 'order-service', repo_role: 'api-service', spec_policy: 'api-first', sub_tasks: [
       { id_hint: 'be-filter', title: 'Name filter in repository + controller', tier: 'M', fr_refs: ['FR-2', 'EC-1'], summary: 'optional name param, case-insensitive' },
       { id_hint: 'be-tests', title: 'Tests', tier: 'M', fr_refs: ['FR-2', 'EC-1'], summary: 'controller + repository' },
     ] },
     { repo_key: 'web-app', repo_role: 'frontend', spec_policy: 'n/a', sub_tasks: [
-      { id_hint: 'fe-col', title: 'Publisher column', tier: 'M', fr_refs: ['FR-1'], summary: 'books table', fe_refs: { component_ids: ['C-1'], route_ids: [], api_ids: [] } },
+      { id_hint: 'fe-col', title: 'Customer column', tier: 'M', fr_refs: ['FR-1'], summary: 'orders table', fe_refs: { component_ids: ['C-1'], route_ids: [], api_ids: [] } },
       { id_hint: 'fe-filter', title: 'Name filter input', tier: 'M', fr_refs: ['FR-2'], summary: 'debounced', fe_refs: { component_ids: ['C-2'], route_ids: [], api_ids: ['A-1'] } },
     ] },
   ],
 };
 
 const REQ_INDEX = {
-  requirements: [{ id: 'FR-1', summary: 'publisher column' }, { id: 'FR-2', summary: 'name filter' }],
+  requirements: [{ id: 'FR-1', summary: 'customer column' }, { id: 'FR-2', summary: 'name filter' }],
   edge_cases: [{ id: 'EC-1', summary: 'empty name = no filter', applies_to: ['FR-2'] }],
 };
 
 const REQ_MD = [
-  '# Feature: book list filters', '',
+  '# Feature: order list filters', '',
   '<!-- BEGIN FUNCTIONAL_REQUIREMENTS -->', '## Functional Requirements',
-  '- FR-1: The books table shows a publisher column. Acceptance: each row shows the publisher name.',
-  '- FR-2: Books can be filtered by name. Acceptance: typing "dune" lists only matching books.',
+  '- FR-1: The orders table shows a customer column. Acceptance: each row shows the customer name.',
+  '- FR-2: Orders can be filtered by customer name. Acceptance: typing "lee" lists only matching orders.',
   '<!-- END FUNCTIONAL_REQUIREMENTS -->', '',
   '<!-- BEGIN EDGE_CASES -->', '## Edge Cases',
   '- EC-1: An empty name applies no filter.',
@@ -84,8 +84,8 @@ function makeRun({ triage = TRIAGE, skeleton = SKELETON, index = REQ_INDEX, risk
   const w = (name, obj) => obj !== null && fs.writeFileSync(path.join(blocks, `${name}.json`), JSON.stringify(obj, null, 2));
   w('lite-triage', triage); w('task-skeleton', skeleton); w('requirements-index', index); w('risks', risks);
   w('frontend-architecture', fa || {
-    components: [{ id: 'C-1', name: 'BooksTable', path: 'src/books/BooksTable.tsx', change_kind: 'modify' }, { id: 'C-2', name: 'NameFilter', path: 'src/books/NameFilter.tsx', change_kind: 'add' }],
-    routes: [], api_integration: [{ id: 'A-1', service_function: 'listBooks', file: 'src/api/books.ts', endpoint: 'GET /books', request_type: 'ListBooksParams', response_type: 'BookPage' }],
+    components: [{ id: 'C-1', name: 'OrdersTable', path: 'src/orders/OrdersTable.tsx', change_kind: 'modify' }, { id: 'C-2', name: 'NameFilter', path: 'src/orders/NameFilter.tsx', change_kind: 'add' }],
+    routes: [], api_integration: [{ id: 'A-1', service_function: 'listOrders', file: 'src/api/orders.ts', endpoint: 'GET /orders', request_type: 'ListOrdersParams', response_type: 'OrderPage' }],
   });
   fs.writeFileSync(path.join(runDir, 'outputs', 'phase-1-requirements.md'), REQ_MD);
   const cfg = path.join(runDir, 'config.json');
@@ -109,7 +109,7 @@ test('validate: mixed fixture (ui-only + contract-additive + question + escalate
   const s = r.json;
   assert(s.ok && s.build_items === 2 && s.counts.question === 1 && s.counts.escalate === 1, JSON.stringify(s));
   assert(s.contract_changed === true && s.migration === false && s.all_escalated === false, JSON.stringify(s));
-  assert(s.repos_touched.join() === 'book-service,web-app' && s.escalated_items.join() === 'I-4', JSON.stringify(s));
+  assert(s.repos_touched.join() === 'order-service,web-app' && s.escalated_items.join() === 'I-4', JSON.stringify(s));
 });
 
 test('validate: structural errors are reported, exit 1', () => {
@@ -131,9 +131,9 @@ test('validate: structural errors are reported, exit 1', () => {
 test('escalation rule: breaking contract, non-additive migration, new event, infra, rollout order → violations', () => {
   const t = clone(TRIAGE);
   t.delta = {
-    contract: [{ repo_key: 'book-service', kind: 'breaking', summary: 'rename field title → name' }],
-    migrations: [{ repo_key: 'book-service', kind: 'backfill', summary: 'fill publisher_id' }],
-    new_cross_service_events: ['BookArchived'],
+    contract: [{ repo_key: 'order-service', kind: 'breaking', summary: 'rename field title → name' }],
+    migrations: [{ repo_key: 'order-service', kind: 'backfill', summary: 'fill customer_id' }],
+    new_cross_service_events: ['OrderArchived'],
     infra: true,
     rollout_order: true,
   };
@@ -146,8 +146,8 @@ test('escalation rule: breaking contract, non-additive migration, new event, inf
 
 test('escalation rule: more than 3 repos → too-many-repos', () => {
   const t = clone(TRIAGE);
-  t.items[1].repos = ['book-service', 'web-app', 'mock-server', 'auth-service'];
-  t.repos_touched = ['book-service', 'web-app', 'mock-server', 'auth-service'];
+  t.items[1].repos = ['order-service', 'web-app', 'mock-server', 'auth-service'];
+  t.repos_touched = ['order-service', 'web-app', 'mock-server', 'auth-service'];
   const s = clone(SKELETON);
   for (const k of ['mock-server', 'auth-service']) s.tasks.push({ repo_key: k, repo_role: 'api-service', spec_policy: 'n/a', sub_tasks: [{ id_hint: 'x', title: 'x', tier: 'M', fr_refs: ['FR-2'], summary: 'x' }] });
   const { runDir, cfg } = makeRun({ triage: t, skeleton: s });
@@ -180,7 +180,7 @@ test('validate: TASK_SKELETON must match the build repos, have no D tiers, and o
 test('validate: repo not in config and missing LITE_TRIAGE', () => {
   const t = clone(TRIAGE);
   t.items[0].repos = ['ghost-repo'];
-  t.repos_touched = ['book-service', 'ghost-repo', 'web-app'];
+  t.repos_touched = ['order-service', 'ghost-repo', 'web-app'];
   const { runDir, cfg } = makeRun({ triage: t });
   assert(run(['validate', '--run-dir', runDir, '--config', cfg]).json.errors.some(x => x.includes("'ghost-repo' is not in config.repos")));
   const { runDir: d2 } = makeRun({ triage: null });
@@ -193,15 +193,15 @@ test('validate: repo not in config and missing LITE_TRIAGE', () => {
 test('descriptors: one per repo, merged checklist, union fr/fe refs, stable ids; assembler writes the task files', () => {
   const { runDir, cfg } = makeRun();
   const wt = path.join(runDir, 'wt.json');
-  fs.writeFileSync(wt, JSON.stringify({ 'book-service': '/wt/book-service-book-list-filters', 'web-app': '/wt/web-app-book-list-filters' }));
+  fs.writeFileSync(wt, JSON.stringify({ 'order-service': '/wt/order-service-order-list-filters', 'web-app': '/wt/web-app-order-list-filters' }));
   const r = run(['descriptors', '--run-dir', runDir, '--config', cfg, '--worktrees', wt]);
   assert(r.code === 0, r.err);
   const ds = JSON.parse(fs.readFileSync(r.json.file, 'utf8'));
   assert(ds.length === 2, JSON.stringify(ds));
-  const be = ds.find(d => d.repo_key === 'book-service');
+  const be = ds.find(d => d.repo_key === 'order-service');
   const fe = ds.find(d => d.repo_key === 'web-app');
-  assert(be.fr_refs.join() === 'FR-2,EC-1' && be.spec_file === 'openapi/specs.yaml' && be.repo_type === 'spring-boot' && be.worktree_path.includes('book-service'), JSON.stringify(be));
-  assert(/^book-list-filters-[0-9a-f]{6}$/.test(be.task_id) && be.checklist_md.startsWith('1. **Name filter'), JSON.stringify(be));
+  assert(be.fr_refs.join() === 'FR-2,EC-1' && be.spec_file === 'openapi/specs.yaml' && be.repo_type === 'spring-boot' && be.worktree_path.includes('order-service'), JSON.stringify(be));
+  assert(/^order-list-filters-[0-9a-f]{6}$/.test(be.task_id) && be.checklist_md.startsWith('1. **Name filter'), JSON.stringify(be));
   assert(fe.fe_refs.component_ids.join() === 'C-1,C-2' && fe.fe_refs.api_ids.join() === 'A-1' && fe.fr_refs.join() === 'FR-1,FR-2', JSON.stringify(fe));
   const again = run(['descriptors', '--run-dir', runDir, '--config', cfg, '--worktrees', wt]);
   assert(again.json.tasks[0].task_id === r.json.tasks[0].task_id, 'ids are stable across reruns');
@@ -210,10 +210,10 @@ test('descriptors: one per repo, merged checklist, union fr/fe refs, stable ids;
   assert(a.status === 0, a.stderr);
   const list = run(['dispatch-list', '--run-dir', runDir]);
   assert(list.code === 0 && list.json.tasks.length === 2, list.err);
-  const beTask = list.json.tasks.find(t => t.repo === 'book-service');
+  const beTask = list.json.tasks.find(t => t.repo === 'order-service');
   assert(beTask && beTask.id === be.task_id && beTask.status === 'todo', JSON.stringify(list.json));
   const text = fs.readFileSync(beTask.file, 'utf8');
-  assert(text.includes('- **FR-2**: Books can be filtered by name.') && text.includes('/wt/book-service-book-list-filters/openapi/specs.yaml'), text);
+  assert(text.includes('- **FR-2**: Orders can be filtered by customer name.') && text.includes('/wt/order-service-order-list-filters/openapi/specs.yaml'), text);
 });
 
 test('descriptors: empty skeleton fails', () => {
@@ -231,7 +231,7 @@ test('dispatch-list: from frontmatter only; review tasks skipped; id/file mismat
   fs.writeFileSync(path.join(runDir, 'tasks', 'f-review-critical-x.md'), t('f-review-critical-x', '5.5', 'web-app'));
   const ok = run(['dispatch-list', '--run-dir', runDir]);
   assert(ok.code === 0 && ok.json.tasks.length === 1 && ok.json.tasks[0].repo === 'web-app', ok.err);
-  fs.writeFileSync(path.join(runDir, 'tasks', 'f-bbbbbb.md'), t('f-cccccc', '4.5', 'book-service'));
+  fs.writeFileSync(path.join(runDir, 'tasks', 'f-bbbbbb.md'), t('f-cccccc', '4.5', 'order-service'));
   const bad = run(['dispatch-list', '--run-dir', runDir]);
   assert(bad.code === 1 && /does not match the file name/.test(bad.err), bad.err);
 });
@@ -241,7 +241,7 @@ test('dispatch-list: from frontmatter only; review tasks skipped; id/file mismat
 test('items: bullets, numbered lines with continuations, or paragraphs → I-N', () => {
   const runDir = path.join(TMP, `run-${n++}`);
   const f = path.join(TMP, `fb-${n++}.md`);
-  fs.writeFileSync(f, 'UAT notes\n\n- Add publisher column\n- Filter by name,\n  case-insensitive\n2. Why a drafts endpoint?\n');
+  fs.writeFileSync(f, 'UAT notes\n\n- Add customer column\n- Filter by name,\n  case-insensitive\n2. Why a drafts endpoint?\n');
   const r = run(['items', '--run-dir', runDir, '--input', f]);
   assert(r.code === 0 && r.json.count === 3, r.err + r.out);
   assert(r.json.items[1].text === 'Filter by name, case-insensitive' && r.json.items[2].id === 'I-3', JSON.stringify(r.json.items));
@@ -258,31 +258,31 @@ const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8
 test('baseline: finds the run by branch, its worktrees, and the test-case lineage; seed copies + versions + opens the window', () => {
   const ws = path.join(TMP, `ws-${n++}`);
   const runsDir = path.join(ws, 'runs', 'deliver');
-  const base = path.join(runsDir, '2026-12-10-120000-book-list');
+  const base = path.join(runsDir, '2026-12-10-120000-order-list');
   fs.mkdirSync(path.join(base, 'outputs'), { recursive: true });
   fs.writeFileSync(path.join(base, 'outputs', 'phase-1-requirements.md'),
     REQ_MD + '\n<!-- BEGIN REQUIREMENTS_INDEX -->\n```json\n' + JSON.stringify(REQ_INDEX) + '\n```\n<!-- END REQUIREMENTS_INDEX -->\n');
   fs.mkdirSync(path.join(ws, 'testcases'), { recursive: true });
-  fs.writeFileSync(path.join(ws, 'testcases', 'book-list.md'), '---\nfeature: book-list\nrun_id: 2026-12-10-120000-book-list\n---\n\n### TC-book-list-01 — x\n- **Covers**: FR-1\n');
-  // a real repo with a worktree on feature/book-list
+  fs.writeFileSync(path.join(ws, 'testcases', 'order-list.md'), '---\nfeature: order-list\nrun_id: 2026-12-10-120000-order-list\n---\n\n### TC-order-list-01 — x\n- **Covers**: FR-1\n');
+  // a real repo with a worktree on feature/order-list
   const repo = path.join(TMP, `repo-${n++}`);
   fs.mkdirSync(repo);
   git(repo, 'init', '-q'); git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
   fs.writeFileSync(path.join(repo, 'a.txt'), 'a'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'init');
   const wt = path.join(TMP, `repo-wt-${n++}`);
-  assert(git(repo, 'worktree', 'add', '-q', wt, '-b', 'feature/book-list').status === 0, 'worktree add');
+  assert(git(repo, 'worktree', 'add', '-q', wt, '-b', 'feature/order-list').status === 0, 'worktree add');
   const cfg = path.join(ws, 'config.json');
   fs.writeFileSync(cfg, JSON.stringify({ repos: { 'web-app': { path: repo, type: 'react', role: 'frontend' } } }));
 
-  const b = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/book-list']);
+  const b = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/order-list']);
   assert(b.code === 0, b.err);
-  assert(b.json.run_id === '2026-12-10-120000-book-list' && b.json.feature_slug === 'book-list' && b.json.requirements_version === 1, JSON.stringify(b.json));
+  assert(b.json.run_id === '2026-12-10-120000-order-list' && b.json.feature_slug === 'order-list' && b.json.requirements_version === 1, JSON.stringify(b.json));
   assert(b.json.worktrees['web-app'] && fs.realpathSync(b.json.worktrees['web-app']) === fs.realpathSync(wt), JSON.stringify(b.json.worktrees));
   assert(b.json.cases_lineage_ok === true, 'cases authored by the baseline run');
   assert(run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/nope']).code === 1, 'unknown branch fails');
-  assert(run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-10-120000-book-list']).json.branch === 'feature/book-list');
+  assert(run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-10-120000-order-list']).json.branch === 'feature/order-list');
 
-  const lite = path.join(runsDir, '2026-12-18-100000-book-list-feedback');
+  const lite = path.join(runsDir, '2026-12-18-100000-order-list-feedback');
   const s = run(['seed', '--run-dir', lite, '--from', base]);
   assert(s.code === 0 && s.json.version === 1 && s.json.edit_window_open, s.err);
   const seeded = fs.readFileSync(path.join(lite, 'outputs', 'phase-1-requirements.md'), 'utf8');
@@ -291,10 +291,10 @@ test('baseline: finds the run by branch, its worktrees, and the test-case lineag
   assert(fs.existsSync(path.join(lite, 'outputs', 'blocks', 'requirements-index.json')), 'index split');
   assert(!/requirements_version/.test(fs.readFileSync(path.join(base, 'outputs', 'phase-1-requirements.md'), 'utf8')), 'baseline untouched');
   const lin = JSON.parse(fs.readFileSync(path.join(lite, 'outputs', 'lineage.json'), 'utf8'));
-  assert(lin.baseline_run_id === '2026-12-10-120000-book-list' && lin.lineage.join() === '2026-12-10-120000-book-list', JSON.stringify(lin));
+  assert(lin.baseline_run_id === '2026-12-10-120000-order-list' && lin.lineage.join() === '2026-12-10-120000-order-list', JSON.stringify(lin));
   // a second feedback round on the lite run keeps the original feature slug and lineage
-  const b2 = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-18-100000-book-list-feedback']);
-  assert(b2.json.feature_slug === 'book-list' && b2.json.cases_lineage_ok === true && b2.json.lineage.length === 2, JSON.stringify(b2.json));
+  const b2 = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-18-100000-order-list-feedback']);
+  assert(b2.json.feature_slug === 'order-list' && b2.json.cases_lineage_ok === true && b2.json.lineage.length === 2, JSON.stringify(b2.json));
   git(repo, 'worktree', 'remove', '--force', wt);
 });
 
@@ -305,18 +305,18 @@ test('cases: re-run cases covering built or changed FR/EC, update cases covering
   const f = path.join(runDir, 'cases.md');
   fs.writeFileSync(f, [
     '---', 'run_id: x', '---', '# Test cases', '',
-    '### TC-book-list-01 — publisher column', '- **Covers**: FR-1', '- **Surface**: ui', '',
-    '### TC-book-list-02 — filter', '- **Covers**: FR-2, EC-1', '',
-    '### TC-book-list-03 — archived', '- **Covers**: EC-2', '',
-    '### TC-book-list-04 — unrelated', '- **Covers**: FR-9', '',
-    '## Retired', '', '### TC-book-list-00 — old', '- **Covers**: FR-2', '',
+    '### TC-order-list-01 — customer column', '- **Covers**: FR-1', '- **Surface**: ui', '',
+    '### TC-order-list-02 — filter', '- **Covers**: FR-2, EC-1', '',
+    '### TC-order-list-03 — archived', '- **Covers**: EC-2', '',
+    '### TC-order-list-04 — unrelated', '- **Covers**: FR-9', '',
+    '## Retired', '', '### TC-order-list-00 — old', '- **Covers**: FR-2', '',
   ].join('\n'));
   const r = run(['cases', '--run-dir', runDir, '--cases-file', f]);
   assert(r.code === 0, r.err);
   // TRIAGE build items: FR-1, FR-2, EC-1
   assert(r.json.total_cases === 4, JSON.stringify(r.json));
-  assert(r.json.rerun.join() === 'TC-book-list-01,TC-book-list-02,TC-book-list-03', JSON.stringify(r.json));
-  assert(r.json.update.join() === 'TC-book-list-02,TC-book-list-03', JSON.stringify(r.json));
+  assert(r.json.rerun.join() === 'TC-order-list-01,TC-order-list-02,TC-order-list-03', JSON.stringify(r.json));
+  assert(r.json.update.join() === 'TC-order-list-02,TC-order-list-03', JSON.stringify(r.json));
   assert(r.json.uncovered_added.join() === 'FR-3', JSON.stringify(r.json));
 });
 

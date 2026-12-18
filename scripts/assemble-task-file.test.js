@@ -46,27 +46,27 @@ function run(runDir, descriptorPath, extra = []) {
 }
 
 const REQ_MD = [
-  '# Feature: Contracts',
+  '# Feature: Delivery Options',
   '<!-- BEGIN FUNCTIONAL_REQUIREMENTS -->',
   '## Functional Requirements',
-  '- FR-1: Publisher can choose a contract type when requesting.',
-  '- FR-2: The contract type is persisted on the Book entity.',
-  '- FR-7: Bulk update of contract types across a catalog.',
+  '- FR-1: Customer can choose a delivery option when ordering.',
+  '- FR-2: The delivery option is persisted on the Order entity.',
+  '- FR-7: Bulk update of delivery options across many orders.',
   '<!-- END FUNCTIONAL_REQUIREMENTS -->',
   '<!-- BEGIN EDGE_CASES -->',
   '## Edge Cases',
-  '- EC-1: Reject unknown contract type with HTTP 400.',
+  '- EC-1: Reject unknown delivery option with HTTP 400.',
   '<!-- END EDGE_CASES -->',
   '<!-- BEGIN OUT_OF_SCOPE -->',
   '## Out of Scope',
-  '- Bulk delete of contracts.',
+  '- Bulk delete of delivery options.',
   '<!-- END OUT_OF_SCOPE -->',
 ].join('\n');
 
 const REQ_INDEX = {
   requirements: [
-    { id: 'FR-1', summary: 'choose contract type' },
-    { id: 'FR-2', summary: 'persist on Book' },
+    { id: 'FR-1', summary: 'choose delivery option' },
+    { id: 'FR-2', summary: 'persist on Order' },
     { id: 'FR-7', summary: 'bulk update' },
   ],
   edge_cases: [{ id: 'EC-1', summary: 'reject unknown', applies_to: ['FR-1'] }],
@@ -75,7 +75,7 @@ const REQ_INDEX = {
 const RISKS = {
   risks: [],
   deferred_items: [
-    { id: 'DEF-1', tag: 'v2', summary: 'Bulk endpoint', rationale: 'low v1 usage', owning_repo: 'publisher-service' },
+    { id: 'DEF-1', tag: 'v2', summary: 'Bulk endpoint', rationale: 'low v1 usage', owning_repo: 'order-service' },
     { id: 'DEF-2', tag: 'out-of-scope', summary: 'Cross-repo audit log', rationale: 'later', owning_repo: null },
   ],
 };
@@ -87,15 +87,15 @@ test('backend api-first task: FR bodies pasted, contract reference built, writte
     {
       'requirements-index': REQ_INDEX,
       risks: RISKS,
-      'api-design': { services: [{ name: 'publisher-service', endpoints: [{ method: 'POST', path: '/contracts', summary: 'create', change_kind: 'added' }] }] },
-      'data-model': { entities: [{ name: 'Contract', service: 'publisher-service', change_kind: 'added' }], database_changes: [] },
+      'api-design': { services: [{ name: 'order-service', endpoints: [{ method: 'POST', path: '/delivery-options', summary: 'create', change_kind: 'added' }] }] },
+      'data-model': { entities: [{ name: 'DeliveryOption', service: 'order-service', change_kind: 'added' }], database_changes: [] },
     },
     REQ_MD,
   );
   const d = writeDescriptor(runDir, {
-    task_id: 'contracts-aaa111',
-    feature_slug: 'contracts',
-    repo_key: 'publisher-service',
+    task_id: 'delivery-options-aaa111',
+    feature_slug: 'delivery-options',
+    repo_key: 'order-service',
     repo_role: 'api-service',
     repo_type: 'spring-boot',
     tier: 'M',
@@ -103,18 +103,18 @@ test('backend api-first task: FR bodies pasted, contract reference built, writte
     fr_refs: ['FR-1', 'FR-2'],
     spec_policy: 'api-first',
     spec_file: 'openapi/spec.yaml',
-    worktree_path: '/wt/publisher-service-contracts',
-    checklist_md: '1. ContractType enum\n2. DTOs',
+    worktree_path: '/wt/order-service-delivery-options',
+    checklist_md: '1. DeliveryOptionType enum\n2. DTOs',
     anti_pattern_bullets: [],
   });
   const r = run(runDir, d);
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
-  const file = fs.readFileSync(path.join(runDir, 'tasks', 'contracts-aaa111.md'), 'utf8');
-  assert(file.includes('Publisher can choose a contract type'), 'FR-1 body not pasted');
-  assert(file.includes('The contract type is persisted'), 'FR-2 body not pasted');
+  const file = fs.readFileSync(path.join(runDir, 'tasks', 'delivery-options-aaa111.md'), 'utf8');
+  assert(file.includes('Customer can choose a delivery option'), 'FR-1 body not pasted');
+  assert(file.includes('The delivery option is persisted'), 'FR-2 body not pasted');
   assert(file.includes('**Spec policy**: `api-first`'), 'api-first header missing');
   assert(file.includes('openapi/spec.yaml'), 'spec path missing');
-  assert(file.includes('POST /contracts'), 'endpoint missing');
+  assert(file.includes('POST /delivery-options'), 'endpoint missing');
   assert(!file.includes('## Report format'), 'report format should NOT be pasted — it lives in implementer-common.md § Final report delivery');
   // Out of scope: DEF-1 (owned) + DEF-2 (null/cross-repo) both present.
   assert(file.includes('Bulk endpoint'), 'owned deferred item missing');
@@ -126,17 +126,17 @@ test('backend api-first task: FR bodies pasted, contract reference built, writte
 test('frontend task filters components/routes/api by fe_refs ids', () => {
   const FA = {
     components: [
-      { id: 'c-page', name: 'ContractsPage', path: 'src/pages/ContractsPage.tsx', kind: 'page', change_kind: 'added', purpose: 'host', children: ['ContractList'] },
-      { id: 'c-list', name: 'ContractList', path: 'src/features/contracts/ContractList.tsx', kind: 'component', change_kind: 'added', purpose: 'list', children: [] },
-      { id: 'c-dialog', name: 'ContractDialog', path: 'src/features/contracts/ContractDialog.tsx', kind: 'component', change_kind: 'added', purpose: 'detail', children: [] },
+      { id: 'c-page', name: 'DeliveryOptionsPage', path: 'src/pages/DeliveryOptionsPage.tsx', kind: 'page', change_kind: 'added', purpose: 'host', children: ['DeliveryOptionList'] },
+      { id: 'c-list', name: 'DeliveryOptionList', path: 'src/features/delivery-options/DeliveryOptionList.tsx', kind: 'component', change_kind: 'added', purpose: 'list', children: [] },
+      { id: 'c-dialog', name: 'DeliveryOptionDialog', path: 'src/features/delivery-options/DeliveryOptionDialog.tsx', kind: 'component', change_kind: 'added', purpose: 'detail', children: [] },
     ],
-    routes: [{ id: 'r-contracts', path: '/contracts', change_kind: 'added', page_component: 'ContractsPage', guard: 'publisher' }],
-    api_integration: [{ id: 'a-list', service_function: 'listContracts', file: 'src/api/contracts.ts', endpoint: 'GET /contracts', request_type: 'void', response_type: 'Contract[]' }],
+    routes: [{ id: 'r-delivery-options', path: '/delivery-options', change_kind: 'added', page_component: 'DeliveryOptionsPage', guard: 'customer' }],
+    api_integration: [{ id: 'a-list', service_function: 'listDeliveryOptions', file: 'src/api/delivery-options.ts', endpoint: 'GET /delivery-options', request_type: 'void', response_type: 'DeliveryOption[]' }],
   };
   const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: RISKS, 'frontend-architecture': FA }, REQ_MD);
   const d = writeDescriptor(runDir, {
-    task_id: 'contracts-fe001',
-    feature_slug: 'contracts',
+    task_id: 'delivery-options-fe001',
+    feature_slug: 'delivery-options',
     repo_key: 'frontend',
     repo_role: 'frontend',
     repo_type: 'react',
@@ -145,18 +145,18 @@ test('frontend task filters components/routes/api by fe_refs ids', () => {
     fr_refs: ['FR-1'],
     spec_policy: 'n/a',
     worktree_path: null,
-    fe_refs: { component_ids: ['c-page', 'c-list'], route_ids: ['r-contracts'], api_ids: ['a-list'] },
+    fe_refs: { component_ids: ['c-page', 'c-list'], route_ids: ['r-delivery-options'], api_ids: ['a-list'] },
     checklist_md: '1. page\n2. list',
     anti_pattern_bullets: [],
   });
   const r = run(runDir, d);
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
-  const file = fs.readFileSync(path.join(runDir, 'tasks', 'contracts-fe001.md'), 'utf8');
-  assert(file.includes('ContractsPage'), 'selected component missing');
-  assert(file.includes('ContractList'), 'selected component missing');
-  assert(!file.includes('ContractDialog'), 'unselected component leaked in');
-  assert(file.includes('/contracts'), 'route missing');
-  assert(file.includes('listContracts'), 'api integration missing');
+  const file = fs.readFileSync(path.join(runDir, 'tasks', 'delivery-options-fe001.md'), 'utf8');
+  assert(file.includes('DeliveryOptionsPage'), 'selected component missing');
+  assert(file.includes('DeliveryOptionList'), 'selected component missing');
+  assert(!file.includes('DeliveryOptionDialog'), 'unselected component leaked in');
+  assert(file.includes('/delivery-options'), 'route missing');
+  assert(file.includes('listDeliveryOptions'), 'api integration missing');
   assert(!file.includes('## Contract Reference'), 'frontend should omit Contract Reference');
   assert(file.includes('TBD — Phase 5 will create a worktree'), 'worktree TBD line missing');
 });
@@ -166,7 +166,7 @@ test('frontend task filters components/routes/api by fe_refs ids', () => {
 test('exit 3 when an fr_ref is absent from requirements-index.json', () => {
   const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: RISKS }, REQ_MD);
   const d = writeDescriptor(runDir, {
-    task_id: 'x-bad', feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service',
+    task_id: 'x-bad', feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service',
     repo_type: 'spring-boot', tier: 'M', title: 'T', fr_refs: ['FR-99'], spec_policy: 'api-first',
     worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [],
   });
@@ -187,10 +187,10 @@ test('exit 4 when an fe_ref names an unknown id', () => {
 });
 
 test('exit 5 when FR body cannot be found in phase-1-requirements.md', () => {
-  const reqMdNoBody = REQ_MD.replace('- FR-1: Publisher can choose a contract type when requesting.', '');
+  const reqMdNoBody = REQ_MD.replace('- FR-1: Customer can choose a delivery option when ordering.', '');
   const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: RISKS }, reqMdNoBody);
   const d = writeDescriptor(runDir, {
-    task_id: 'x-nobody', feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service',
+    task_id: 'x-nobody', feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service',
     repo_type: 'spring-boot', tier: 'M', title: 'T', fr_refs: ['FR-1'], spec_policy: 'api-first',
     worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [],
   });
@@ -203,7 +203,7 @@ test('exit 5 when FR body cannot be found in phase-1-requirements.md', () => {
 test('anti-patterns section omitted when fewer than 3 bullets survive', () => {
   const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: RISKS, 'api-design': { services: [] } }, REQ_MD);
   const d = writeDescriptor(runDir, {
-    task_id: 'x-ap', feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service',
+    task_id: 'x-ap', feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service',
     repo_type: 'spring-boot', tier: 'M', title: 'T', fr_refs: ['FR-1'], spec_policy: 'api-first',
     worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: ['only one'],
   });
@@ -234,8 +234,8 @@ test('old-schema frontend-architecture (no ids) assembles with pre-filtered arra
 test('array descriptor writes multiple files; stdout lists all', () => {
   const runDir = makeRun({ 'requirements-index': REQ_INDEX, risks: RISKS, 'api-design': { services: [] } }, REQ_MD);
   const d = writeDescriptor(runDir, [
-    { task_id: 't1', feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service', repo_type: 'spring-boot', tier: 'M', title: 'A', fr_refs: ['FR-1'], spec_policy: 'api-first', worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [] },
-    { task_id: 't2', feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service', repo_type: 'spring-boot', tier: 'M', title: 'B', fr_refs: ['FR-2'], spec_policy: 'api-first', worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [] },
+    { task_id: 't1', feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service', repo_type: 'spring-boot', tier: 'M', title: 'A', fr_refs: ['FR-1'], spec_policy: 'api-first', worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [] },
+    { task_id: 't2', feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service', repo_type: 'spring-boot', tier: 'M', title: 'B', fr_refs: ['FR-2'], spec_policy: 'api-first', worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [] },
   ]);
   const r = run(runDir, d);
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
@@ -250,27 +250,27 @@ test('array descriptor writes multiple files; stdout lists all', () => {
 const SLICE_RISKS = {
   risks: [],
   deferred_items: [
-    { id: 'DEF-1', tag: 'v2', summary: 'Bulk endpoint', rationale: 'low v1 usage', owning_repo: 'publisher-service' },
+    { id: 'DEF-1', tag: 'v2', summary: 'Bulk endpoint', rationale: 'low v1 usage', owning_repo: 'order-service' },
     { id: 'DEF-2', tag: 'out-of-scope', summary: 'Cross-repo audit log', rationale: 'later', owning_repo: null },
-    { id: 'DEF-3', tag: 'follow-up', summary: 'Legacy-cited item', rationale: 'old form', owning_repo: 'publisher-service' },
+    { id: 'DEF-3', tag: 'follow-up', summary: 'Legacy-cited item', rationale: 'old form', owning_repo: 'order-service' },
     { id: 'DEF-4', tag: 'v2', summary: 'Frontend-delivered item', rationale: 'fe', owning_repo: null },
   ],
 };
 const SLICE_SKELETON = {
   feature_summary: 'x',
   tasks: [
-    { repo_key: 'publisher-service', sub_tasks: [
+    { repo_key: 'order-service', sub_tasks: [
       { id_hint: 'be-a', title: 'A', tier: 'M', fr_refs: ['FR-1'] },
       { id_hint: 'be-bulk', title: 'Bulk', tier: 'D', fr_refs: ['FR-7'], deferral_reason: 'RISKS DEF-1 — low v1 usage' },
       { id_hint: 'be-legacy', title: 'Legacy', tier: 'D', fr_refs: ['FR-7'], deferral_reason: 'RISKS §3 — old form' },
     ] },
-    { repo_key: 'publisher-frontend', sub_tasks: [
+    { repo_key: 'storefront', sub_tasks: [
       { id_hint: 'fe-x', title: 'X', tier: 'D', fr_refs: ['FR-1'], deferral_reason: 'RISKS DEF-4 — fe' },
     ] },
   ],
 };
 const sliceDescriptor = (extra = {}) => ({
-  task_id: `slice-${counter++}`, feature_slug: 'x', repo_key: 'publisher-service', repo_role: 'api-service',
+  task_id: `slice-${counter++}`, feature_slug: 'x', repo_key: 'order-service', repo_role: 'api-service',
   repo_type: 'spring-boot', tier: 'D', title: 'Bulk', fr_refs: ['FR-7'], spec_policy: 'n/a',
   worktree_path: '/wt/x', checklist_md: '1', anti_pattern_bullets: [], ...extra,
 });
@@ -289,7 +289,7 @@ test('slice all: D-cited deferred items dropped (incl. other-repo D), uncited + 
   assert(!oos.includes('Frontend-delivered item'), 'DEF-4 (cited by another repo D) must be dropped (EC-3)');
   assert(oos.includes('Cross-repo audit log'), 'DEF-2 (uncited) must stay (EC-4)');
   assert(oos.includes('Legacy-cited item'), 'DEF-3 (legacy deferral_reason, no DEF id) must stay (EC-2)');
-  assert(oos.includes('Bulk delete of contracts'), 'phase-1 OUT_OF_SCOPE prose must stay');
+  assert(oos.includes('Bulk delete of delivery options'), 'phase-1 OUT_OF_SCOPE prose must stay');
 });
 
 test('slice minimum-only and omitted: legacy behaviour, all owned deferred items listed', () => {

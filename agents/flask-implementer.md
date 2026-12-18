@@ -54,11 +54,11 @@ Implement the repository (if separated) and the service layer. Business logic, s
 Register new routes on the appropriate blueprint:
 
 ```python
-@bp.route("/books/<uuid:book_id>/content", methods=["POST"])
-def upload_content(book_id):
-    body = ContentRequestSchema().load(request.get_json())
-    result = content_service.upload(book_id, body)
-    return ContentResponseSchema().dump(result), 201
+@bp.route("/products/<uuid:product_id>/images", methods=["POST"])
+def upload_image(product_id):
+    body = ImageRequestSchema().load(request.get_json())
+    result = image_service.upload(product_id, body)
+    return ImageResponseSchema().dump(result), 201
 ```
 
 Match the repo's existing style for URL converters, status codes, and error handling. If the repo uses `flask-smorest` or `flask-restx`, use that instead of raw `@bp.route`.

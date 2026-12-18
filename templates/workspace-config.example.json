@@ -1,54 +1,54 @@
 {
   "workspace": {
-    "name": "Digital Arabic Library",
-    "slug": "dal",
+    "name": "Online Shop",
+    "slug": "shop",
     "primary_language": "en"
   },
 
   "repos": {
-    "publisher-service": {
-      "path": "C:/ABVI/abvi-publisher-service",
+    "order-service": {
+      "path": "C:/work/shop/order-service",
       "type": "spring-boot",
       "role": "api-service",
       "spec_file": "openapi/specs.yaml",
-      "description": "Publisher-facing REST API — book catalog, contracts, uploads"
+      "description": "Customer-facing REST API — orders, delivery options, payments"
     },
-    "backoffice-service": {
-      "path": "C:/ABVI/abvi-backoffice-service",
+    "admin-service": {
+      "path": "C:/work/shop/admin-service",
       "type": "spring-boot",
       "role": "api-service",
       "spec_file": "openapi/specs.yaml",
-      "description": "Internal backoffice — review assignments, reports"
+      "description": "Internal admin API — product catalog, returns, reports"
     },
     "user-management": {
-      "path": "C:/ABVI/abvi-user-management",
+      "path": "C:/work/shop/user-management",
       "type": "spring-boot",
       "role": "api-service",
       "spec_file": "openapi/specs.yaml",
       "description": "Auth, user profiles, roles"
     },
     "frontend": {
-      "path": "C:/ABVI/abvi-pms-frontend",
+      "path": "C:/work/shop/storefront",
       "type": "react",
       "role": "frontend",
-      "description": "Publisher Management System — React + TypeScript SPA",
+      "description": "Storefront — React + TypeScript SPA",
       "spec_copies": {
-        "publisher-service": "src/api/publisher-api-specs.yaml",
-        "backoffice-service": "src/api/backoffice-api-specs.yaml"
+        "order-service": "src/api/order-api-specs.yaml",
+        "admin-service": "src/api/admin-api-specs.yaml"
       }
     },
     "mock-server": {
-      "path": "C:/ABVI/abvi-backends-mock",
+      "path": "C:/work/shop/backends-mock",
       "type": "node-mock",
       "role": "mock-server",
       "description": "Express mock server mirroring real backend APIs",
       "spec_copies": {
-        "publisher-service": "publisher-service/specs.yaml",
-        "backoffice-service": "backoffice-service/specs.yaml"
+        "order-service": "order-service/specs.yaml",
+        "admin-service": "admin-service/specs.yaml"
       }
     },
     "infra": {
-      "path": "C:/ABVI/abvi-ops-platform",
+      "path": "C:/work/shop/ops-platform",
       "type": "cdk",
       "role": "infrastructure",
       "description": "AWS CDK stacks — SQS, S3, Fargate"
@@ -56,15 +56,15 @@
   },
 
   "services": {
-    "publisher": {
-      "repo": "publisher-service",
+    "order": {
+      "repo": "order-service",
       "spec_file": "openapi/specs.yaml",
-      "description": "Publisher management — book catalog, contracts, uploads"
+      "description": "Order management — orders, delivery options, payments"
     },
-    "backoffice": {
-      "repo": "backoffice-service",
+    "admin": {
+      "repo": "admin-service",
       "spec_file": "openapi/specs.yaml",
-      "description": "Internal management — review assignments, reports"
+      "description": "Internal management — product catalog, returns, reports"
     },
     "user-management": {
       "repo": "user-management",
@@ -74,12 +74,12 @@
   },
 
   "domain": {
-    "name": "Digital Arabic Library",
-    "primary_entities": ["Book", "Publisher", "Contract", "Reviewer", "Review"],
-    "user_roles": ["Publisher", "ALC Manager", "Reviewer"],
+    "name": "Online Shop",
+    "primary_entities": ["Product", "Customer", "Order", "DeliveryOption", "Return"],
+    "user_roles": ["Customer", "Store Admin", "Support Agent"],
     "auth_type": "jwt",
     "i18n_languages": ["en", "ar"],
     "rtl_support": true,
-    "domain_notes": "Arabic-language book publishing and review platform. Publishers submit books; ALC managers assign reviewers; reviewers submit evaluations."
+    "domain_notes": "Online shop with a second, right-to-left storefront language. Customers browse products and place orders; store admins manage the catalog and ship orders; support agents handle returns."
   }
 }

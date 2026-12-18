@@ -54,7 +54,7 @@ For each `outputs/repo-profiles/*.json`:
 
 After consuming profiles individually, do the cross-repo passes:
 
-1. **Entity ownership map**: which service owns which entity? Look at `entities[].owning_module` across all profiles. Cross-reference with the inbound/outbound HTTP integrations (a service that calls `/books/{id}` on publisher-service is a consumer, not an owner).
+1. **Entity ownership map**: which service owns which entity? Look at `entities[].owning_module` across all profiles. Cross-reference with the inbound/outbound HTTP integrations (a service that calls `/products/{id}` on order-service is a consumer, not an owner).
 2. **Integration topology**: build the graph from `integrations.outbound_*` of every profile. The architecture diagram renders this graph.
 3. **Established patterns**: a pattern in `key_conventions` of ≥2 repos of the same stack is a workspace pattern. Bullet-list them under Establishing Patterns (you do NOT need to enumerate every pattern — pick the load-bearing ones: auth, persistence, error handling, test harness, naming).
 4. **Known constraints**: divergences (different auth styles in two services of the same stack), incomplete coverage (one repo has no test harness), workspace-wide inconsistencies.

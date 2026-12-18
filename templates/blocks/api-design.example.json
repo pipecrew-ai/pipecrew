@@ -2,23 +2,31 @@
   "_comment": "Canonical example for the API_DESIGN block emitted by the solution-architect inside outputs/phase-2-architecture.md. Per-service entries with endpoints (api-first / code-first) or handlers (no-api). The JSON is the structured INDEX — full request/response schemas for code-first endpoints and full event-handler details for no-api workers live in the prose under each service section. Field reference and consumer list live in block-schemas.md. Producers must match this structure; consumers extract via scripts/extract-block.js. Strip the _comment field from real output.",
   "services": [
     {
-      "name": "publisher-service",
+      "name": "catalog-service",
       "spec_policy": "api-first",
       "endpoints": [
         {
           "method": "POST",
-          "path": "/v1/publishers/{id}/books",
+          "path": "/v1/products/{productId}/images",
           "change_kind": "added",
-          "summary": "Upload a book file",
-          "fr_ids": ["FR-1"],
-          "ec_ids": ["EC-1"]
+          "summary": "Upload a product image",
+          "fr_ids": ["FR-1", "FR-2"],
+          "ec_ids": ["EC-1", "EC-2"]
+        },
+        {
+          "method": "POST",
+          "path": "/v1/products/{productId}/images/bulk",
+          "change_kind": "added",
+          "summary": "Upload up to 50 product images in one request",
+          "fr_ids": ["FR-3"],
+          "ec_ids": ["EC-3"]
         },
         {
           "method": "GET",
-          "path": "/v1/publishers/{id}/books/{bookId}",
+          "path": "/v1/products/{productId}",
           "change_kind": "modified",
-          "summary": "Add `uploadStatus` field to response",
-          "fr_ids": ["FR-2"],
+          "summary": "Add `images` field to response",
+          "fr_ids": ["FR-1"],
           "ec_ids": []
         }
       ]
@@ -28,24 +36,24 @@
       "spec_policy": "code-first",
       "endpoints": [
         {
-          "method": "POST",
-          "path": "/v1/orders",
-          "change_kind": "added",
-          "summary": "Create order with optional contractId — full inline contract in prose below",
-          "fr_ids": ["FR-3"],
-          "ec_ids": ["EC-2"]
+          "method": "GET",
+          "path": "/v1/orders/{orderId}",
+          "change_kind": "modified",
+          "summary": "Add `thumbnailUrl` to each order line — full inline contract in prose below",
+          "fr_ids": ["FR-5"],
+          "ec_ids": []
         }
       ]
     },
     {
-      "name": "order-events-worker",
+      "name": "image-worker",
       "spec_policy": "no-api",
       "handlers": [
         {
-          "name": "OrderCreatedHandler",
-          "trigger_source": "sqs:order-events",
-          "event_schema_ref": "shared-events/OrderCreated.avsc",
-          "fr_ids": ["FR-5"],
+          "name": "ProductImageUploadedHandler",
+          "trigger_source": "sqs:product-image-events",
+          "event_schema_ref": "shared-events/ProductImageUploaded.avsc",
+          "fr_ids": ["FR-4"],
           "ec_ids": []
         }
       ]
@@ -54,8 +62,8 @@
   "cross_service_calls": [
     {
       "from": "order-service",
-      "to": "publisher-service",
-      "purpose": "validate publisher exists before creating order"
+      "to": "catalog-service",
+      "purpose": "look up the product thumbnail when an order line is created"
     }
   ]
 }

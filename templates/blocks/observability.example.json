@@ -2,20 +2,20 @@
   "_comment": "Canonical example for the OBSERVABILITY block emitted inside `<!-- BEGIN OBSERVABILITY --> ... <!-- END OBSERVABILITY -->` under the `## Observability` section of `{workspace_root}/{slug}/context/platform.md`. Producer: `scripts/extract-observability.js` during `/discover` Phase B (script extracts what it can from CDK / Terraform / k8s manifests / docker-compose; the LLM curates with the user to fill trace headers, dashboards, and runbook pointers). Consumers: `{slug}-troubleshooter` agent (selects a row by `service` + `env`, formats `query` with `since` / `filter` flags, runs via Bash), `scripts/validate-observability.js` (asserts required fields), and any future site-view renderer. Field reference and the full consumer list live in `block-schemas.md`. Producers must match this structure; consumers extract via `scripts/extract-block.js`. The `_comment` field is illustrative only — strip it from real output.",
   "log_destinations": [
     {
-      "service": "publisher-api",
+      "service": "order-service",
       "env": "prod",
       "type": "cloudwatch",
-      "log_group": "/aws/ecs/publisher-prod",
+      "log_group": "/aws/ecs/order-service-prod",
       "query": "aws logs tail {log_group} --since {since} --filter-pattern '{filter}'",
-      "source": "infra/cdk/lib/publisher-stack.ts:142"
+      "source": "infra/cdk/lib/order-stack.ts:142"
     },
     {
-      "service": "publisher-api",
+      "service": "order-service",
       "env": "dev",
       "type": "cloudwatch",
-      "log_group": "/aws/ecs/publisher-dev",
+      "log_group": "/aws/ecs/order-service-dev",
       "query": "aws logs tail {log_group} --since {since} --filter-pattern '{filter}'",
-      "source": "infra/cdk/lib/publisher-stack.ts:142"
+      "source": "infra/cdk/lib/order-stack.ts:142"
     },
     {
       "service": "notification-worker",
@@ -35,10 +35,10 @@
       "source": "infra/k8s/bulk-uploader/deployment.yaml:8"
     },
     {
-      "service": "publisher-api",
+      "service": "order-service",
       "env": "local",
       "type": "docker",
-      "container": "publisher-api",
+      "container": "order-service",
       "query": "docker logs {container} --since {since}",
       "source": "docker-compose.yml:14"
     },
@@ -53,10 +53,10 @@
   ],
   "trace": {
     "correlation_header": "X-Request-Id",
-    "propagated_through": ["api-gateway", "publisher-api", "notification-worker", "web-frontend"]
+    "propagated_through": ["api-gateway", "order-service", "notification-worker", "web-frontend"]
   },
   "dashboards": [
-    { "name": "Publisher SLOs", "url": "https://app.datadoghq.com/dashboard/publisher-slos", "scope": "publisher-api" },
+    { "name": "Order SLOs", "url": "https://app.datadoghq.com/dashboard/order-slos", "scope": "order-service" },
     { "name": "Worker Throughput", "url": "https://app.datadoghq.com/dashboard/worker-throughput", "scope": "notification-worker" }
   ],
   "runbooks": {

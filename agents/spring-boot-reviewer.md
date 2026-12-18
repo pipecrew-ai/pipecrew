@@ -63,7 +63,7 @@ Consult `{plugin_dir}/anti-patterns/spring-boot.md` for the canonical concern li
 
 ### 5f. Security
 
-- **Ownership enforcement** — endpoints returning or mutating user/publisher/account resources must verify the caller owns the resource. A controller calling `repository.findById` without an ownership check = **Critical**.
+- **Ownership enforcement** — endpoints returning or mutating user/customer/account resources must verify the caller owns the resource. A controller calling `repository.findById` without an ownership check = **Critical**.
 - **Role enforcement** — every endpoint the spec marks as role-gated must check the role (typically `@PreAuthorize`, `SecurityContextHolder`, or the repo's auth helper). Missing role check when the spec requires it = **Critical**.
 - **Input validation** — size limits, format constraints, and enum values must be enforced before data hits the database or S3. Missing validation on a size limit for any upload flow = **Critical**.
 

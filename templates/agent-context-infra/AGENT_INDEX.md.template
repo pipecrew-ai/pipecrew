@@ -73,7 +73,7 @@ agent-context/
 <!--
 AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
-- {{REPO_NAME}}: short repo name (e.g., "abvi-infra").
+- {{REPO_NAME}}: short repo name (e.g., "shop-infra").
 - {{TOPIC_FILE_MAPPING}}: a markdown table mapping common topics to the file
   that owns them. Adapt the file list above to what was actually generated.
   Example rows:

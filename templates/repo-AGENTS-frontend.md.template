@@ -60,9 +60,9 @@ These cause silent damage — the build / linter will not catch them.
 <!--
 AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
-- {{REPO_NAME}}: short repo name (e.g., "abvi-pms-frontend").
+- {{REPO_NAME}}: short repo name (e.g., "storefront").
 - {{REPO_TAGLINE}}: one-line stack + role (e.g., "React 18 / TypeScript /
-  Vite frontend for the Publisher Management System.").
+  Vite frontend for the online shop's customers.").
 - {{REPO_PURPOSE_PARAGRAPH}}: 1-2 sentences naming the portals/surfaces
   and the user audience.
 - {{BUILD_LANG}}: code-fence language (`bash`, `powershell`).

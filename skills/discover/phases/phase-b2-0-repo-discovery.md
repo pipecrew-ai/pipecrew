@@ -27,9 +27,9 @@ The script outputs JSON like:
 {
   "schema_version_expected": 1,
   "decisions": [
-    {"repo_key": "publisher-service", "action": "reuse", "profile_path": "/abs/.../prev-run/outputs/repo-profiles/publisher-service.json", "current_head": "7066b30", "current_branch": "main", "reason": "HEAD 7066b30 unchanged since 2026-05-30T..."},
+    {"repo_key": "order-service",     "action": "reuse", "profile_path": "/abs/.../prev-run/outputs/repo-profiles/order-service.json", "current_head": "7066b30", "current_branch": "main", "reason": "HEAD 7066b30 unchanged since 2026-05-30T..."},
     {"repo_key": "search-svc",       "action": "rescan", "current_head": "a1b2c3d", "current_branch": "main", "cached_head": "f4e5d6c", "reason": "HEAD moved (f4e5d6c → a1b2c3d)"},
-    {"repo_key": "admin-portal",     "action": "rescan", "current_head": "abc1234", "current_branch": "main", "reason": "no cache entry"}
+    {"repo_key": "admin-frontend",   "action": "rescan", "current_head": "abc1234", "current_branch": "main", "reason": "no cache entry"}
   ],
   "stats": {"reused": 1, "rescanned": 2}
 }

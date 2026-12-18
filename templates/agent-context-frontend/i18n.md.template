@@ -49,7 +49,7 @@ etc.), do NOT create this file. Skip it from the AGENT_INDEX too.
   approach (single file vs per-feature files).
 - {{KEY_NAMING_CONVENTIONS}}: dot-notation, nesting depth, naming pattern
   ("auth.login.title" vs "AuthLoginTitle").
-- {{RTL_MECHANICS}}: how dir is set on <html>, how Arabic-specific font
+- {{RTL_MECHANICS}}: how dir is set on <html>, how script-specific font
   overrides are applied, the canonical pattern for direction-aware
   components.
 - {{LANGUAGE_SWITCH_PATTERN}}: the canonical hook + UI for switching

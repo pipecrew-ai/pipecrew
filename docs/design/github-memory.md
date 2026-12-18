@@ -29,7 +29,7 @@ Redaction is heuristic (see the script). Patterns favor *no false negatives on r
 
 ### 2. config.json is machine-specific — keep it out of the committed memory
 
-`config.json` embeds absolute local repo paths (`C:/ABVI/repos/abvi-auth-service`). Committing it breaks on any other machine.
+`config.json` embeds absolute local repo paths (`C:/work/repos/auth-service`). Committing it breaks on any other machine.
 
 **Approach (zero runtime change):**
 - `config.json` stays exactly as today — local, absolute paths — and is **gitignored** from the memory repo.
@@ -78,7 +78,7 @@ Ignored (`templates/workspace-memory.gitignore`): `runs/` (scratchpads, checkpoi
 // config.json  (workspace.memory — optional; absent = feature disabled)
 "memory": {
   "enabled": true,
-  "remote": "git@github.com:acme/dal-platform-memory.git",  // set at bootstrap
+  "remote": "git@github.com:acme/shop-platform-memory.git",  // set at bootstrap
   "visibility": "private",                                   // private REQUIRED for safety
   "sync_mode": "hybrid"                                      // commit | pr | hybrid (default commit)
 }

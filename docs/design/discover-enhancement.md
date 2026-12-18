@@ -17,7 +17,7 @@
 
 ### 1. Pre-scan repos into a manifest (one JS script, no LLM) — ❌ REJECTED
 
-Built `scripts/extract-repo-manifest.js` (zero-deps Node, regex-based) on a feature branch + tested it end-to-end against ABVI (11 repos in 700ms, found 2 real categorizer misses, fixed them). On reflection: the categorizer maintenance burden outweighed the savings. File reads aren't the bottleneck — Opus reasoning is. Stack-aware bucketing creates a maintenance surface that drifts as conventions evolve.
+Built `scripts/extract-repo-manifest.js` (zero-deps Node, regex-based) on a feature branch + tested it end-to-end against a real 11-repo workspace (700ms, found 2 real categorizer misses, fixed them). On reflection: the categorizer maintenance burden outweighed the savings. File reads aren't the bottleneck — Opus reasoning is. Stack-aware bucketing creates a maintenance surface that drifts as conventions evolve.
 
 **Decision**: branch dropped, no manifest generated. Conventions stay implicit (architect reads what it needs; R10 keeps implementers from inventing).
 
@@ -97,11 +97,11 @@ Win #6 made Phase B2.0 cheap on re-runs. But Phases B2 and C still run unconditi
     "path": "platform.md"
   },
   "context": {
-    "publisher-service": {
+    "order-service": {
       "inputs_hash": "<sha256>",
       "generated_at": "...",
-      "claude_md_path": "publisher-service/CLAUDE.md",
-      "agent_context_dir": "publisher-service/agent-context/"
+      "claude_md_path": "order-service/CLAUDE.md",
+      "agent_context_dir": "order-service/agent-context/"
     },
     ...
   }

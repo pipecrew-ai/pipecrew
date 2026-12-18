@@ -7,7 +7,7 @@
       "path": "src/pages/BulkUploadPage.tsx",
       "kind": "page",
       "change_kind": "added",
-      "purpose": "Top-level page hosting the bulk upload flow — wraps the queue + dropzone + per-file status",
+      "purpose": "Top-level page hosting the bulk image upload flow — wraps the queue + dropzone + per-file status",
       "children": ["UploadDropzone", "UploadQueue", "BatchSummary"]
     },
     {
@@ -16,7 +16,7 @@
       "path": "src/features/bulk-upload/UploadDropzone.tsx",
       "kind": "component",
       "change_kind": "added",
-      "purpose": "Multi-file drag-and-drop + file picker — emits selected files to the queue",
+      "purpose": "Multi-file drag-and-drop + file picker — emits selected images to the queue",
       "children": []
     },
     {
@@ -50,20 +50,20 @@
   "routes": [
     {
       "id": "r-bulk-upload",
-      "path": "/publisher/books/bulk-upload",
+      "path": "/admin/products/:productId/images/bulk-upload",
       "change_kind": "added",
       "page_component": "BulkUploadPage",
-      "guard": "publisher"
+      "guard": "store_admin"
     }
   ],
   "api_integration": [
     {
-      "id": "a-upload-book-batch",
-      "service_function": "uploadBookBatch",
-      "file": "src/api/books.ts",
-      "endpoint": "POST /api/v1/books/bulk",
-      "request_type": "BulkUploadRequest",
-      "response_type": "BulkUploadResponse"
+      "id": "a-upload-product-images",
+      "service_function": "uploadProductImages",
+      "file": "src/api/products.ts",
+      "endpoint": "POST /v1/products/{productId}/images/bulk",
+      "request_type": "BulkImageUploadRequest",
+      "response_type": "BulkImageUploadResponse"
     }
   ]
 }

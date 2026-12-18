@@ -111,7 +111,7 @@ This file contains: the 4-block taxonomy for the overview, the node shape conven
 Apply the "Mermaid conventions for `architecture-overview.mmd` (high-level)" section of the rules file. Key specifics for this workspace:
 
 - The 4 subgraphs (Frontends / Backend services / Queues / Data sources) — no others.
-- Short logical labels (`auth_db` not the full `abvi_auth_db`; `books S3` not the full bucket name).
+- Short logical labels (`auth_db` not the full `shop_auth_db`; `product-images S3` not the full bucket name).
 - Cylinder `[(...)]` for ALL data sources including S3, even if the label is long.
 - `-->` sync with one-word label, `-.->` async with one-word label. Every edge labeled.
 - Target ~10 nodes, 12-15 edges.
@@ -331,7 +331,7 @@ If a match is found, record the path (relative to the consuming repo's root) und
 - The repo's `role` is `contract` (contract repos hold canonical schemas, never copies).
 - The matched file lives under the consuming repo's own `spec_file` (the repo's own canonical spec, not a copy).
 
-Also probe with any alternate filenames (e.g., a typo'd spec — ABVI has `user-managment-api-specs.yaml` with a missing `e`). Match by basename as declared in the api-service, not by a cleaned-up name.
+Also probe with any alternate filenames (e.g., a typo'd spec such as `user-managment-api-specs.yaml` with a missing `e`). Match by basename as declared in the api-service, not by a cleaned-up name.
 
 Write the file, then **mint the domain id BEFORE validating** — the validator warns
 when `domain.id` is absent, and the "expect 0 warnings" rule at the end of this step

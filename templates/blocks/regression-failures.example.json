@@ -3,21 +3,21 @@
   "run_date": "2026-11-19",
   "failures": [
     {
-      "case_id": "TC-book-upload-03",
-      "feature": "book-upload",
+      "case_id": "TC-product-upload-03",
+      "feature": "product-upload",
       "surface": "api",
       "covers": [
         "FR-4",
         "EC-2"
       ],
       "repos_touched": [
-        "publisher-service"
+        "catalog-service"
       ],
-      "when": "POST /books with an ISBN that already exists",
-      "then": "409 with error code DUPLICATE_ISBN; no second row is created",
+      "when": "POST /products with a SKU that already exists",
+      "then": "409 with error code DUPLICATE_SKU; no second row is created",
       "observed": "Code path returns 201 and inserts a second row — no uniqueness check before save",
       "evidence": {
-        "file_line": "publisher-service/src/main/java/com/example/books/BookService.java:88",
+        "file_line": "catalog-service/src/main/java/com/example/products/ProductService.java:88",
         "http": null,
         "screenshot": null,
         "command": null,
@@ -27,25 +27,25 @@
       "localized": true
     },
     {
-      "case_id": "TC-book-upload-05",
-      "feature": "book-upload",
+      "case_id": "TC-product-upload-05",
+      "feature": "product-upload",
       "surface": "api",
       "covers": [
         "FR-6"
       ],
       "repos_touched": [
-        "publisher-service",
-        "conversion-worker"
+        "catalog-service",
+        "image-worker"
       ],
-      "when": "Upload a 40 MB IDML file",
-      "then": "202 Accepted and the book appears with status CONVERTING",
-      "observed": "HTTP 500 after ~30 s; book never appears in GET /books; conversion-worker logged OutOfMemoryError",
+      "when": "Upload a 40 MB product image",
+      "then": "202 Accepted and the image appears with status PROCESSING",
+      "observed": "HTTP 500 after ~30 s; image never appears in GET /products/{productId}; image-worker logged OutOfMemoryError",
       "evidence": {
         "file_line": null,
         "http": "500 {\"error\":\"Internal Server Error\"}",
         "screenshot": null,
         "command": null,
-        "logs": "conversion-worker: ERROR OutOfMemoryError while parsing IDML (request tt-20261119-TC-book-upload-05)"
+        "logs": "image-worker: ERROR OutOfMemoryError while resizing the image (request tt-20261119-TC-product-upload-05)"
       },
       "mode": "live",
       "localized": false

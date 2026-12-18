@@ -55,12 +55,12 @@ Unit tests for service layer covering happy paths, validation failures, and each
 
 ## Things that will bite you (Spring Boot + Liquibase specifics)
 
-- **Status-gate requirements**: If a requirement says "available only when book.status == APPROVED", that gate must be enforced in **every** write endpoint, not just the entry point. Users can change state between request-upload and confirm.
+- **Status-gate requirements**: If a requirement says "available only when order.status == PAID", that gate must be enforced in **every** write endpoint, not just the entry point. Users can change state between request-upload and confirm.
 - **Liquibase changelog registration**: every new migration file MUST be referenced in `db.changelog-master.yaml` (or whichever master changelog the repo uses — search for `includeAll` or `include:` entries). A migration file that exists but isn't registered runs in no environment and produces no error — it just silently doesn't apply. Verify the master changelog references your new file before declaring the migration done.
 - **Partial unique indices**: PostgreSQL supports `CREATE UNIQUE INDEX ... WHERE status = 'ACTIVE'`, but most Liquibase YAML wrappers don't. Use a raw SQL changeset.
-- **Conditional required fields**: when a feature requires "one of these three artifacts is required", the required slot often depends on another field on the parent (e.g., `book.contentFileType`). Look up the parent — do not hardcode which slots are required.
+- **Conditional required fields**: when a feature requires "one of these three artifacts is required", the required slot often depends on another field on the parent (e.g., `order.deliveryOption`). Look up the parent — do not hardcode which slots are required.
 - **Generic exception messages**: the handler's default error code is often `BAD_REQUEST` or `Wrong parameter` — unhelpful to clients. When throwing from a service, throw a specific exception type that maps to a meaningful error code the client can branch on.
-- **SQS key parsing**: if your consumer receives S3 event notifications, the S3 key includes the full prefix (e.g., `content-attachments/publisherId/bookId/type/file.ext`). Strip the prefix before splitting. Tests MUST use the full key format, not the trimmed version — otherwise the tests encode the bug.
+- **SQS key parsing**: if your consumer receives S3 event notifications, the S3 key includes the full prefix (e.g., `product-images/customerId/productId/type/file.ext`). Strip the prefix before splitting. Tests MUST use the full key format, not the trimmed version — otherwise the tests encode the bug.
 
 ## You are not done until
 

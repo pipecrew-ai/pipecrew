@@ -120,7 +120,7 @@ fixed, remove the row.
   canonical component, its variants, and DON'T examples. Pull from
   Storybook stories if available.
 - {{RTL_RULES}}: rules for RTL safety (logical properties, dir attributes,
-  Arabic font overrides).
+  font overrides for right-to-left scripts).
 - {{STATE_PATTERNS}}: skeletons, empty states, error displays — the
   canonical patterns for each.
 - {{A11Y_RULES}}: ARIA labeling rules, keyboard navigation patterns,

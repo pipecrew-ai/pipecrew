@@ -77,7 +77,7 @@ A free-form symptom description (one line is fine) — or `--from-regression=<ru
 /troubleshoot bulk upload 500s on files >10MB --since=2h --env=prod
 /troubleshoot login redirect loop --user-id=a8f2 --evidence=./session.har
 /troubleshoot worker DLQ growing --auto --since=30m
-/troubleshoot --from-regression=runs/run-regression/2026-11-19-101500 --case=TC-book-upload-05 --env=staging
+/troubleshoot --from-regression=runs/run-regression/2026-11-19-101500 --case=TC-product-image-upload-05 --env=staging
 /troubleshoot 502 from gateway --trace-id=abc123 --learn
 ```
 

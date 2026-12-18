@@ -60,9 +60,9 @@ These cause silent damage — the build will not catch them.
 <!--
 AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
-- {{REPO_NAME}}: short repo name (e.g., "abvi-backoffice-service").
+- {{REPO_NAME}}: short repo name (e.g., "admin-service").
 - {{REPO_TAGLINE}}: one-line stack + role (e.g., "Spring Boot 3.5 / Java 21
-  backend for the Arabookverse backoffice team.").
+  backend for the shop's admin team.").
 - {{REPO_PURPOSE_PARAGRAPH}}: 1-2 sentences naming what this service owns
   and what makes it distinct (e.g., the workflow it orchestrates, the
   domain it serves).

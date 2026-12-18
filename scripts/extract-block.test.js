@@ -56,8 +56,8 @@ function blockMd(blockName, jsonValue, prose = 'Prose follows.') {
 
 test('AFFECTED_SERVICES extracted and parsed', () => {
   const data = {
-    services: [{ name: 'publisher-service', spec_policy: 'api-first' }],
-    spec_edit_order: ['publisher-service'],
+    services: [{ name: 'order-service', spec_policy: 'api-first' }],
+    spec_edit_order: ['order-service'],
     frontend_required: true,
     mock_required: false,
   };
@@ -65,12 +65,12 @@ test('AFFECTED_SERVICES extracted and parsed', () => {
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
   const out = JSON.parse(r.stdout);
   assert(out.frontend_required === true, 'frontend_required missing');
-  assert(out.services[0].name === 'publisher-service', 'service name mismatch');
+  assert(out.services[0].name === 'order-service', 'service name mismatch');
 });
 
 test('REQUIREMENTS_INDEX extracted', () => {
   const data = {
-    requirements: [{ id: 'FR-1', summary: 'Upload a book' }],
+    requirements: [{ id: 'FR-1', summary: 'Upload a product image' }],
     edge_cases: [{ id: 'EC-1', summary: 'File > 100MB', applies_to: ['FR-1'] }],
   };
   const r = run(writeFixture(blockMd('REQUIREMENTS_INDEX', data)), 'REQUIREMENTS_INDEX');
@@ -179,11 +179,11 @@ test('stdout is compact single-line JSON (no pretty-print)', () => {
 // -------- --raw mode: prose-only blocks --------
 
 test('--raw returns block body verbatim (no JSON parse)', () => {
-  const md = '<!-- BEGIN FRONTEND_ARCHITECTURE -->\n## Component tree\n- BookList\n- BookDetail\n<!-- END FRONTEND_ARCHITECTURE -->\n';
+  const md = '<!-- BEGIN FRONTEND_ARCHITECTURE -->\n## Component tree\n- ProductList\n- ProductDetail\n<!-- END FRONTEND_ARCHITECTURE -->\n';
   const r = run(writeFixture(md), 'FRONTEND_ARCHITECTURE', '--raw');
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
   assert(r.stdout.includes('## Component tree'), 'heading missing');
-  assert(r.stdout.includes('- BookList'), 'bullet missing');
+  assert(r.stdout.includes('- ProductList'), 'bullet missing');
   assert(!r.stdout.includes('BEGIN FRONTEND_ARCHITECTURE'), 'should strip markers');
 });
 

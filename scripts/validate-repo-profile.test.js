@@ -39,10 +39,10 @@ function run(arg) {
 function validProfile() {
   return {
     schema_version: 1,
-    repo_key: 'publisher-service',
+    repo_key: 'order-service',
     type: 'spring-boot',
     role: 'api-service',
-    description: 'Owns book submission and publication workflow.',
+    description: 'Owns order placement and fulfilment workflow.',
     framework: { name: 'spring-boot', version: '3.5.7' },
     entities: [],
     endpoints: [],
@@ -74,7 +74,7 @@ test('valid profile → exit 0', () => {
 test('worker profile with event_handlers (no endpoints) → exit 0', () => {
   const p = validProfile();
   delete p.endpoints;
-  p.event_handlers = [{ method: 'SQS', path: 'book.uploaded', auth: 'n/a', purpose: 'index' }];
+  p.event_handlers = [{ method: 'SQS', path: 'product.created', auth: 'n/a', purpose: 'index' }];
   p.role = 'worker';
   const r = run(writeProfile(p));
   assert(r.status === 0, `expected 0, got ${r.status}: ${r.stderr}`);
@@ -179,7 +179,7 @@ test('non-string description → exit 1', () => {
 
 test('entity missing purpose → exit 1', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', key_states: ['DRAFT'], owning_module: 'publisher' }];
+  p.entities = [{ name: 'Order', key_states: ['DRAFT'], owning_module: 'orders' }];
   const r = run(writeProfile(p));
   assert(r.status === 1, `expected 1, got ${r.status}`);
   assert(/entities\[0\]\.purpose/.test(r.stderr), r.stderr);
@@ -187,14 +187,14 @@ test('entity missing purpose → exit 1', () => {
 
 test('entity with empty-string purpose → exit 0', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', purpose: '', key_states: ['DRAFT'], owning_module: 'publisher' }];
+  p.entities = [{ name: 'Order', purpose: '', key_states: ['DRAFT'], owning_module: 'orders' }];
   const r = run(writeProfile(p));
   assert(r.status === 0, `expected 0, got ${r.status}: ${r.stderr}`);
 });
 
 test('entity with non-string purpose → exit 1', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', purpose: 123, key_states: [], owning_module: 'publisher' }];
+  p.entities = [{ name: 'Order', purpose: 123, key_states: [], owning_module: 'orders' }];
   const r = run(writeProfile(p));
   assert(r.status === 1, `expected 1, got ${r.status}`);
   assert(/entities\[0\]\.purpose.*string/.test(r.stderr), r.stderr);
@@ -223,7 +223,7 @@ test('no arg → exit 2 (usage)', () => {
 
 test('profile WITHOUT provenance fields still valid (backward-compat)', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', purpose: 'x', key_states: ['DRAFT'], owning_module: 'm' }];
+  p.entities = [{ name: 'Order', purpose: 'x', key_states: ['DRAFT'], owning_module: 'm' }];
   const r = run(writeProfile(p));
   assert(r.status === 0, `expected 0, got ${r.status}: ${r.stderr}`);
 });
@@ -231,15 +231,15 @@ test('profile WITHOUT provenance fields still valid (backward-compat)', () => {
 test('entity with states_source + entity_kind + roles[] → exit 0', () => {
   const p = validProfile();
   p.schema_version = 2;
-  p.entities = [{ name: 'Book', purpose: 'x', key_states: ['DRAFT'], states_source: 'BookStatus.java:3', entity_kind: 'authoritative', owning_module: 'm' }];
-  p.roles = [{ name: 'PUBLISHER', source: 'Role.java:4', description: 'submits books' }];
+  p.entities = [{ name: 'Order', purpose: 'x', key_states: ['DRAFT'], states_source: 'OrderStatus.java:3', entity_kind: 'authoritative', owning_module: 'm' }];
+  p.roles = [{ name: 'CUSTOMER', source: 'Role.java:4', description: 'places orders' }];
   const r = run(writeProfile(p));
   assert(r.status === 0, `expected 0, got ${r.status}: ${r.stderr}`);
 });
 
 test('invalid entity_kind → exit 1', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', purpose: 'x', key_states: [], entity_kind: 'mirror', owning_module: 'm' }];
+  p.entities = [{ name: 'Order', purpose: 'x', key_states: [], entity_kind: 'mirror', owning_module: 'm' }];
   const r = run(writeProfile(p));
   assert(r.status === 1, `expected 1, got ${r.status}`);
   assert(/entity_kind/.test(r.stderr), r.stderr);
@@ -247,14 +247,14 @@ test('invalid entity_kind → exit 1', () => {
 
 test('non-string states_source → exit 1', () => {
   const p = validProfile();
-  p.entities = [{ name: 'Book', purpose: 'x', key_states: [], states_source: 12, owning_module: 'm' }];
+  p.entities = [{ name: 'Order', purpose: 'x', key_states: [], states_source: 12, owning_module: 'm' }];
   const r = run(writeProfile(p));
   assert(r.status === 1, `expected 1, got ${r.status}`);
   assert(/states_source/.test(r.stderr), r.stderr);
 });
 
 test('roles not an array → exit 1', () => {
-  const p = validProfile(); p.roles = 'PUBLISHER,MANAGER';
+  const p = validProfile(); p.roles = 'CUSTOMER,MANAGER';
   const r = run(writeProfile(p));
   assert(r.status === 1, `expected 1, got ${r.status}`);
   assert(/roles.*array/.test(r.stderr), r.stderr);

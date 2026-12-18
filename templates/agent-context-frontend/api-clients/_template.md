@@ -54,21 +54,21 @@ AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
 This is the canonical shape for api-clients/{service}.md. Copy this
 template, rename to a short lowercase name matching the backend service
-(publisher.md, backoffice.md, user-management.md), and fill the
+(orders.md, admin.md, user-management.md), and fill the
 placeholders.
 
-- {{SERVICE_NAME}}: human-readable name (e.g., "Publisher", "Backoffice",
+- {{SERVICE_NAME}}: human-readable name (e.g., "Orders", "Admin",
   "User Management"). Used as the H1.
 - {{SERVICE_OVERVIEW_PARAGRAPH}}: 1-2 sentences naming what this service
   is responsible for and which app surfaces consume it.
 - {{BASE_URL_CONFIG_KEY}}: the env-var-style key in src/api/config.ts
-  (e.g., VITE_PUBLISHER_API_URL).
+  (e.g., VITE_ORDERS_API_URL).
 - {{DEFAULT_DEV_URL}}: localhost URL used in dev when the env var is
   absent.
 - {{AUTH_MODEL}}: short string (e.g., "JWT Bearer", "X-Internal-Request",
   "API Key").
 - {{CLIENT_FILE_PATH}}: path of the client file (e.g.,
-  src/api/clients/publisher.client.ts).
+  src/api/clients/orders.client.ts).
 - {{SERVICE_FILE_PATH}}: path of the service functions file.
 - {{TYPES_FILE_PATH}}: path of the types file.
 - {{AUTH_DETAILS}}: how auth headers are injected, refresh handling,

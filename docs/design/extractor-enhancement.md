@@ -22,7 +22,7 @@ A two-piece pattern:
 
 ```bash
 node {plugin_dir}/scripts/extract-block.js outputs/phase-2-architecture.md AFFECTED_SERVICES
-# → {"services":[{"name":"publisher-service","spec_policy":"api-first",...}],"frontend_required":true,...}
+# → {"services":[{"name":"order-service","spec_policy":"api-first",...}],"frontend_required":true,...}
 ```
 
 Schema definitions for every block live in a single canonical location: `templates/blocks/{name}.example.json`. Both the producer agent prompt and `templates/blocks/block-schemas.md` reference the example file rather than duplicating the schema inline. Add a field → edit one file.

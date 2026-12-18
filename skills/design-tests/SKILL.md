@@ -20,7 +20,7 @@ description: "Author feature-level acceptance test cases for a workspace and mai
 ### Examples
 ```
 /design-tests                                   # baseline suite for every feature platform.md names
-/design-tests --only=book-upload,contract-types
+/design-tests --only=product-image-upload,delivery-options
 /design-tests --run=2026-10-02-141530-bulk-status-change
 /design-tests status
 ```

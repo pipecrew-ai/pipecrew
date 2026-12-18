@@ -55,9 +55,9 @@ agent-context/
 ├── infrastructure.md           <- build (Vite/Next/etc.), env vars, deploy
 ├── glossary.md                 <- domain terminology
 ├── api-clients/                <- one file per backend service consumed
-│   └── {service}.md            <- e.g., publisher.md, backoffice.md
+│   └── {service}.md            <- e.g., orders.md, admin.md
 └── features/                   <- one file per UI feature module
-    └── {feature}.md            <- e.g., auth.md, publisher-dashboard.md
+    └── {feature}.md            <- e.g., auth.md, order-history.md
 ```
 
 ---
@@ -75,7 +75,7 @@ singletons (one per app); plural folders hold variable-count items
 (zero, one, or many per app)**.
 
 - **`api-clients/`** — one file per backend service consumed. Naming:
-  lowercase, short (`publisher.md`, `backoffice.md`). Documents the
+  lowercase, short (`orders.md`, `admin.md`). Documents the
   endpoints used, request/response shapes, error handling specific to
   that service, and known divergences in how the service's contract is
   used. Cross-cutting client concerns (interceptors, token refresh,

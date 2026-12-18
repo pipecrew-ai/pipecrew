@@ -38,13 +38,13 @@ After `/discover` completes, you have:
 
 ### Examples
 ```
-/discover C:/ABVI
+/discover C:/work/shop
 /discover /home/dev/projects/my-saas /home/dev/projects/my-saas-infra
 /discover --resume
 /discover --resume --workspace=my-saas
 /discover --refresh-observability --workspace=my-saas
-/discover C:/ABVI            # re-run after adding repos → auto-detects + offers incremental
-/discover C:/ABVI --full     # force a full re-discovery instead of incremental
+/discover C:/work/shop       # re-run after adding repos → auto-detects + offers incremental
+/discover C:/work/shop --full # force a full re-discovery instead of incremental
 ```
 
 ## Instructions
@@ -76,7 +76,7 @@ After `/discover` completes, you have:
     If a phase ends in partial failure (one agent failed after retry), the line gains a `⚠` suffix and one extra line listing what was deferred:
     ```
     [phase C ✔⚠] 1 CLAUDE.md generated, 1 deferred, 2 agent-context generated (6:45, 165k tokens)
-      Deferred: publisher-service (529 after retry) — re-run /discover --resume
+      Deferred: order-service (529 after retry) — re-run /discover --resume
     ```
 
 ### OBSERVABILITY — unified run directory + event schema
@@ -247,7 +247,7 @@ Before Phase A, the orchestrator must know the workspace name to create the scra
 
 ```
 What's the project/platform name?
-(e.g., "Digital Arabic Library", "Acme SaaS", "HealthTrack")
+(e.g., "Online Shop", "Acme SaaS", "HealthTrack")
 ```
 
 From the answer, derive the slug (kebab-case, ≤20 chars) and compute `run_id` = `{YYYY-MM-DD-HHMMSS}-{slug}`.

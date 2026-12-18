@@ -2,8 +2,8 @@
   "_comment": "Canonical example for the MAPPER_REPORT block emitted by the architecture-mapper agent alongside Mermaid diagrams. Carries scan metadata, all edges with confidence + evidence, unresolved hosts, and skipped items so the consumer (the orchestrator or a human reviewer) knows what was found, what was inferred, and what was deliberately not scanned. Field reference lives in block-schemas.md. Producers must match this structure; consumers extract via scripts/extract-block.js. Strip the _comment field from real output.",
   "scanned_repos": [
     {
-      "path": "/Users/me/code/publisher-service",
-      "name": "publisher-service",
+      "path": "/Users/me/code/order-service",
+      "name": "order-service",
       "tech_stack": "spring-boot",
       "role_hint": "backend",
       "tier_a_reads": 3,
@@ -12,8 +12,8 @@
       "tier_d_verification_reads": 9
     },
     {
-      "path": "/Users/me/code/publisher-frontend",
-      "name": "publisher-frontend",
+      "path": "/Users/me/code/storefront",
+      "name": "storefront",
       "tech_stack": "react",
       "role_hint": "frontend",
       "tier_a_reads": 3,
@@ -34,18 +34,18 @@
   ],
   "edges": [
     {
-      "from": "publisher-frontend",
-      "to": "publisher-service",
+      "from": "storefront",
+      "to": "order-service",
       "kind": "http",
       "confidence": "high",
-      "evidence": "publisher-frontend/src/api/client.ts:14 (axios baseURL) → matches publisher-service/openapi/publishers.yaml server URL"
+      "evidence": "storefront/src/api/client.ts:14 (axios baseURL) → matches order-service/openapi/orders.yaml server URL"
     },
     {
-      "from": "publisher-service",
+      "from": "order-service",
       "to": "order-events-queue",
       "kind": "event-publish",
       "confidence": "high",
-      "evidence": "publisher-service/src/main/resources/application.yaml:45 (sqs.queues.order-events) → declared queue"
+      "evidence": "order-service/src/main/resources/application.yaml:45 (sqs.queues.order-events) → declared queue"
     },
     {
       "from": "order-events-queue",
@@ -72,7 +72,7 @@
   ],
   "skipped": [
     {
-      "repo": "publisher-frontend",
+      "repo": "storefront",
       "reason": "Tier C produced 18 hits; Tier D capped at 14. Dropped: 4 lower-priority DB-pattern hits in src/utils/."
     }
   ],

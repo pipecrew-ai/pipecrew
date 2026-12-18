@@ -35,8 +35,8 @@ function run(args) {
 
 function f(id, over = {}) {
   return Object.assign({
-    case_id: id, feature: 'book-upload', surface: 'api', covers: ['FR-1'],
-    repos_touched: ['publisher-service'], when: 'POST /books with x', then: 'ok', observed: 'not ok',
+    case_id: id, feature: 'product-upload', surface: 'api', covers: ['FR-1'],
+    repos_touched: ['catalog-service'], when: 'POST /products with x', then: 'ok', observed: 'not ok',
     evidence: { file_line: null, http: null, screenshot: null, command: null },
     mode: 'live', localized: false,
   }, over);
@@ -69,7 +69,7 @@ test('http-only failure → http locus with route, diagnose', () => {
     f('TC-a-01', { evidence: { file_line: null, http: '500 {"error":"x"}', screenshot: null, command: null } }),
   ] })}`]);
   const g = r.json.groups[0];
-  assert(g.locus === 'http:500 POST /books', g.locus);
+  assert(g.locus === 'http:500 POST /products', g.locus);
   assert(g.path === 'diagnose');
 });
 
@@ -116,7 +116,7 @@ test('canonical example → one direct (file) group, one diagnose (http) group',
   assert(r.json.groups.length === 2, JSON.stringify(r.json.groups.map(g => g.locus)));
   const direct = r.json.groups.find(g => g.path === 'direct');
   const diag = r.json.groups.find(g => g.path === 'diagnose');
-  assert(direct && /BookService\.java$/.test(direct.locus), JSON.stringify(direct));
+  assert(direct && /ProductService\.java$/.test(direct.locus), JSON.stringify(direct));
   assert(diag && diag.locus.startsWith('http:500') && diag.bounce === null, JSON.stringify(diag));
 });
 

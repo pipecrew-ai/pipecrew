@@ -81,7 +81,7 @@ test('happy path — valid file has no errors or warnings', () => {
 });
 
 test('1. coupling scan — rejects ~/.claude/workspaces/ reference', () => {
-  const body = validBody + '\nSee ~/.claude/workspaces/dal/platform.md for more.\n';
+  const body = validBody + '\nSee ~/.claude/workspaces/shop/platform.md for more.\n';
   const r = validate(body, tmpRepo);
   assert(hasErr(r, 'workspace path reference'), 'missed workspace path');
   assert(hasErr(r, '"platform.md" reference'), 'missed platform.md word');
@@ -143,7 +143,7 @@ test('3. dead-link — brace-expansion path skipped (doc shorthand)', () => {
 });
 
 test('4. absolute-path — Windows C:/ path rejected', () => {
-  const body = validBody + '\nSee C:/ABVI/thing for details.\n';
+  const body = validBody + '\nSee C:/work/thing for details.\n';
   const r = validate(body, tmpRepo);
   assert(hasErr(r, 'Windows absolute path'), 'missed C:/ path');
 });

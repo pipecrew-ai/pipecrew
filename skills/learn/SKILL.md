@@ -72,19 +72,19 @@ Every source mode runs standalone — no `/deliver` run, session, or comment con
 ### Examples
 
 ```
-/pipecrew:learn --pr=https://github.com/Arabookverse-com/abvi-backoffice-service/pull/31
+/pipecrew:learn --pr=https://github.com/acme/admin-service/pull/31
 /pipecrew:learn --pr=https://github.com/.../pull/42 --note="we fixed the auth approach, see commit d28808e"
-/pipecrew:learn --run=2026-04-16-120338-book-content-upload
-/pipecrew:learn --branch=fix/contract-detail-modals --base=main
-/pipecrew:learn --session=current --workspace=dal-platform          # learn from the conversation we just had
-/pipecrew:learn --session=2ed98d97-4d59-4e46-... --workspace=dal-platform   # a past session by id
-/pipecrew:learn --session=current --workspace=dal-platform --note="focus on the modal-vs-route discussion"
+/pipecrew:learn --run=2026-04-16-120338-product-image-upload
+/pipecrew:learn --branch=fix/order-detail-modals --base=main
+/pipecrew:learn --session=current --workspace=shop-platform         # learn from the conversation we just had
+/pipecrew:learn --session=2ed98d97-4d59-4e46-... --workspace=shop-platform  # a past session by id
+/pipecrew:learn --session=current --workspace=shop-platform --note="focus on the modal-vs-route discussion"
 /pipecrew:learn "the plugin keeps putting details in a separate route, we always want a modal"
 
 # With fix-round:
-/pipecrew:learn --run=2026-04-15-200215-contract-view-and-list --fix-branch=feature/contract-view-and-list
+/pipecrew:learn --run=2026-04-15-200215-order-history --fix-branch=feature/order-history
 /pipecrew:learn --pr=https://github.com/.../pull/31 --auto-fix
-/pipecrew:learn "we never split publisher modules" --no-fix     # docs only, do not touch any branch
+/pipecrew:learn "we never split order modules" --no-fix     # docs only, do not touch any branch
 ```
 
 ## Instructions
@@ -309,7 +309,7 @@ are normal back-and-forth, dead ends, or one-off decisions, NOT reusable
 conventions. Default each turn to `run-local` or `already-satisfied`. Only emit a
 durable (`repo-durable` / `workspace-durable`) finding when a turn reveals a
 **structural, repeatable** convention the user clearly wants applied beyond this
-one conversation (e.g. "we ALWAYS use a modal", "NEVER split publisher modules").
+one conversation (e.g. "we ALWAYS use a modal", "NEVER split order modules").
 When in genuine doubt, do NOT propose an update — recommend no change and say why.
 
 ## Current workspace durable docs (read and compare)
@@ -605,14 +605,14 @@ Append to `{learn_log_path}` (create if missing). Format:
 
 | CF | From | Repo | Target | Disposition |
 |---|---|---|---|---|
-| CF-1 | C-2 | abvi-backoffice-service | ContentRatingTaskService.java:142 | fixed in round (or: deferred / fix-skipped) |
+| CF-1 | C-2 | admin-service | ReturnRequestService.java:142 | fixed in round (or: deferred / fix-skipped) |
 
 ### Findings applied
 | # | Tier | Target | Summary |
 |---|---|---|---|
 | 1 | workspace-durable | platform.md § Established Patterns | Auth pattern documented as SecurityConfig + @PreAuthorize |
 | 2 | workspace-durable | platform.md § Established Patterns | Query pattern documented as Specification<> |
-| 3 | repo-durable | abvi-backoffice-service/CLAUDE.md | Added note: service exposes contract endpoints since PR #31 |
+| 3 | repo-durable | admin-service/CLAUDE.md | Added note: service exposes order-return endpoints since PR #31 |
 
 ### Findings rejected
 | # | Tier | Target | Reason |
@@ -631,8 +631,8 @@ Append to `{learn_log_path}` (create if missing). Format:
 
 | Repo | Branch | Implementer | Duration | Tokens | Applied | Skipped | Tests | Lint |
 |---|---|---|---|---|---|---|---|---|
-| abvi-pms-frontend | feature/contract-view-and-list | react-implementer | 4m 12s | 38K | #1, #3, #4, #5 | #2 (covered by #1) | pass | pass |
-| abvi-publisher-service | feature/contract-view-and-list | spring-boot-implementer | 2m 04s | 19K | — | (no bundle — no findings for this repo) | — | — |
+| storefront | feature/order-history | react-implementer | 4m 12s | 38K | #1, #3, #4, #5 | #2 (covered by #1) | pass | pass |
+| order-service | feature/order-history | spring-boot-implementer | 2m 04s | 19K | — | (no bundle — no findings for this repo) | — | — |
 
 For each row that has a `Notes for the user` line in the agent output, also include it as a bullet underneath the table.
 
@@ -668,7 +668,7 @@ Otherwise:
 For each applied (non-plugin-level) finding, resolve the affected repo:
 
 1. The finding's target file path always lives under one of `config.repos[*].path` — match by longest-prefix path. For each finding store `{finding_id, repo_name, repo_type, repo_path, target_doc_path}`.
-2. The Observation / Evidence sections also contain concrete source-file references (e.g., `src/components/contracts/DownloadContractButton.tsx`). Extract any path that resolves under the same `repo_path` — these become the per-finding `affected_files` list.
+2. The Observation / Evidence sections also contain concrete source-file references (e.g., `src/components/orders/DownloadInvoiceButton.tsx`). Extract any path that resolves under the same `repo_path` — these become the per-finding `affected_files` list.
 3. If a finding has no in-repo source files (it's purely about adding a new file or moving things around), keep the finding but mark `affected_files: []` — the implementer will use the Correction text to decide what to create / move.
 
 **Then add the learner's `code-fix` (CF-n) items.** Each CF-n already names its repo and target file:line. Resolve its `repo_path` the same way and fold it into that repo's bundle as a fix-list entry of kind `code-fix` (alongside any doc findings). A CF-n carries no doc to update — its "reference convention" is the reviewer comment itself; pass its `What's wrong` + `Fix direction` + evidence straight through. A repo that has only CF-n items and no doc findings still gets a bundle.
@@ -834,7 +834,7 @@ Always print the coverage line — it is the at-a-glance proof that no reviewer 
 If the doc applies succeeded but the fix-round prompt was declined / `--no-fix` was passed, mention that explicitly so the user remembers the existing branch was NOT touched:
 
 ```
-[feedback ✔] 4 applied, 0 rejected, 0 plugin-flagged — text "contract-view-and-list" (3:22, 22k tokens)
+[feedback ✔] 4 applied, 0 rejected, 0 plugin-flagged — text "order-history" (3:22, 22k tokens)
   Fix round: skipped (--no-fix). Existing branches still violate the new conventions.
 ```
 

@@ -59,7 +59,7 @@ For product framing (what the parent product is, who the actors are), see
 AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
 This is the canonical shape for domains/{name}.md. Copy this template,
-rename to a lowercase-dashed bounded-context name (e.g., book-review.md,
+rename to a lowercase-dashed bounded-context name (e.g., order-returns.md,
 contracts.md), and fill the placeholders.
 
 Create a new domain file ONLY when the bounded context has real workflow
@@ -72,7 +72,7 @@ complexity:
 If the "domain" is just CRUD on an entity, do NOT create a file — extend
 database.md and conventions.md instead.
 
-- {{BOUNDED_CONTEXT_NAME}}: human-readable title (e.g., "Book Review Workflow",
+- {{BOUNDED_CONTEXT_NAME}}: human-readable title (e.g., "Order Returns Workflow",
   "Contract Signing"). Used as the H1.
 - {{BOUNDED_CONTEXT_PARAGRAPH}}: 2-4 sentences describing what this context
   covers in business terms.

@@ -60,7 +60,7 @@ it, not HOW it's built.
 - {{NON_OWNED_RESPONSIBILITIES}}: bulleted list of 3-6 adjacent UI
   surfaces owned by OTHER apps. Name the owner.
 - {{PORTALS_TABLE}}: markdown table with Portal | Path Prefix | Audience
-  columns. Critical for multi-portal apps (publisher / admin / reviewer
+  columns. Critical for multi-portal apps (customer / admin / support
   all in one frontend).
 - {{ACTORS_TABLE}}: markdown table with Actor | Role | Primary Surface
   columns.
@@ -71,6 +71,6 @@ it, not HOW it's built.
   detailed vocabulary to glossary.md.
 - {{LOAD_BEARING_PRODUCT_INVARIANTS}}: 1-3 product invariants that
   explain WHY recurring UI patterns exist (e.g., "every action must be
-  RTL-safe because half our users read Arabic" → that's why logical CSS
+  RTL-safe because half our users read a right-to-left language" → that's why logical CSS
   properties are mandatory).
 -->

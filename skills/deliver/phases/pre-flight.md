@@ -111,8 +111,8 @@ When `--resume` is passed:
 6. If multiple AND no `--feature` → list them and ask user:
    ```
    Multiple pipelines in-flight:
-     1. book-upload-a1f2 — Phase 5a — started 2h ago
-     2. contract-types-c3d4 — Phase 2 — started 12m ago
+     1. product-image-upload-a1f2 — Phase 5a — started 2h ago
+     2. delivery-options-c3d4 — Phase 2 — started 12m ago
    Which to resume? (1/2)
    ```
 7. Read `{run_dir}/scratchpad.md` (where `{run_dir}` = `{runs_dir}/{chosen-run-id}/`)
@@ -241,7 +241,7 @@ Print all warnings at once as a grouped block so the user sees the full health c
 Pre-flight health check:
   ✓ config.json
   ✓ context/platform.md
-  ⚠ abvi-publisher-service/CLAUDE.md — missing (implementer will re-derive conventions)
+  ⚠ order-service/CLAUDE.md — missing (implementer will re-derive conventions)
   ⚠ Workspace product-owner agent — not published (fallback: general-purpose)
   ℹ context/audit-findings.md — not present
 
@@ -316,8 +316,8 @@ On `--resume`, read the existing `run_id` from the scratchpad — do not generat
 Scan `{runs_dir}/*/scratchpad.md` for files with `Status: IN_PROGRESS`. If any exist:
 ```
 {N} run(s) already in-flight on this workspace:
-  - 2026-04-15-091234-book-upload (Phase 5a, started 2h ago)
-  - 2026-04-15-104502-contract-types (Phase 2, started 12m ago)
+  - 2026-04-15-091234-product-image-upload (Phase 5a, started 2h ago)
+  - 2026-04-15-104502-delivery-options (Phase 2, started 12m ago)
 
 Starting a new run for: "{feature description}"
 Continue? (yes / no)

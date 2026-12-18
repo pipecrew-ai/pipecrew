@@ -2,35 +2,35 @@
   "_comment": "Canonical example for the DATA_MODEL block emitted by the solution-architect inside outputs/phase-2-architecture.md. Carries the structured INDEX of entity changes and database changes per service. Field-level details (types, relationships, migration SQL) live in the prose under each entity / change section. Field reference and consumer list live in block-schemas.md. Producers must match this structure; consumers extract via scripts/extract-block.js. Strip the _comment field from real output. If a feature touches no data layer, emit `{\"entities\": [], \"database_changes\": []}` rather than omitting the block.",
   "entities": [
     {
-      "name": "Book",
+      "name": "ProductImage",
       "change_kind": "added",
-      "service": "publisher-service",
+      "service": "catalog-service",
       "fr_ids": ["FR-1"]
     },
     {
-      "name": "Order",
+      "name": "OrderLine",
       "change_kind": "modified",
       "service": "order-service",
-      "fr_ids": ["FR-3"]
+      "fr_ids": ["FR-5"]
     }
   ],
   "database_changes": [
     {
-      "service": "publisher-service",
+      "service": "catalog-service",
       "scope": "table",
-      "name": "books",
+      "name": "product_images",
       "change_kind": "added",
-      "migration_file": "V20260427_001__add_books_table.sql",
-      "summary": "Create books table with upload status tracking"
+      "migration_file": "V20260427_001__add_product_images_table.sql",
+      "summary": "Create product_images table with upload status tracking"
     },
     {
       "service": "order-service",
       "scope": "column",
-      "table": "orders",
-      "name": "contract_id",
+      "table": "order_lines",
+      "name": "thumbnail_url",
       "change_kind": "added",
-      "migration_file": "V20260427_002__add_contract_id_to_orders.sql",
-      "summary": "Nullable contract_id reference"
+      "migration_file": "V20260427_002__add_thumbnail_url_to_order_lines.sql",
+      "summary": "Nullable thumbnail_url copied from the product when the order line is created"
     }
   ]
 }

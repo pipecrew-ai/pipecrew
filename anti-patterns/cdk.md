@@ -4,7 +4,7 @@ Seed list for `type: cdk` repos.
 
 ## Resource cross-references
 
-- Any SQS queue, S3 bucket, or DynamoDB table referenced by config in a service repo MUST be declared in the infra repo. An application YAML reference to `abvi-contracts-bucket-{stage}` that isn't in `lib/abvi-s3-buckets-stack.ts` → `NoSuchBucket` at runtime.
+- Any SQS queue, S3 bucket, or DynamoDB table referenced by config in a service repo MUST be declared in the infra repo. An application YAML reference to `shop-invoices-bucket-{stage}` that isn't in `lib/s3-buckets-stack.ts` → `NoSuchBucket` at runtime.
 - Cross-stack refs should use CDK exports (`Fn.importValue`) or construct-level `ssm.StringParameter` lookups — never hardcoded ARNs.
 
 ## IAM least-privilege

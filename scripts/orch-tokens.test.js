@@ -56,7 +56,7 @@ ok('readSessionIdFromRunDir reads run_start.session_id', () => {
 ok('agentsFromLines pairs Agent dispatch → toolUseResult tokens/duration', () => {
   const lines = [
     { type: 'assistant', message: { content: [
-      { type: 'tool_use', id: 'toolu_1', name: 'Agent', input: { subagent_type: 'spring-boot-implementer', description: 'Backend — publisher-service' } },
+      { type: 'tool_use', id: 'toolu_1', name: 'Agent', input: { subagent_type: 'spring-boot-implementer', description: 'Backend — order-service' } },
     ] } },
     { type: 'user', toolUseResult: { totalTokens: 51234, totalDurationMs: 90000, agentId: 'ag-1' },
       message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: 'done' }] } },
@@ -67,7 +67,7 @@ ok('agentsFromLines pairs Agent dispatch → toolUseResult tokens/duration', () 
   ];
   const agents = agentsFromLines(lines);
   assert.strictEqual(agents.length, 1);
-  assert.strictEqual(agents[0].description, 'Backend — publisher-service');
+  assert.strictEqual(agents[0].description, 'Backend — order-service');
   assert.strictEqual(agents[0].tokens, 51234);
   assert.strictEqual(agents[0].durationMs, 90000);
   assert.strictEqual(agents[0].agentId, 'ag-1');

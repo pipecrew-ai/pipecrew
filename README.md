@@ -104,7 +104,7 @@ your team automatically. Not sure *what* to build yet? Start with `/brainstorm` 
 **2. Deliver:**
 
 ```bash
-/deliver "publishers can choose contract type"
+/deliver "customers can choose a delivery option"
 ```
 
 Eight phases run automatically — requirements → architecture → **contracts & specs land before

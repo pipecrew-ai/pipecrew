@@ -92,8 +92,8 @@ These files were generated during onboarding. Commit them so your team gets the 
 
 | Repo | New files |
 |------|-----------|
-| publisher-service | CLAUDE.md |
-| pms-frontend | CLAUDE.md, agent-context/ (4 files) |
+| order-service | CLAUDE.md |
+| storefront | CLAUDE.md, agent-context/ (4 files) |
 | backends-mock | CLAUDE.md |
 ```
 
@@ -217,8 +217,8 @@ Per-agent detail:
 | solution-architect          | B2    |  77,922  | 4:03     | ok       | —        |
 | ux-consultant (discovery)   | B3    |  46,687  | 2:16     | ok       | —        |
 | context-manager:full (auth)      | C2 |  48,702  | 3:12     | ok       | 2        |
-| context-manager:full (publisher) | C2 |  71,521  | 4:05     | ok       | 5        |
-| context-manager:full (backoffice) | C2 | 38,400  | 2:45     | retry→ok | 1        |
+| context-manager:full (order)     | C2 |  71,521  | 4:05     | ok       | 5        |
+| context-manager:full (admin)     | C2 |  38,400  | 2:45     | retry→ok | 1        |
 | context-manager:claude-only (ops-platform) | C2 | 27,727 | 1:38 | ok | —        |
 ```
 

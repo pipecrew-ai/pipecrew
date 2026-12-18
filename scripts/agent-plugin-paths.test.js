@@ -30,7 +30,7 @@ for (const f of files) {
   });
   if (text.includes('${CLAUDE_PLUGIN_ROOT}') && !EXEMPT_FALLBACK.has(f)) {
     test(`${f}: has the Plugin paths fallback line`, () => {
-      assert(/^\*\*Plugin paths:\*\* .*still starts with `\$\{`/m.test(text), 'missing "**Plugin paths:**" fallback line after the frontmatter');
+      assert(/^---\r?\n[\s\S]*?\r?\n---\r?\n(?:\r?\n)*\*\*Plugin paths:\*\* .*still starts with `\$\{`/.test(text), 'the "**Plugin paths:**" fallback line must be the first line after the frontmatter');
     });
   }
 }

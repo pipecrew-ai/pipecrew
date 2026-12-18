@@ -18,6 +18,8 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+## [1.31.0] — 2026-12-19
+
 ### Added
 - **`/deliver-lite` offers to learn from the run.** At close-out it asks once — `yes` (`/learn --run` now), `later`
   (`/learn --branch` after your own fixes) or `no` — when the run has something to learn from: convention items, agent
@@ -30,6 +32,8 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   product-owner's rules for writing them: each FR an observable, testable behaviour with an acceptance criterion; each EC
   a boundary plus the expected behaviour; no endpoints, payloads, table/component names or UI layout (those stay in the
   design); one list, not per repo; no test items.
+- **Examples use one fictional online shop** across prompts, templates, docs and the `simulate-run` demo.
+- **Site-view** cards show each repo by its full folder name.
 
 ## [1.30.0] — 2026-12-18
 

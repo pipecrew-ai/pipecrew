@@ -51,7 +51,7 @@ When two paths fit, take the bigger one and say why.
 - `CHANGELOG.md` `## [Unreleased]`: one entry under Added / Changed / Fixed / Internal, written for users.
 
 ## 8. PR
-Commit (conventional prefix; trailers per the session), push, verify the push landed, `gh pr create` with: what changed, why, the checks and their results, anything not verified, and `Closes #<n>` (or `Part of #<n>`). Report the PR URL and stop.
+Re-run the tests you touched right before committing, as their own step — never chain a commit after an edit in one command (a failed edit then ships unnoticed). Commit (conventional prefix; trailers per the session), push, verify the push landed, `gh pr create` with: what changed, why, the checks and their results, anything not verified, and `Closes #<n>` (or `Part of #<n>`). Report the PR URL and stop.
 
 ## Never
 - Merge, release, or close the issue yourself.

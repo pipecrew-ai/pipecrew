@@ -369,7 +369,7 @@ Same agent file (`agents/solution-architect.md`), two prompts:
 | Reads | Actual code in every repo | `platform.md` + spec files + repo CLAUDE.md |
 | Writes | `platform.md` + diagrams | `phase-2-architecture.md` (with JSON blocks) + ADR entry |
 | Output style | Descriptive — "what exists" | Prescriptive — "what to build" |
-| Diagram rules | `discovery-diagram-rules.md` (default) or `c4-diagram-rules.md` if `--c4` flagged | (no diagrams in design mode) |
+| Diagram rules | `discovery-diagrams.md` (default) or `c4-diagrams.md` if `--c4` flagged | (no diagrams in design mode) |
 | `effort` | high (Opus + max reasoning) | high (Opus + max reasoning) |
 
 Discovery mode produces the artifacts design mode consumes. The clean separation lets a single `/deliver` run skip 30+ minutes of "explain the system" prose because `platform.md` already says it.

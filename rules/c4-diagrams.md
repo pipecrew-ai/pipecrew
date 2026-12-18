@@ -1,6 +1,6 @@
 # C4 Diagram Rules
 
-**Load this file when the dispatch requests `--c4` mode** (either `/draw-diagram --c4` or `/discover` with C4 enabled). The agent reads this file *instead of* `discovery-diagram-rules.md` for that run. Do not load both — they describe different output formats.
+**Load this file when the dispatch requests `--c4` mode** (either `/draw-diagram --c4` or `/discover` with C4 enabled). The agent reads this file *instead of* `discovery-diagrams.md` for that run. Do not load both — they describe different output formats.
 
 The C4 model (Simon Brown) defines four levels of architectural abstraction. PipeCrew's `/draw-diagram --c4` produces two diagrams by default — the levels most useful at workspace scale:
 
@@ -209,9 +209,18 @@ Run through this list. If any answer is "no", fix before emitting:
 
 ---
 
+## Topic diagrams with `--c4`
+
+For `/draw-diagram --topic=<name> --c4`, pick the C4 diagram type that fits the topic:
+- a flow (`auth-flow`, `event-flow`, `data-flow-{X}`) → `C4Dynamic`: only the people, containers and systems on the path, with `Rel` lines in the order the flow runs (Mermaid numbers them);
+- a structure (`deploy-topology`) → `C4Deployment` with `Deployment_Node` boundaries;
+- anything else → `C4Container`, limited to the containers the topic involves.
+
+Same naming conventions and self-check as the levels above; at most 12 elements. Write it to `diagrams/{topic}.mmd` and do not touch the canonical C4 files.
+
 ## What this file is NOT
 
-- **Not a tutorial.** It assumes the agent knows what C4 levels are. If unclear, default to flowchart mode (`discovery-diagram-rules.md`).
+- **Not a tutorial.** It assumes the agent knows what C4 levels are. If unclear, default to flowchart mode (`discovery-diagrams.md`).
 - **Not a substitute for thinking.** C4 syntax can encode anything; the value is at the *abstraction* boundary. A Context diagram with 30 boxes is a failed Context diagram, even if the syntax parses.
 - **Not for code-level diagrams.** Class/sequence diagrams are not in scope for this skill. Use Mermaid's `classDiagram` or `sequenceDiagram` directly if needed elsewhere.
 
@@ -219,6 +228,6 @@ Run through this list. If any answer is "no", fix before emitting:
 
 ## See also
 
-- [`discovery-diagram-rules.md`](./discovery-diagram-rules.md) — flowchart-mode conventions (the default)
+- [`discovery-diagrams.md`](./discovery-diagrams.md) — flowchart-mode conventions (the default)
 - The C4 model itself: <https://c4model.com>
 - Mermaid C4 docs: <https://mermaid.js.org/syntax/c4.html>

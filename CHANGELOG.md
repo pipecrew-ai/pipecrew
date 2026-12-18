@@ -18,6 +18,13 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+### Fixed
+- **Diagram rules cover `/draw-diagram`** (#145). `rules/discovery-diagrams.md` is loaded for `/draw-diagram` too (it said
+  `/discover` only), a workspace without queues or data stores leaves those subgraphs out instead of drawing empty ones,
+  and a new "Topic diagrams" section covers `--topic` (only the elements on the path, flow order, numbered steps, ≤ 12
+  nodes). `rules/c4-diagrams.md` gains the `--c4` topic case (`C4Dynamic` for flows, `C4Deployment` for topology) and
+  its references to the flowchart rules file use the right name.
+
 ## [1.31.0] — 2026-12-19
 
 ### Added

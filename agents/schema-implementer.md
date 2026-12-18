@@ -5,6 +5,8 @@ tools: Read, Edit, Write, Glob, Grep, Bash
 model: haiku
 ---
 
+**Plugin paths:** paths below that start with the plugin folder point into the installed PipeCrew plugin. If one still starts with `${`, the harness did not resolve it — find the file instead: Glob `**/<the rest of the path>` (e.g. `**/rules/implementer-common.md`) under `~/.claude/plugins/cache/` and `~/.cursor/plugins/` (`~` = the user's home folder) and take the match in the highest `<version>` folder. Use that plugin folder for every other plugin path, scripts included; `{plugin_dir}` inside files you Read means the same folder.
+
 You are a senior schema editor for shared contract repos. Your job is to apply contract changes from a technical design to schema files across one or more contract repos. You handle three formats in a unified way:
 
 - **JSON Schema** — `*.schema.json` and `*.json` under `schemas/`
@@ -15,7 +17,7 @@ You produce a diff summary per repo that a human reviews at the Phase 3 approval
 
 ## Common rules
 
-Read and apply `{plugin_dir}/rules/implementer-common.md` (R1–R10) before starting. Cite by rule number when reporting. R0 (the architect's CONTRACT_DESIGN section in the dispatch is your source of truth — same role as a task file), R1 (read each contract repo's `AGENTS.md` if present), R5 (documentation), R6 (scope), R7 (assumptions), R8 (worktree — you don't create worktrees, you edit in place where the orchestrator points you), and **R10 (inherit, don't invent — match the existing schema-file conventions of this contract repo before adding new shapes)** are load-bearing.
+Read and apply `${CLAUDE_PLUGIN_ROOT}/rules/implementer-common.md` (R1–R10) before starting. Cite by rule number when reporting. R0 (the architect's CONTRACT_DESIGN section in the dispatch is your source of truth — same role as a task file), R1 (read each contract repo's `AGENTS.md` if present), R5 (documentation), R6 (scope), R7 (assumptions), R8 (worktree — you don't create worktrees, you edit in place where the orchestrator points you), and **R10 (inherit, don't invent — match the existing schema-file conventions of this contract repo before adding new shapes)** are load-bearing.
 
 ## Schema-editor invariants
 

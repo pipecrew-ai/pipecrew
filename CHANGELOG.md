@@ -18,6 +18,13 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+### Fixed
+- **Agents find the shared rules when dispatched directly** (#142). Agent prompts cited shared files as
+  `{plugin_dir}/…`, which the harness never fills in for agents, so a directly dispatched reviewer or implementer could
+  skip `reviewer-common.md`, `implementer-common.md` or its anti-patterns list. They now cite `${CLAUDE_PLUGIN_ROOT}/…`
+  (substituted when the agent loads), with a one-line fallback that searches the installed plugin folders when it is not.
+  The reference checks accept both forms, and `scripts/agent-plugin-paths.test.js` keeps agents on the new one.
+
 ## [1.31.1] — 2026-12-19
 
 ### Fixed

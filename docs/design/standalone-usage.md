@@ -157,7 +157,7 @@ own). On a direct dispatch:
 
 1. **Implementers expect their task file to exist.** R0 (HARD RULE in `rules/implementer-common.md`) is "task file is your source of truth." Without one, they'll error out or produce thin output.
 
-2. **`{plugin_dir}` references inside agent prompts are NOT substituted by the harness** (verified 2026-12-18; issue #142). A skill passes real paths in its dispatch, but a direct dispatch leaves the agent with the literal token. `${CLAUDE_PLUGIN_ROOT}` IS substituted in Claude Code agent bodies; agents split into agent skills use it to find their skill files (see "Agent skills" below).
+2. **Agent prompts cite shared files as `${CLAUDE_PLUGIN_ROOT}/…`**, which Claude Code substitutes when the agent loads (`{plugin_dir}` is NOT substituted in agent bodies — issue #142 — so agents no longer use it; skills still do, because the orchestrator resolves it). Each agent also carries a "Plugin paths" line: when a harness leaves the variable unsubstituted (possibly Cursor), the agent Globs for the file under the installed plugin folders. `scripts/agent-plugin-paths.test.js` keeps agents on this convention.
 
 3. **Workspace agents are slug-specific.** Outside the workspace they were published for, fall back to the generic `pipecrew:product-brainstormer` / `pipecrew:ux-consultant` versions.
 

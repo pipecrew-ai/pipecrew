@@ -20,22 +20,25 @@ const fs = require('fs');
 const path = require('path');
 
 const NB = '(?<![A-Za-z0-9_./-])'; // not preceded by a path character
+// The plugin root as prompts write it: {plugin_dir} (skills; the orchestrator resolves it) or
+// ${CLAUDE_PLUGIN_ROOT} (agents; the harness substitutes it when the agent loads).
+const ROOT = '(?:\\{plugin_dir\\}|\\$\\{CLAUDE_PLUGIN_ROOT\\})';
 
 const PATTERNS = {
   // {plugin_dir}/scripts/foo.js — structural test 02 checks these resolve.
-  script: /\{plugin_dir\}\/scripts\/([a-zA-Z0-9_.-]+\.js)/g,
+  script: new RegExp(ROOT + '/scripts/([a-zA-Z0-9_.-]+\\.js)', 'g'),
   // scripts/foo.js without {plugin_dir}.
   scriptPath: new RegExp(NB + 'scripts/([a-zA-Z0-9_.-]+\\.js)', 'g'),
   // templates/blocks/x.example.json — structural test 03.
-  templateBlock: /(?:\{plugin_dir\}\/)?templates\/blocks\/([a-zA-Z0-9_.-]+\.example\.json)/g,
+  templateBlock: new RegExp('(?:' + ROOT + '/)?templates/blocks/([a-zA-Z0-9_.-]+\\.example\\.json)', 'g'),
   // templates/<path> naming a file (has an extension).
-  templatePath: new RegExp('(?:\\{plugin_dir\\}/|' + NB + ')templates/([a-zA-Z0-9_./-]*[a-zA-Z0-9_-]\\.[a-zA-Z0-9.]*[a-zA-Z0-9])', 'g'),
+  templatePath: new RegExp('(?:' + ROOT + '/|' + NB + ')templates/([a-zA-Z0-9_./-]*[a-zA-Z0-9_-]\\.[a-zA-Z0-9.]*[a-zA-Z0-9])', 'g'),
   // {plugin_dir}/skills/x[/...] — structural test 05.
-  skillQualified: /\{plugin_dir\}\/skills\/([a-zA-Z0-9_-]+)(?:\/[a-zA-Z0-9_./-]*)?/g,
+  skillQualified: new RegExp(ROOT + '/skills/([a-zA-Z0-9_-]+)(?:/[a-zA-Z0-9_./-]*)?', 'g'),
   // skills/x/<more>, path-shaped — structural test 05.
   skillPath: /(?<![a-zA-Z0-9_./-])skills\/([a-zA-Z0-9_-]+)\/[a-zA-Z0-9_./-]+/g,
   // rules/x.md, with or without {plugin_dir}.
-  rule: new RegExp('(?:\\{plugin_dir\\}/|' + NB + ')rules/([a-zA-Z0-9_-]+\\.md)', 'g'),
+  rule: new RegExp('(?:' + ROOT + '/|' + NB + ')rules/([a-zA-Z0-9_-]+\\.md)', 'g'),
   // phases/x.md, relative to the skill the file lives in.
   phase: new RegExp(NB + 'phases/([a-zA-Z0-9_.-]+\\.md)', 'g'),
   // pipecrew:x — an agent only when agents/x.md exists.
@@ -43,7 +46,7 @@ const PATTERNS = {
   // subagent_type: `x`  /  **subagent_type**: `pipecrew:x`
   subagentType: /subagent_type\**\s*[:=]\s*\**\s*[`'"]?(?:pipecrew:)?([a-z0-9][a-z0-9-]*)/g,
   // agents/x.md, with or without {plugin_dir}.
-  agentPath: new RegExp('(?:\\{plugin_dir\\}/|' + NB + ')agents/([a-z0-9][a-z0-9-]*)\\.md', 'g'),
+  agentPath: new RegExp('(?:' + ROOT + '/|' + NB + ')agents/([a-z0-9][a-z0-9-]*)\\.md', 'g'),
   // require('./x') in a .js file.
   require: /require\(\s*['"]\.\/([a-zA-Z0-9_.-]+?)(?:\.js)?['"]\s*\)/g,
 };
@@ -105,7 +108,7 @@ function refsIn(file, pluginDir, { noPhases = false } = {}) {
     for (const re of [PATTERNS.skillQualified, PATTERNS.skillPath]) {
       for (const m of all(re, text)) {
         if (m[1] !== own) continue;
-        const p = trim(m[0].replace('{plugin_dir}/', ''));
+        const p = trim(m[0].replace(/^(?:\{plugin_dir\}|\$\{CLAUDE_PLUGIN_ROOT\})\//, ''));
         if (noPhases && p.includes('/phases/')) continue;
         if (isFile(pluginDir, p)) add(p);
       }

@@ -18,6 +18,8 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+## [1.31.1] — 2026-12-19
+
 ### Fixed
 - **Diagram rules cover `/draw-diagram`** (#145). `rules/discovery-diagrams.md` is loaded for `/draw-diagram` too (it said
   `/discover` only), a workspace without queues or data stores leaves those subgraphs out instead of drawing empty ones,

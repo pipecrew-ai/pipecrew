@@ -25,6 +25,12 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   Lite now also collects agents' `## Notes for /learn` into `run-notes.md`, and `/learn --run` reads a lite run's feedback
   items and triage. `--no-feedback-prompt` skips the offer (CI).
 
+### Changed
+- **`/deliver-lite` writes requirements at the "what" level.** The architect's lite skill now carries the
+  product-owner's rules for writing them: each FR an observable, testable behaviour with an acceptance criterion; each EC
+  a boundary plus the expected behaviour; no endpoints, payloads, table/component names or UI layout (those stay in the
+  design); one list, not per repo; no test items.
+
 ## [1.30.0] — 2026-12-18
 
 ### Changed

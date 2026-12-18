@@ -118,10 +118,23 @@ For each item:
    new recipe stub if the pattern looks reusable.
 3. **No match AND non-trivial** (a genuine design fork — which mechanism? which side of a
    trade-off?): this is the ONLY place `/patch` may escalate. Either:
-   - dispatch a single, narrow `solution-architect` micro-call **for that item only** (`MODE: brainstorm`, `AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/brainstorm.md`), or
+   - dispatch a single, narrow `solution-architect` micro-call **for that item only**, or
    - if the fork is genuinely a feature/contract decision → **bounce to `/deliver`** (see
      Escalation boundary) and drop the item from this run with a note.
    Capture the resolution as a **new recipe** (written in Step 7) so the next instance is free.
+
+   Micro-call prompt (`subagent_type: pipecrew:solution-architect`):
+   ```
+   MODE: brainstorm
+   AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/brainstorm.md
+   workspace_root: {workspace_root}
+   slug: {slug}
+   Item: {repo} · {target file:line} · {finding / what is wrong} · {why no recipe fits — the fork}
+   Return ONE recommended resolution: which approach, why, and the fix in a few lines that
+   /patch will apply and save as a recipe. Skip the option survey unless the choice is
+   genuinely close; then give at most 2 options and still recommend one.
+   Do NOT write files or edit code.
+   ```
 
 Write one lean task file per item to `{run_dir}/tasks/{slug}.md` (target, recipe, fix, verify).
 

@@ -33,6 +33,13 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   discovery skill into its own `diagram-drawing` skill (discovery requires it, so `/discover` is
   unchanged); `/draw-diagram` points the architect at it instead of the whole discovery skill.
 
+- **Brainstorm uses the team's memory.** The architect's `brainstorm` skill now reads the ADR index (and the
+  relevant ADRs), the workspace recipes and platform.md's Established Patterns before giving options; each
+  option says how it fits them, and when an ADR or recipe already decides the question it says so and stops.
+  Applies to every caller (`/brainstorm --technical`, `/patch`, direct dispatches), not only those that asked.
+- **`/patch`'s architect call has an explicit prompt**: workspace, the item, and "return ONE recommended
+  resolution" that `/patch` applies and saves as a recipe.
+
 ### Internal
 - New template evaluation card `agent-skill-loaded` (skill read before writing; the named skill;
   `requires`; no design blocks from a brainstorm), from plugin 1.30.0. `agent-basics` reads a split

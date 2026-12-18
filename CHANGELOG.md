@@ -18,6 +18,8 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+## [1.30.0] — 2026-12-18
+
 ### Changed
 - **`solution-architect` split into a core + agent skills (ADR-010).** The agent file now holds the
   shared rules and an index; each mode lives in `agent-skills/solution-architect/{discovery,design,lite,brainstorm}.md`
@@ -32,7 +34,6 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 - **`/draw-diagram` loads only the diagram rules.** The "Diagram style" section moved out of the
   discovery skill into its own `diagram-drawing` skill (discovery requires it, so `/discover` is
   unchanged); `/draw-diagram` points the architect at it instead of the whole discovery skill.
-
 - **Brainstorm uses the team's memory.** The architect's `brainstorm` skill now reads the ADR index (and the
   relevant ADRs), the workspace recipes and platform.md's Established Patterns before giving options; each
   option says how it fits them, and when an ADR or recipe already decides the question it says so and stops.
@@ -42,7 +43,7 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ### Internal
 - New template evaluation card `agent-skill-loaded` (skill read before writing; the named skill;
-  `requires`; no design blocks from a brainstorm), from plugin 1.30.0. `agent-basics` reads a split
+  `requires`; no unrequested skill read; no design blocks from a brainstorm), from plugin 1.30.0. `agent-basics` reads a split
   agent's skill files for its output blocks. `scripts/agent-skills.test.js`, `scripts/check-agent-split.js` (+ test).
   Reference-resolution tests also scan `agent-skills/`.
 - `docs/design/standalone-usage.md`: corrected — `{plugin_dir}` is not substituted in agent bodies (#142).

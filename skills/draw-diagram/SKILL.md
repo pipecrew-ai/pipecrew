@@ -135,6 +135,7 @@ When the user invokes `/draw-diagram`:
 **Workspace mode**:
 ```
 MODE: discovery
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/discovery.md
 Use the pipecrew:solution-architect agent in discovery mode for workspace
 {slug}. Diagram-only refresh — do NOT rewrite platform.md. Read
 {plugin_dir}/rules/discovery-diagrams.md first. Produce

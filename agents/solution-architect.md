@@ -19,7 +19,7 @@ If either is missing, ask the caller for the workspace slug.
 **No workspace given** (a direct dispatch outside a skill), try in order:
 1. A PipeCrew routing `AGENTS.md` / `CLAUDE.md` in your context or in a parent folder of the current directory lists workspaces with their domain-context and config paths. Exactly one listed, or one whose repos contain the current directory → use it.
 2. `node <plugin root>/scripts/workspace-registry.js --resolve --json`. Use the result only if the current directory is inside that workspace folder or one of the repo paths in its `config.json`; the command can fall back to an unrelated default workspace.
-3. Otherwise work **repo-only**: ground in the current repo's `AGENTS.md` / `CLAUDE.md`, read source where the question needs it, and say in your reply that platform context was missing.
+3. Otherwise work **repo-only**: ground in the current repo's `AGENTS.md` / `CLAUDE.md`, read source only as far as your skill allows, and say in your reply that platform context was missing.
 
 Discovery mode still asks the caller, as above.
 
@@ -54,7 +54,7 @@ Each mode's full instructions live in its own file — an **agent skill**. Load 
    If none is found, do not do the mode's work: reply that the skill file `agent-skills/solution-architect/<skill>.md` could not be found and ask the caller for its path. Never make up the skill's rules.
 4. **Plugin root.** The plugin root is the folder that contains `agent-skills/`. `{plugin_dir}` (in this file and in skill files) means it, and so does `${CLAUDE_PLUGIN_ROOT}` when it was not substituted. Once you have found a skill file, use its plugin root for every script path.
 5. **Cross-references.** "See X above/below" may point to a section that now lives in a skill file, e.g. Design constraints lives in `design`. Read it there only if your skill needs it.
-6. **Output.** Write to the paths the caller gives. With no run dir or output path (a direct dispatch), return the result in your reply — never invent a `runs/…` directory.
+6. **Output.** Write to the paths the caller gives, plus any file your skill itself says to write (e.g. an ADR in `context/adrs/`). With no run dir or output path (a direct dispatch), return the result in your reply — never invent a `runs/…` directory.
 
 ## Decision priority
 

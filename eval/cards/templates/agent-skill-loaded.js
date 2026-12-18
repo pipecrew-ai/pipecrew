@@ -48,6 +48,14 @@ function readsOf(agent, d) {
 
 const where = d => `${d.run}: ${d.file}`;
 
+/** The named skill plus everything it requires, transitively. */
+function closure(skills, name, seen = new Set()) {
+  if (seen.has(name)) return seen;
+  seen.add(name);
+  for (const r of skills[name] || []) closure(skills, r, seen);
+  return seen;
+}
+
 /** skills: { name: requires[] }. dispatches: parsed transcripts. Pure — unit-tested. */
 function judgeSkillRead(agent, skills, dispatches) {
   const bad = [];
@@ -57,6 +65,11 @@ function judgeSkillRead(agent, skills, dispatches) {
     if (named && !before.includes(named)) bad.push(`${where(d)} was told ${named}, read ${before.join(', ')}`);
     const missingReq = before.flatMap(s => (skills[s] || []).filter(r => !before.includes(r)).map(r => `${s} needs ${r}`));
     if (missingReq.length) bad.push(`${where(d)} skipped required skill(s): ${missingReq.join('; ')}`);
+    if (named) {
+      const need = closure(skills, named);
+      const extra = before.filter(s => !need.has(s));
+      if (extra.length) bad.push(`${where(d)} was told ${named}, also read ${extra.join(', ')}`);
+    }
   }
   if (bad.length) return { verdict: 'fail', summary: `${bad.length} of ${dispatches.length} dispatch(es) did not load the right skill first`, reason: 'the core must Read the named skill (and its requires) before anything else', evidence: bad.slice(0, 10) };
   return { verdict: 'pass', summary: `${dispatches.length} dispatch(es) loaded their skill first`, evidence: dispatches.map(where).slice(0, 5) };

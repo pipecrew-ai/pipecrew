@@ -141,7 +141,8 @@ This is rarely worth doing manually — `/deliver` exists precisely because the 
 
 An agent with several modes keeps a small core prompt and loads one **agent skill** per mode from
 `agent-skills/{agent}/{skill}.md` (today: `solution-architect` → `discovery`, `design`, `lite`,
-`brainstorm`). On a direct dispatch:
+`brainstorm`, plus `diagram-drawing`, which `discovery` requires and `/draw-diagram` loads on its
+own). On a direct dispatch:
 
 - **Pass `MODE: <skill>` as the first line.** The agent reads the matching skill (plus any skill it
   `requires`, e.g. `lite` → `design`). With no `MODE:` line it infers one from the request

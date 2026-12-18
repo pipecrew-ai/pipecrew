@@ -29,6 +29,9 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   repo-only; no run dir → answers inline. Callers (`/discover`, `/deliver`, `/deliver-lite`,
   `/brainstorm`, `/draw-diagram`, `/patch`) now pass an `AGENT SKILL:` line; `/deliver` Phase 2 and
   `/patch` also pass `MODE:` now. The root `AGENTS.md` routing row says how to dispatch it directly.
+- **`/draw-diagram` loads only the diagram rules.** The "Diagram style" section moved out of the
+  discovery skill into its own `diagram-drawing` skill (discovery requires it, so `/discover` is
+  unchanged); `/draw-diagram` points the architect at it instead of the whole discovery skill.
 
 ### Internal
 - New template evaluation card `agent-skill-loaded` (skill read before writing; the named skill;

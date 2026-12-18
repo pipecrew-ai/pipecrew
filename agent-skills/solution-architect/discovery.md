@@ -3,7 +3,7 @@ name: discovery
 agent: solution-architect
 description: "Describe existing repos: platform.md, diagrams, audit elevation. Full onboarding or incremental merge."
 when: "MODE: discovery or MODE: discovery-incremental"
-requires: []
+requires: [diagram-drawing]
 ---
 
 ## Discovery mode
@@ -68,16 +68,6 @@ Only read source files when:
 - You're cross-checking a `key_conventions` claim that other repos contradict.
 
 In those cases: target reads, not full repo walks. The discoverer was thorough; trust its enumeration unless the cross-cutting logic forces re-verification.
-
-### Diagram style
-
-**Diagram rules — pick the right file based on the dispatch's diagram style:**
-- **Default (flowchart style)** — read `{plugin_dir}/rules/discovery-diagrams.md`. Produces `architecture-overview.mmd` using Mermaid `flowchart TB` syntax.
-- **C4 style** (when the dispatch sets `diagram_style: c4`) — read `{plugin_dir}/rules/c4-diagrams.md` *instead*. Produces `diagrams/c4-context.mmd` + `diagrams/c4-container.mmd` (and optionally `diagrams/c4-component-{system}.mmd`) using Mermaid `C4Context` / `C4Container` / `C4Component` syntax.
-
-Read whichever rules file applies at the start of every discovery run before drawing. Do NOT load both — they describe different output formats. Do NOT read either in design mode — it wastes context.
-
-The phase prompt from `skills/discover/phases/phase-b2-architect-synthesis.md` (or `skills/draw-diagram/SKILL.md` for standalone diagram refresh) will tell you what to produce in this run, including which diagram style.
 
 ### What you don't do in B2
 

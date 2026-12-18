@@ -406,7 +406,7 @@ test('agent-basics judges: tools (harness tools allowed, null = all), blocks (an
   assert(readAgent('---\nname: x\n---\n').tools === null);
 });
 
-test('agent-skill-loaded judges: skill read before writing, named skill, requires, brainstorm bleed (ADR-010)', () => {
+test('agent-skill-loaded judges: skill read before writing, named skill, requires, extra skills, brainstorm bleed (ADR-010)', () => {
   const { judgeSkillRead, judgeBleed, skillsOf } = require('./cards/templates/agent-skill-loaded');
   const R = (skill) => ({ name: 'Read', input: { file_path: `C:/p/agent-skills/solution-architect/${skill}.md` } });
   const W = { name: 'Write', input: { file_path: 'x' } };
@@ -428,6 +428,15 @@ test('agent-skill-loaded judges: skill read before writing, named skill, require
   const real = skillsOf(path.resolve(__dirname, '..'), 'solution-architect');
   assert(real && JSON.stringify(real.lite) === '["design"]' && real.brainstorm, JSON.stringify(real));
   assert(skillsOf(path.resolve(__dirname, '..'), 'reporter') === null, 'unsplit agent → null');
+  // A run told one skill must not read others it does not require (diagram-drawing must not load discovery).
+  const sk2 = { discovery: ['diagram-drawing'], 'diagram-drawing': [] };
+  const told = s => `MODE: discovery
+AGENT SKILL: {plugin_dir}/agent-skills/solution-architect/${s}.md`;
+  assert(judgeSkillRead('solution-architect', sk2, [d('a', [R('diagram-drawing'), W], told('diagram-drawing'))]).verdict === 'pass');
+  const extra = judgeSkillRead('solution-architect', sk2, [d('a', [R('diagram-drawing'), R('discovery'), W], told('diagram-drawing'))]);
+  assert(extra.verdict === 'fail' && /also read discovery/.test(extra.evidence[0]), JSON.stringify(extra));
+  assert(judgeSkillRead('solution-architect', sk2, [d('a', [R('discovery'), R('diagram-drawing'), W], told('discovery'))]).verdict === 'pass', 'discovery may read what it requires');
+  assert(JSON.stringify(real.discovery) === '["diagram-drawing"]', JSON.stringify(real));
 });
 
 test('skill-basics judges: open phases, unanswered gates, run ended / abandoned', () => {

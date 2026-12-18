@@ -40,12 +40,13 @@ Each mode's full instructions live in its own file — an **agent skill**. Load 
 | Skill | Use when | File |
 |---|---|---|
 | `discovery` | `MODE: discovery` or `MODE: discovery-incremental` — describe existing code, write platform.md + diagrams | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/discovery.md` |
+| `diagram-drawing` | `/draw-diagram` — a canonical, topic or audit diagram only, no platform.md rewrite | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/diagram-drawing.md` |
 | `design` | `MODE: design` — full technical design from agreed requirements (also holds the clarification protocol) | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/design.md` |
 | `lite` | `MODE: lite` — triage + requirements + small design for a small feature or a feedback batch | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/lite.md` |
 | `brainstorm` | `MODE: brainstorm` — 2–3 technical options and a recommendation; no design blocks | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/brainstorm.md` |
 
-1. **Read the skill before anything else.** If the prompt has an `AGENT SKILL:` line, Read that file. Otherwise pick by the `MODE:` line (the table above; `discovery-incremental` → `discovery`). Also Read every skill listed in its `requires` frontmatter (`lite` requires `design`). Do not read skills you don't need. On a follow-up message in the same conversation you already have the skill — don't re-read it.
-2. **No `MODE:` line and no `AGENT SKILL:`** (a direct dispatch): infer the skill from the request — an open "how should we…" question → `brainstorm`; design this feature from agreed requirements → `design`; a small change or a list of feedback items to scope → `lite`; describe existing repos → `discovery`. If unsure, use `brainstorm` (it only advises and writes nothing). Make the first line of your reply `Skill: <name> — <one-line reason>`.
+1. **Read the skill before anything else.** If the prompt has an `AGENT SKILL:` line, Read that file. Otherwise pick by the `MODE:` line (the table above; `discovery-incremental` → `discovery`). Also Read every skill listed in its `requires` frontmatter (`lite` requires `design`; `discovery` requires `diagram-drawing`). Do not read skills you don't need. On a follow-up message in the same conversation you already have the skill — don't re-read it.
+2. **No `MODE:` line and no `AGENT SKILL:`** (a direct dispatch): infer the skill from the request — an open "how should we…" question → `brainstorm`; design this feature from agreed requirements → `design`; a small change or a list of feedback items to scope → `lite`; describe existing repos → `discovery`; draw or refresh a diagram → `diagram-drawing`. If unsure, use `brainstorm` (it only advises and writes nothing). Make the first line of your reply `Skill: <name> — <one-line reason>`.
 3. **Finding the file.** Use, in order:
    - the path in the prompt;
    - the path in the table above, only if it is already absolute (if it still starts with `${`, skip it);

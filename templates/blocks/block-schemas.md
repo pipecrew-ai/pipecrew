@@ -120,7 +120,7 @@ The JSON serves as the addressable index for orchestration (which endpoints to e
 | Field | Type | Notes |
 |-------|------|-------|
 | `entities[]` | array | One entry per entity touched. Empty if no entity changes. |
-| `entities[].name` | string | Entity / class / model name (e.g., `Book`, `Order`). |
+| `entities[].name` | string | Entity / class / model name (e.g., `Product`, `Order`). |
 | `entities[].change_kind` | enum | `added` / `modified` / `removed`. |
 | `entities[].service` | string | Service that owns this entity (must match `config.services` key). |
 | `entities[].fr_ids` | array of strings | FRs this entity supports. |
@@ -154,7 +154,7 @@ If a feature touches no data layer, the producer emits `{"entities": [], "databa
 | `infra_changes[].resources_added[]` | array | New resources this feature creates. |
 | `infra_changes[].resources_modified[]` | array | Existing resources this feature alters. |
 | `infra_changes[].resources_removed[]` | array | Resources this feature deletes (rare). |
-| `*_resources*[].name` | string | Resource logical name (e.g., `BookUploadBucket` for CDK; `aws_s3_bucket.uploads` for Terraform). |
+| `*_resources*[].name` | string | Resource logical name (e.g., `ProductImageBucket` for CDK; `aws_s3_bucket.uploads` for Terraform). |
 | `*_resources*[].kind` | string | Resource type (e.g., `s3.Bucket`, `sqs.Queue`, `iam.Role`). |
 | `*_resources*[].summary` | string | One-line description. |
 | `infra_changes[].cross_stack_refs[]` | array | Resources this feature exposes to or consumes from other stacks. Empty if none. |
@@ -188,13 +188,13 @@ If no infra repo is affected, the producer emits `{"infra_changes": []}` rather 
 | `components[].children` | array of strings | Names of child components (must reference entries in `components[].name` or be widely-recognized library primitives). Used by the implementer to build the component tree. |
 | `routes[]` | array | URL routes added/modified/removed. Empty `[]` when no routing change. |
 | `routes[].id` | string | Stable id, `r-{kebab-path}` (e.g., `r-bulk-upload`). Unique within `routes[]`. Referenced by `TASK_SKELETON` `fe_refs.route_ids`. |
-| `routes[].path` | string | URL path with parameters (e.g., `/publisher/books/bulk-upload`). |
+| `routes[].path` | string | URL path with parameters (e.g., `/admin/products/:productId/images/bulk-upload`). |
 | `routes[].change_kind` | enum | `added` / `modified` / `removed`. |
 | `routes[].page_component` | string | Name of the top-level page component for this route (must reference an entry in `components[].name`). |
-| `routes[].guard` | string \| null | Auth role or guard name (e.g., `publisher`, `admin`). `null` when the route is public. |
+| `routes[].guard` | string \| null | Auth role or guard name (e.g., `customer`, `store_admin`). `null` when the route is public. |
 | `api_integration[]` | array | Service functions in the frontend's API layer that bind to backend endpoints. Empty `[]` when the feature has no API integration (rare for a real feature). |
-| `api_integration[].id` | string | Stable id, `a-{kebab-function}` (e.g., `a-upload-book-batch`). Unique within `api_integration[]`. Referenced by `TASK_SKELETON` `fe_refs.api_ids`. |
-| `api_integration[].service_function` | string | Function name in the API layer (e.g., `uploadBookBatch`). |
+| `api_integration[].id` | string | Stable id, `a-{kebab-function}` (e.g., `a-upload-product-images`). Unique within `api_integration[]`. Referenced by `TASK_SKELETON` `fe_refs.api_ids`. |
+| `api_integration[].service_function` | string | Function name in the API layer (e.g., `uploadProductImages`). |
 | `api_integration[].file` | string | Repo-relative path to the API-layer file where the function lives. |
 | `api_integration[].endpoint` | string | HTTP method + path matching an entry in `API_DESIGN.services[].endpoints[]` (byte-for-byte). |
 | `api_integration[].request_type` / `response_type` | string | TypeScript type names — must match the names generated from the OpenAPI spec for `api-first` services. |

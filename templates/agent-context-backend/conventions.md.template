@@ -59,7 +59,7 @@ This file is the rule book agents read before writing code. It is HUMAN-
 OWNED — agents do not edit it after generation. Surface findings instead.
 
 Each section: list the convention as observed in the code. Cite specific
-file paths as anchors (e.g., "See src/services/BookService.java:42").
+file paths as anchors (e.g., "See src/services/OrderService.java:42").
 Note exceptions explicitly — DON'T pretend the codebase is more uniform
 than it is.
 

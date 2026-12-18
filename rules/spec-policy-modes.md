@@ -135,7 +135,7 @@ spec_policy: code-first
 spec_file: null
 inline_contract: |
   Method: POST
-  Path: /v1/books/{id}/content
+  Path: /v1/products/{productId}/images
   Request: ...
   Response: ...
   Status codes: 201, 400, 403, 409, 422
@@ -155,11 +155,11 @@ infrastructure_impact:
   repo: platform-cdk
   type: cdk
   resources_added:
-    - { name: BookUploadBucket, kind: s3.Bucket, summary: "..." }
+    - { name: ProductImageBucket, kind: s3.Bucket, summary: "..." }
   resources_modified: []
   resources_removed: []
   cross_stack_refs:
-    - { from: BookProcessingQueue, to: publisher-service-stack, purpose: "..." }
+    - { from: ProductImageQueue, to: image-worker-stack, purpose: "..." }
   fr_ids: [FR-1]
 ```
 

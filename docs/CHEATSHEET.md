@@ -91,17 +91,17 @@ requirements, UX, or a new cross-repo contract: it applies decisions, it doesn't
 ### Other standalone invocations
 
 ```bash
-/review publisher-service --branch=feature/my-feature   # per-repo review against the contract
+/review order-service --branch=feature/my-feature   # per-repo review against the contract
 /assess --branch=feature/my-feature                     # cross-repo integration check
 /troubleshoot "uploads 500 since yesterday"             # read-only incident triage → file:line
 /explain --technical "how does a contract get approved?" # cited, cross-repo explanation
-/context-refresh publisher-service --mode=audit         # audit/refresh agent-context
+/context-refresh order-service --mode=audit         # audit/refresh agent-context
 ```
 
 ## The `/deliver` pipeline
 
 ```bash
-/deliver "publishers can choose contract type"
+/deliver "customers can choose a delivery option"
 ```
 
 Eight phases run automatically — **the contract lands before any code is written**:
@@ -235,7 +235,7 @@ for each stack's `spec_policy`.
 `troubleshooter`). Each is stored both as a version-controlled canonical copy at
 `{workspace_root}/{slug}/agents/{role}.md` and a published copy at `~/.claude/agents/{slug}-{role}.md`
 so the `Agent` tool resolves `subagent_type: {slug}-assessor` directly. Naming is `{workspace-slug}-{role}`
-(e.g. `dal-assessor`), so multiple workspaces coexist cleanly.
+(e.g. `shop-assessor`), so multiple workspaces coexist cleanly.
 
 Refresh after hand-editing the canonical copy with `/discover --resume --workspace={slug}`.
 

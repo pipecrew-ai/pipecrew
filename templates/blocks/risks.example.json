@@ -9,7 +9,7 @@
     },
     {
       "id": "R-2",
-      "summary": "Search-svc indexing may lag if `book.uploaded` events queue faster than the consumer drains",
+      "summary": "Thumbnail generation may lag if `product.image-uploaded` events queue faster than image-worker drains them",
       "severity": "low",
       "mitigation": "Monitor consumer lag; alert at >60s; existing autoscaling on the consumer keeps lag bounded under projected load"
     }
@@ -20,14 +20,14 @@
       "tag": "v2",
       "summary": "Auto-retry of failed files in a bulk batch",
       "rationale": "User can manually re-attempt via the UI in v1; auto-retry adds idempotency + dedup complexity not worth the effort for the initial release",
-      "owning_repo": "publisher-frontend"
+      "owning_repo": "admin-frontend"
     },
     {
       "id": "DEF-2",
       "tag": "follow-up",
-      "summary": "Bulk delete and bulk status-change endpoints",
-      "rationale": "Single-book delete and status-change already work; bulk variants can be added once user demand is observed",
-      "owning_repo": "publisher-service"
+      "summary": "Bulk delete of product images",
+      "rationale": "Single-image delete already works; the bulk variant can be added once user demand is observed",
+      "owning_repo": "catalog-service"
     },
     {
       "id": "DEF-3",

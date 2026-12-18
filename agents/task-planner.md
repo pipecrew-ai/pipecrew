@@ -312,8 +312,8 @@ Your final response in `persist` mode is a JSON list — the orchestrator parses
 ```json
 {
   "tasks": [
-    { "task_id": "publishers-contract-type-a1f2c3", "repo_key": "publisher-service", "tier": "M", "title": "DTOs / Models", "file_path": "{run_dir}/tasks/publishers-contract-type-a1f2c3.md" },
-    { "task_id": "publishers-contract-type-b8e4d1", "repo_key": "publisher-service", "tier": "M", "title": "Repository", "file_path": "{run_dir}/tasks/publishers-contract-type-b8e4d1.md" },
+    { "task_id": "customers-delivery-option-a1f2c3", "repo_key": "order-service", "tier": "M", "title": "DTOs / Models", "file_path": "{run_dir}/tasks/customers-delivery-option-a1f2c3.md" },
+    { "task_id": "customers-delivery-option-b8e4d1", "repo_key": "order-service", "tier": "M", "title": "Repository", "file_path": "{run_dir}/tasks/customers-delivery-option-b8e4d1.md" },
     ...
   ],
   "deferred_file": "{workspace_root}/{slug}/deferred/{feature-slug}.md or null",

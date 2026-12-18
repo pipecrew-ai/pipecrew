@@ -22,7 +22,7 @@ description: "Run a workspace's durable acceptance test suite ({workspace_root}/
   "environments": {
     "uat":        { "base_url": "https://uat.example.com", "production": false },
     "staging":    { "base_url": "https://stg.example.com", "production": false,
-                    "services": { "publisher-service": "https://stg-api.example.com" },
+                    "services": { "order-service": "https://stg-api.example.com" },
                     "observability_env": "stg" },   // optional: the env label in context/observability.json (default: the key)
     "production": { "base_url": "https://app.example.com", "production": true }
   }
@@ -33,10 +33,10 @@ No `environments` block (or no `--env`) is fine — the tester verifies cases ag
 ### Examples
 ```
 /run-regression --env=staging                       # full-suite release gate
-/run-regression --env=uat --scope=feature:book-upload   # UAT first-pass + sign-off sheet
+/run-regression --env=uat --scope=feature:product-image-upload   # UAT first-pass + sign-off sheet
 /run-regression --env=production                    # post-deploy smoke (prod_safe only)
 /run-regression                                     # code-grounded verification, whole suite
-/run-regression --env=staging --only=TC-book-upload-03,TC-book-upload-05   # re-run just the failed cases
+/run-regression --env=staging --only=TC-product-image-upload-03,TC-product-image-upload-05   # re-run just the failed cases
 ```
 
 ## Instructions

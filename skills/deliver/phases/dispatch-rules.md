@@ -49,7 +49,7 @@ When the table above does NOT list a plugin-shipped implementer for a type (e.g.
 
    This is a last resort — quality is lower than a workspace-local agent. Log a warning to the scratchpad and suggest the user run `/discover --resume --workspace={slug}` to publish a per-workspace agent for this type.
 
-**When a workspace-local agent exists for a type that ALSO has a plugin agent** (e.g., the user generated `dal-spring-boot-implementer` to override some default behavior): prefer the workspace-local one. Workspace customization wins over plugin defaults. Log the override so the user can audit.
+**When a workspace-local agent exists for a type that ALSO has a plugin agent** (e.g., the user generated `shop-spring-boot-implementer` to override some default behavior): prefer the workspace-local one. Workspace customization wins over plugin defaults. Log the override so the user can audit.
 
 The orchestrator:
 1. **Creates the worktree itself** with `Bash` before dispatching: `cd {repo_path} && git worktree add ../{repo-name}-{feature-slug} -b feature/{feature-slug}`.
@@ -106,7 +106,7 @@ Phase 7 reporter compiles these into: Phase Execution Report, Per-Task Breakdown
 
 Starting at Phase 4.5, implementation sub-tasks and reviewer findings are persisted as **markdown files** under `{run_dir}/tasks/{task-id}.md`.
 
-**Task ID format**: `{feature-slug}-{6-hex-chars}` (e.g., `book-content-upload-a1f2-b3c4d5`).
+**Task ID format**: `{feature-slug}-{6-hex-chars}` (e.g., `product-image-upload-a1f2-b3c4d5`).
 
 **Frontmatter fields**:
 - `id`, `feature`, `title`
@@ -145,7 +145,7 @@ Some dispatched agents (the product-owner, solution-architect, ux-consultant, an
 All events go to `{run_dir}/checkpoints.jsonl` in the unified schema defined at `{plugin_dir}/rules/observability.md`. The schema is shared with `/discover`, `/review`, and `/assess` so the reporter can consume every skill the same way.
 
 **Agent dispatches** → emit `agent_start` **immediately before** every `Agent` tool call, then `agent_end` after it returns. This applies to **every** dispatch — the parallel background agents (Phase 5a/5c/5d implementers, Phase 5.5 reviewers) *and* the agents the orchestrator runs inline (Phase 1 product-owner, Phase 2 solution-architect, Phase 3 openapi-spec-editor, Phase 5b ux-consultant). Without the leading `agent_start` the live site-view never shows the agent in its "working" state — it appears only after it has already finished, and its tokens attach only at completion.
-- `agent_start`: include `agent_type`, `description`, `phase`, `stage` (and `task` when task-scoped). For per-repo agents the `description` MUST encode the repo (e.g. `Backend implementer — publisher-service`, `Code review — publisher-service`) so the view keys each instance to its repo instead of collapsing them into one "cross-repo" card.
+- `agent_start`: include `agent_type`, `description`, `phase`, `stage` (and `task` when task-scoped). For per-repo agents the `description` MUST encode the repo (e.g. `Backend implementer — order-service`, `Code review — order-service`) so the view keys each instance to its repo instead of collapsing them into one "cross-repo" card.
 - `agent_end`: emit the **structure** the orchestrator knows — `agent_type` (never bare `agent`), the **same** repo-encoded `description` as the `agent_start` (+ `task` if it carried one) so consumers can match it, `phase`/`stage`, and `status`. Do **not** include token/duration fields — they aren't visible to the orchestrator; the site-view / reporter derive them from the session transcript, matched by `description` (see `rules/observability.md`).
 
 See `rules/observability.md` for the exact shape of both events.

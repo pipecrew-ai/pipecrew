@@ -55,7 +55,7 @@ agent-context/
 ├── integrations/               <- one file per external system
 │   └── {provider}.md           <- e.g., aws.md, kafka.md, stripe.md
 └── domains/                    <- one file per bounded context
-    └── {context}.md            <- e.g., book-review.md, contracts.md
+    └── {context}.md            <- e.g., order-returns.md, delivery-options.md
 ```
 
 ---

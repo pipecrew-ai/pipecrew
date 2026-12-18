@@ -101,7 +101,7 @@ find {repo_path} -maxdepth 5 \
   | head -10
 ```
 
-If more than one spec is returned for the same repo, pick the first as `spec_file` and record the rest as `additional_specs` — common when one backend service hosts multiple bounded-context APIs (e.g., ABVI backoffice-service hosting backoffice + contract + publisher specs).
+If more than one spec is returned for the same repo, pick the first as `spec_file` and record the rest as `additional_specs` — common when one backend service hosts multiple bounded-context APIs (e.g., an admin-service hosting admin + order + customer specs).
 
 ### Step 3.5: Infer `spec_policy` per service
 
@@ -139,13 +139,13 @@ Show a table and ask for confirmation:
 
 | # | Repo | Type | Role | Spec | Policy | CLAUDE.md | Agent-Context |
 |---|------|------|------|------|--------|-----------|---------------|
-| 1 | abvi-publisher-service | spring-boot | api-service | openapi/specs.yaml | api-first | exists | — |
-| 2 | abvi-pms-frontend | react | frontend | — | — | missing | exists (v2) |
-| 3 | abvi-backends-mock | node-mock | mock-server | — | — | missing | — |
-| 4 | abvi-ops-platform | cdk | infrastructure | — | — | missing | — |
-| 5 | abvi-admin-service | spring-boot | api-service | — | code-first | missing | — |
-| 6 | abvi-event-worker | python-worker | worker | — | no-api | missing | — |
-| 7 | abvi-shared-schemas | schemas | contract | — | — | missing | — |
+| 1 | order-service | spring-boot | api-service | openapi/specs.yaml | api-first | exists | — |
+| 2 | storefront | react | frontend | — | — | missing | exists (v2) |
+| 3 | backends-mock | node-mock | mock-server | — | — | missing | — |
+| 4 | ops-platform | cdk | infrastructure | — | — | missing | — |
+| 5 | admin-service | spring-boot | api-service | — | code-first | missing | — |
+| 6 | event-worker | python-worker | worker | — | no-api | missing | — |
+| 7 | shared-schemas | schemas | contract | — | — | missing | — |
 
 Legend for the `Policy` column:
 - `api-first` — OpenAPI spec exists; /deliver will edit it before implementation.

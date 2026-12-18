@@ -1,10 +1,10 @@
 {
   "_comment": "Canonical example for the REPO_PROFILE block emitted by the repo-discoverer agent (Sonnet) during /discover Phase B2.0. ONE file per repo at {run_dir}/outputs/repo-profiles/{repo-key}.json. The solution-architect (Opus) then reads the full set of profiles in Phase B2 to synthesize platform.md + audit-findings.md + the architecture diagrams. Field reference and consumer list live in block-schemas.md. Producers must match this structure; the architect extracts it via direct Read on the file. Stack-specific fields (under `stack` and `integrations`) are filled when relevant for the repo's role. The _comment field is illustrative only — strip it from real output.",
   "schema_version": 2,
-  "repo_key": "publisher-service",
+  "repo_key": "order-service",
   "type": "spring-boot",
   "role": "api-service",
-  "description": "Owns the editorial workflow for the ABVI catalogue. Accepts publisher submissions, drives each book through review → approval → publication, and manages the contracts that govern royalty terms. The authoritative source for Book and Contract state — every other service consumes its events or HTTP endpoints rather than reading its database directly.",
+  "description": "Owns the order lifecycle for the shop. Accepts orders from customers, drives each order through payment → shipping → delivery, and manages the delivery options customers choose from. The authoritative source for Order and DeliveryOption state — every other service consumes its events or HTTP endpoints rather than reading its database directly.",
   "scanned_at": "2026-05-05T10:30:00Z",
   "head_sha": "7066b304bb21829fad3fe9404c3f0f76de866988",
   "branch": "main",
@@ -17,26 +17,26 @@
   },
 
   "entities": [
-    { "name": "Book", "purpose": "A publication moving through editorial review toward release.", "key_states": ["DRAFT", "REVIEW", "PUBLISHED"], "states_source": "domain/BookStatus.java:3", "entity_kind": "authoritative", "owning_module": "publisher" },
-    { "name": "Publisher", "purpose": "An author or organization that submits books.", "key_states": [], "states_source": null, "entity_kind": "authoritative", "owning_module": "publisher" },
-    { "name": "Contract", "purpose": "The revenue agreement between a publisher and the platform for a given book.", "key_states": ["PENDING", "ACTIVE", "TERMINATED"], "states_source": "domain/ContractStatus.java:3", "entity_kind": "authoritative", "owning_module": "publisher" }
+    { "name": "Order", "purpose": "A customer purchase moving from payment toward delivery.", "key_states": ["PENDING", "PAID", "SHIPPED"], "states_source": "domain/OrderStatus.java:3", "entity_kind": "authoritative", "owning_module": "order" },
+    { "name": "Customer", "purpose": "A shopper who places orders.", "key_states": [], "states_source": null, "entity_kind": "authoritative", "owning_module": "order" },
+    { "name": "DeliveryOption", "purpose": "The shipping method and price a customer chooses for an order.", "key_states": ["ACTIVE", "RETIRED"], "states_source": "domain/DeliveryOptionStatus.java:3", "entity_kind": "authoritative", "owning_module": "order" }
   ],
 
   "endpoints": [
-    { "method": "POST", "path": "/api/v1/books", "auth": "Publisher", "purpose": "Submit a new book" },
-    { "method": "GET",  "path": "/api/v1/books/{id}", "auth": "Publisher", "purpose": "Read a book" },
-    { "method": "PATCH","path": "/api/v1/books/{id}/status", "auth": "ALC Manager", "purpose": "Approve or reject" }
+    { "method": "POST", "path": "/api/v1/orders", "auth": "Customer", "purpose": "Place a new order" },
+    { "method": "GET",  "path": "/api/v1/orders/{id}", "auth": "Customer", "purpose": "Read an order" },
+    { "method": "PATCH","path": "/api/v1/orders/{id}/status", "auth": "Store Admin", "purpose": "Mark as shipped or cancel" }
   ],
 
   "integrations": {
     "outbound_http": [],
     "outbound_events": [
-      { "topic_or_queue": "book.uploaded", "transport": "SQS", "purpose": "Notify reviewers when a book is submitted" }
+      { "topic_or_queue": "order.created", "transport": "SQS", "purpose": "Notify the warehouse when an order is placed" }
     ],
     "outbound_storage": [
-      { "kind": "S3", "name": "abvi-books-{stage}", "purpose": "Cover images + manuscript files" }
+      { "kind": "S3", "name": "shop-invoices-{stage}", "purpose": "Invoice PDFs + shipping labels" }
     ],
-    "inbound_http": ["pms-frontend", "backoffice-service"],
+    "inbound_http": ["storefront", "admin-service"],
     "inbound_events": []
   },
 
@@ -48,8 +48,8 @@
   },
 
   "roles": [
-    { "name": "PUBLISHER", "source": "security/Role.java:4", "description": "Submits and manages their own books" },
-    { "name": "ALC_MANAGER", "source": "security/Role.java:6", "description": "Approves or rejects submissions at the request level" }
+    { "name": "CUSTOMER", "source": "security/Role.java:4", "description": "Places and tracks their own orders" },
+    { "name": "STORE_ADMIN", "source": "security/Role.java:6", "description": "Ships, cancels or refunds any order" }
   ],
 
   "persistence": {
@@ -78,7 +78,7 @@
 
   "audit_findings": [
     { "severity": "HIGH", "file": "ApiKeyValidator.java", "line": 45, "description": "Token comparison uses == not equals() — fails for cached strings outside the constant pool" },
-    { "severity": "MEDIUM", "file": "BookService.java", "line": 88, "description": "Logs raw user-supplied filename without sanitization (log injection risk)" }
+    { "severity": "MEDIUM", "file": "OrderService.java", "line": 88, "description": "Logs raw user-supplied delivery note without sanitization (log injection risk)" }
   ],
 
   "specs": [
@@ -99,5 +99,5 @@
     "scan_truncated": false
   },
 
-  "notes_for_architect": "This repo's auth pattern is inconsistent — flag in platform.md § Established Patterns or Known Constraints. The DTO/entity split convention is clean and worth elevating to workspace-wide pattern. Frontend repo references this service via `pms-frontend/src/api/publisher-api-specs.yaml`."
+  "notes_for_architect": "This repo's auth pattern is inconsistent — flag in platform.md § Established Patterns or Known Constraints. The DTO/entity split convention is clean and worth elevating to workspace-wide pattern. Frontend repo references this service via `storefront/src/api/order-api-specs.yaml`."
 }

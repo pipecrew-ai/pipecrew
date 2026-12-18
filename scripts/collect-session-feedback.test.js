@@ -58,7 +58,7 @@ function sampleLines() {
       message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }] } },
     // real user turn carrying a leading system-reminder that must be stripped
     { type: 'user', sessionId: 'S1', timestamp: '2026-07-01T10:05:00Z',
-      message: { role: 'user', content: '<system-reminder>ambient</system-reminder>\nnever split publisher modules' } },
+      message: { role: 'user', content: '<system-reminder>ambient</system-reminder>\nnever split order modules' } },
     // system-reminder-ONLY user turn — excluded
     { type: 'user', sessionId: 'S1',
       message: { role: 'user', content: '<system-reminder>just context</system-reminder>' } },
@@ -84,7 +84,7 @@ test('keeps only genuine user turns, numbers them C-1..C-n in transcript order',
   assert(r.comments.length === 3, `expected 3 user turns, got ${r.comments.length}`);
   assert(r.comments.map((c) => c.id).join(',') === 'C-1,C-2,C-3', 'ids not sequential');
   assert(r.comments[0].body.includes('modal'), 'turn 1 wrong / out of order');
-  assert(r.comments[1].body === 'never split publisher modules', 'reminder not stripped from turn 2');
+  assert(r.comments[1].body === 'never split order modules', 'reminder not stripped from turn 2');
   assert(r.comments[2].body.includes('Specification'), 'array-content turn not captured');
 });
 

@@ -78,7 +78,7 @@ Lookup rule, per service:
 
 **Tool**: `Agent`
 **subagent_type**: {looked up per service from the table above}
-**description**: Short role-based name, e.g., `"Publisher backend — book content upload"` or `"Order events worker — new contractId field"`
+**description**: Short role-based name, e.g., `"Order backend — product image upload"` or `"Order events worker — new contractId field"`
 **prompt**: the canonical task-ID dispatch template (see Phase 4.5) with the appropriate task file path and worktree path substituted. Do **NOT** inline data model, API design, requirements, spec content, or event schemas — the task file holds all of it.
 
 Dispatch one `Agent` call per affected service. All of them go in the same assistant message as Phase 5c and Phase 5d and the UX half of 5b so they run in parallel (subject to the monorepo-sequential rule above).

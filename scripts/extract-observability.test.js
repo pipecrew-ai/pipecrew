@@ -175,21 +175,21 @@ test('docker-compose: top-level services', () => {
     'docker-compose.yml': `
 version: '3.9'
 services:
-  publisher-api:
-    image: publisher:latest
+  order-api:
+    image: order-service:latest
   worker:
     image: worker:latest
 `,
   });
   const cfg = mkConfig(
     [{ name: 'mock', path: repo, type: 'node-mock', role: 'mock-server' }],
-    { 'publisher-api': {}, 'worker': {} }
+    { 'order-api': {}, 'worker': {} }
   );
   const { exitCode, json } = run(cfg);
   assert(exitCode === 0, `exit ${exitCode}`);
-  const pub = json.log_destinations.find(r => r.container === 'publisher-api');
+  const pub = json.log_destinations.find(r => r.container === 'order-api');
   const wk = json.log_destinations.find(r => r.container === 'worker');
-  assert(pub, 'expected publisher-api container row');
+  assert(pub, 'expected order-api container row');
   assert(wk, 'expected worker container row');
   assert(pub.env === 'local');
   assert(pub.query === 'docker logs {container} --since {since}');

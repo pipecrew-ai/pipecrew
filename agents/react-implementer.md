@@ -26,7 +26,7 @@ Per R1, you've already read the repo's `AGENTS.md`, the agent-context docs it po
 List every file you will create or modify. For fix rounds, use the file:line targets the caller gave you. If anything is ambiguous, emit the `## Assumptions` block per R7 before writing code.
 
 ### 3. Types first
-Add or update types in the API types file(s). Match the spec exactly. If the spec has `{coverImage, pdf, docx, epub}` each with `{present, required, attachmentId}`, your type must be that shape — not a flat boolean fan-out. Export everything the feature module will consume.
+Add or update types in the API types file(s). Match the spec exactly. If the spec has `{thumbnail, pdf, docx}` each with `{present, required, attachmentId}`, your type must be that shape — not a flat boolean fan-out. Export everything the feature module will consume.
 
 ### 4. API services
 Add service methods under the appropriate namespace. Use the spec field names for request bodies and response parsing. Do NOT transform spec shapes into "friendlier" internal shapes — the transformation boundary hides contract drift.

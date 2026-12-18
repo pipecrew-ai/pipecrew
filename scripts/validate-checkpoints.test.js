@@ -17,19 +17,19 @@ const hasWarn = (r, s) => r.warnings.some(x => x.includes(s));
 
 const baseRun = [
   { ts: '2026-04-15T09:12:34Z', event: 'run_start', skill: 'onboard',
-    run_id: '2026-04-15-091234-dal', workspace_slug: 'dal', args: '--workspace=dal' },
+    run_id: '2026-04-15-091234-shop', workspace_slug: 'shop', args: '--workspace=shop' },
   { ts: '2026-04-15T09:14:02Z', event: 'phase_start', skill: 'onboard',
-    run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery' },
+    run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery' },
   { ts: '2026-04-15T09:17:58Z', event: 'agent_end', skill: 'onboard',
-    run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+    run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
     agent_type: 'solution-architect', description: 'Architect discovery',
     input_tokens: 23105, output_tokens: 8942, cache_read_tokens: 45780,
     total_tokens: 77922, tool_uses: 28, duration_ms: 242835, status: 'ok' },
   { ts: '2026-04-15T09:18:05Z', event: 'phase_end', skill: 'onboard',
-    run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+    run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
     duration_ms: 242835 },
   { ts: '2026-04-15T09:28:47Z', event: 'run_end', skill: 'onboard',
-    run_id: '2026-04-15-091234-dal', status: 'completed', duration_ms: 933412 },
+    run_id: '2026-04-15-091234-shop', status: 'completed', duration_ms: 933412 },
 ];
 
 const toLines = arr => arr.map(o => JSON.stringify(o));
@@ -59,7 +59,7 @@ test('invalid ISO timestamp', () => {
 test('unknown event type rejected', () => {
   const evs = JSON.parse(JSON.stringify(baseRun));
   evs.push({ ts: '2026-04-15T09:20:00Z', event: 'agent_begin', skill: 'onboard',
-             run_id: '2026-04-15-091234-dal' });
+             run_id: '2026-04-15-091234-shop' });
   const r = validate(toLines(evs));
   assert(hasErr(r, 'unknown event "agent_begin"'));
 });
@@ -67,7 +67,7 @@ test('unknown event type rejected', () => {
 test('agent_start is a valid event type', () => {
   const evs = JSON.parse(JSON.stringify(baseRun));
   evs.splice(2, 0, { ts: '2026-04-15T09:17:00Z', event: 'agent_start', skill: 'onboard',
-                     run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+                     run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
                      agent_type: 'solution-architect', description: 'Architect discovery' });
   const r = validate(toLines(evs));
   assert(r.errors.length === 0, `unexpected errors: ${r.errors.join('; ')}`);
@@ -75,7 +75,7 @@ test('agent_start is a valid event type', () => {
 
 test('agent_start requires agent_type + description', () => {
   const ev = { ts: '2026-04-15T09:17:00Z', event: 'agent_start', skill: 'onboard',
-               run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery' };
+               run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery' };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'agent_start missing required field "agent_type"'));
   assert(hasErr(r, 'agent_start missing required field "description"'));
@@ -90,32 +90,32 @@ test('unknown skill rejected', () => {
 
 test('run_id format enforced', () => {
   const evs = [{ ts: '2026-04-15T09:12:34Z', event: 'run_start', skill: 'onboard',
-                 run_id: 'not-a-valid-run-id', workspace_slug: 'dal' }];
+                 run_id: 'not-a-valid-run-id', workspace_slug: 'shop' }];
   const r = validate(toLines(evs));
   assert(hasErr(r, 'does not match {YYYY-MM-DD-HHMMSS}'));
 });
 
 test('run_id with collision suffix accepted (-2)', () => {
   const evs = [{ ts: '2026-04-15T09:12:34Z', event: 'run_start', skill: 'onboard',
-                 run_id: '2026-04-15-091234-dal-2', workspace_slug: 'dal' },
+                 run_id: '2026-04-15-091234-shop-2', workspace_slug: 'shop' },
                { ts: '2026-04-15T09:12:35Z', event: 'run_end', skill: 'onboard',
-                 run_id: '2026-04-15-091234-dal-2', status: 'completed', duration_ms: 1000 }];
+                 run_id: '2026-04-15-091234-shop-2', status: 'completed', duration_ms: 1000 }];
   const r = validate(toLines(evs));
   assert(!r.errors.some(e => e.includes('run_id')), 'collision suffix should be accepted');
 });
 
 test('run_start requires workspace_slug', () => {
   const evs = [{ ts: '2026-04-15T09:12:34Z', event: 'run_start', skill: 'onboard',
-                 run_id: '2026-04-15-091234-dal' }];
+                 run_id: '2026-04-15-091234-shop' }];
   const r = validate(toLines(evs));
   assert(hasErr(r, 'run_start missing required field "workspace_slug"'));
 });
 
 test('run_end requires status + duration_ms', () => {
   const evs = [{ ts: '2026-04-15T09:12:34Z', event: 'run_start', skill: 'onboard',
-                 run_id: '2026-04-15-091234-dal', workspace_slug: 'dal' },
+                 run_id: '2026-04-15-091234-shop', workspace_slug: 'shop' },
                { ts: '2026-04-15T09:28:47Z', event: 'run_end', skill: 'onboard',
-                 run_id: '2026-04-15-091234-dal' }];
+                 run_id: '2026-04-15-091234-shop' }];
   const r = validate(toLines(evs));
   assert(hasErr(r, 'run_end missing required field "status"'));
   assert(hasErr(r, 'run_end missing required field "duration_ms"'));
@@ -138,7 +138,7 @@ test('agent_end status enum enforced', () => {
 test('agent_end allows status=failed with no token fields (tool errored early)', () => {
   const evs = JSON.parse(JSON.stringify(baseRun));
   evs[2] = { ts: '2026-04-15T09:17:58Z', event: 'agent_end', skill: 'onboard',
-             run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+             run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
              agent_type: 'solution-architect', description: 'Architect discovery',
              status: 'failed' };
   const r = validate(toLines(evs));
@@ -155,7 +155,7 @@ test('agent_end rejects negative token count', () => {
 test('orch_checkpoint requires jsonl_offset + orch_since_last', () => {
   const evs = JSON.parse(JSON.stringify(baseRun));
   evs.splice(3, 0, { ts: '2026-04-15T09:18:00Z', event: 'orch_checkpoint', skill: 'onboard',
-                     run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery' });
+                     run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery' });
   const r = validate(toLines(evs));
   assert(hasErr(r, 'orch_checkpoint missing required field "jsonl_offset"'));
   assert(hasErr(r, 'orch_checkpoint missing required field "orch_since_last"'));
@@ -163,7 +163,7 @@ test('orch_checkpoint requires jsonl_offset + orch_since_last', () => {
 
 test('orch_checkpoint.orch_since_last requires input+output tokens', () => {
   const ev = { ts: '2026-04-15T09:18:00Z', event: 'orch_checkpoint', skill: 'onboard',
-               run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+               run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
                jsonl_offset: 284500, orch_since_last: { cache_read_tokens: 40000 } };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'orch_since_last missing required "input_tokens"'));
@@ -172,7 +172,7 @@ test('orch_checkpoint.orch_since_last requires input+output tokens', () => {
 
 test('orch_checkpoint valid shape passes', () => {
   const ev = { ts: '2026-04-15T09:18:00Z', event: 'orch_checkpoint', skill: 'onboard',
-               run_id: '2026-04-15-091234-dal', phase: 'B2', stage: 'Architect Discovery',
+               run_id: '2026-04-15-091234-shop', phase: 'B2', stage: 'Architect Discovery',
                jsonl_offset: 284500, orch_since_last: { input_tokens: 1240, output_tokens: 3100, cache_read_tokens: 42000 } };
   const r = validate(toLines([ev]));
   assert(!hasErr(r, 'orch_checkpoint'), `unexpected: ${r.errors.join(';')}`);
@@ -180,7 +180,7 @@ test('orch_checkpoint valid shape passes', () => {
 
 test('bash_slow below 5000ms threshold rejected', () => {
   const ev = { ts: '2026-04-15T09:15:20Z', event: 'bash_slow', skill: 'feature',
-               run_id: '2026-04-15-104502-book-upload', phase: '5a', stage: 'Backend',
+               run_id: '2026-04-15-104502-product-upload', phase: '5a', stage: 'Backend',
                duration_ms: 3000, cmd_summary: 'mvn test' };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'below 5000ms threshold'));
@@ -188,7 +188,7 @@ test('bash_slow below 5000ms threshold rejected', () => {
 
 test('bash_slow cmd_summary over 60 chars rejected', () => {
   const ev = { ts: '2026-04-15T09:15:20Z', event: 'bash_slow', skill: 'feature',
-               run_id: '2026-04-15-104502-book-upload', phase: '5a', stage: 'Backend',
+               run_id: '2026-04-15-104502-product-upload', phase: '5a', stage: 'Backend',
                duration_ms: 8000, cmd_summary: 'x'.repeat(80) };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'exceeds 60 chars'));
@@ -196,7 +196,7 @@ test('bash_slow cmd_summary over 60 chars rejected', () => {
 
 test('retry requires agent_type + description + retry_reason', () => {
   const ev = { ts: '2026-04-15T09:16:00Z', event: 'retry', skill: 'feature',
-               run_id: '2026-04-15-104502-book-upload', phase: '5a', stage: 'Backend' };
+               run_id: '2026-04-15-104502-product-upload', phase: '5a', stage: 'Backend' };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'retry missing required field "agent_type"'));
   assert(hasErr(r, 'retry missing required field "description"'));
@@ -205,7 +205,7 @@ test('retry requires agent_type + description + retry_reason', () => {
 
 test('gate_open valid shape passes', () => {
   const ev = { ts: '2026-04-15T09:18:30Z', event: 'gate_open', skill: 'deliver',
-               run_id: '2026-04-15-104502-book-upload', phase: '3', gate: 'approval',
+               run_id: '2026-04-15-104502-product-upload', phase: '3', gate: 'approval',
                question: 'Approve these spec changes?' };
   const r = validate(toLines([ev]));
   assert(r.errors.length === 0, `unexpected errors: ${r.errors.join('; ')}`);
@@ -213,7 +213,7 @@ test('gate_open valid shape passes', () => {
 
 test('gate_open requires phase + gate + question', () => {
   const ev = { ts: '2026-04-15T09:18:30Z', event: 'gate_open', skill: 'deliver',
-               run_id: '2026-04-15-104502-book-upload' };
+               run_id: '2026-04-15-104502-product-upload' };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'gate_open missing required field "phase"'));
   assert(hasErr(r, 'gate_open missing required field "gate"'));
@@ -222,21 +222,21 @@ test('gate_open requires phase + gate + question', () => {
 
 test('gate_open gate-kind enum enforced', () => {
   const ev = { ts: '2026-04-15T09:18:30Z', event: 'gate_open', skill: 'deliver',
-               run_id: '2026-04-15-104502-book-upload', phase: '3', gate: 'yolo', question: 'x?' };
+               run_id: '2026-04-15-104502-product-upload', phase: '3', gate: 'yolo', question: 'x?' };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'not in approval|clarify|fix-round'), r.errors.join(';'));
 });
 
 test('gate_close valid (with duration_ms) passes', () => {
   const ev = { ts: '2026-04-15T09:19:05Z', event: 'gate_close', skill: 'deliver',
-               run_id: '2026-04-15-104502-book-upload', duration_ms: 35000 };
+               run_id: '2026-04-15-104502-product-upload', duration_ms: 35000 };
   const r = validate(toLines([ev]));
   assert(r.errors.length === 0, `unexpected errors: ${r.errors.join('; ')}`);
 });
 
 test('gate_close rejects negative duration_ms', () => {
   const ev = { ts: '2026-04-15T09:19:05Z', event: 'gate_close', skill: 'deliver',
-               run_id: '2026-04-15-104502-book-upload', duration_ms: -1 };
+               run_id: '2026-04-15-104502-product-upload', duration_ms: -1 };
   const r = validate(toLines([ev]));
   assert(hasErr(r, 'duration_ms must be non-negative integer'));
 });
@@ -276,7 +276,7 @@ test('non-monotonic ts warns', () => {
 test('multiple run_ids in one file warns', () => {
   const evs = [...baseRun.slice(0, 3),
     { ts: '2026-04-15T09:30:00Z', event: 'run_start', skill: 'feature',
-      run_id: '2026-04-15-093000-book-upload', workspace_slug: 'dal' },
+      run_id: '2026-04-15-093000-product-upload', workspace_slug: 'shop' },
   ];
   const r = validate(toLines(evs));
   assert(hasWarn(r, 'events from 2 run_ids'));
@@ -326,7 +326,7 @@ test('run_end plugin_issues_filed must be a non-negative integer', () => {
 });
 
 test('test-and-fix skill is accepted', () => {
-  const id = '2026-11-19-120000-book-upload';
+  const id = '2026-11-19-120000-product-upload';
   const r = validate(toLines([
     { ts: '2026-11-19T12:00:00Z', event: 'run_start', skill: 'test-and-fix', run_id: id, workspace_slug: 'acme' },
     { ts: '2026-11-19T12:05:00Z', event: 'run_end', skill: 'test-and-fix', run_id: id, status: 'completed', duration_ms: 1 },

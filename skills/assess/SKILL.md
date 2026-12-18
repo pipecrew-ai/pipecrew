@@ -19,7 +19,7 @@ description: "Standalone cross-repo assessment. Checks a feature branch across a
 
 ### Examples
 ```
-/assess --branch=feature/contract-types
+/assess --branch=feature/delivery-options
 /assess --branch=feature/upload --workspace=my-platform --requirements=./requirements.md
 ```
 
@@ -52,7 +52,7 @@ Assess anyway? (yes / no)
 ### Step 4: Dispatch the assessor
 
 **Tool**: `Agent`
-**subagent_type**: `dal-assessor` (or `{workspace}-assessor` if a workspace-specific one exists at `{workspace_root}/{slug}/agents/assessor.md`)
+**subagent_type**: `shop-assessor` (or `{workspace}-assessor` if a workspace-specific one exists at `{workspace_root}/{slug}/agents/assessor.md`)
 **description**: `"Cross-repo assessment — {branch}"`
 **prompt**:
 

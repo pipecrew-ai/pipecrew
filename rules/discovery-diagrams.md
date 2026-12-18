@@ -30,9 +30,9 @@ It renders live in the site-view "Project" drawer via `mermaid.js`.
 
 ### Node labels — short and scannable
 
-- Drop organization/company prefixes (e.g., `abvi-`) from service names unless the prefix IS the AWS resource name.
-- Databases: use short logical names (`auth_db`, `publisher_db`), not the full AWS name (`abvi_auth_db_prod`).
-- Object storage (S3): use a short logical purpose (`books S3`, `bulk upload S3`) rather than the full bucket name — the cylinder shape is narrow and long names get truncated. Full AWS resource names don't belong in this high-level view.
+- Drop organization/company prefixes (e.g., `shop-`) from service names unless the prefix IS the AWS resource name.
+- Databases: use short logical names (`auth_db`, `orders_db`), not the full AWS name (`shop_auth_db_prod`).
+- Object storage (S3): use a short logical purpose (`product images S3`, `bulk upload S3`) rather than the full bucket name — the cylinder shape is narrow and long names get truncated. Full AWS resource names don't belong in this high-level view.
 - Queues: short logical name (`email-send`, `bulk-review`), same reason.
 - Prefer single-line labels. Use `<br/>` only when a meaningful two-part split clarifies the role.
 
@@ -83,7 +83,7 @@ Services get the largest/bold font — they're the visual-dominant row. Data sou
 
 ### Simplification discipline — target and checklist
 
-- Target: **~10 nodes, 12-15 edges.** If more, cut. Collapse duplicates (one "S3 books" node rather than `book-metadata` + `book-data` if they serve the same purpose).
+- Target: **~10 nodes, 12-15 edges.** If more, cut. Collapse duplicates (one "S3 product images" node rather than `image-originals` + `image-thumbnails` if they serve the same purpose).
 - After drafting, step back and ask: *"Can a new team member see the system shape in 30 seconds?"* If not, cut more. Common cuts: inter-service reads, duplicate data sources, actor nodes, edge infra.
 
 ### Lexical safety (parse-error prevention)
@@ -100,12 +100,12 @@ Walk this checklist item-by-item. If any item fails, fix the diagram. Do NOT ret
 2. **Lambdas are INSIDE `Backend services`** (not their own category). Every Python Lambda, every async worker, every non-HTTP code unit = a backend service node.
 3. **No excluded blocks**: zero user/actor nodes, zero external-system nodes (Zoho, Stripe, etc.), zero edge infra (CloudFront, ALB, Nginx), zero Secrets Manager, zero capability-domain groupings ("Identity", "Review Workflow"), zero mock servers.
 4. **Every edge is labeled**. Run your eye down every `-->` and `-.->` line. Even service→own-DB edges need a label — use `access` if nothing better fits.
-5. **Labels are ONE word** (`REST`, `access`, `validate`, `queue`, `poll`, `event`, `publish`, `upload`). Multi-word labels (`Feign PublisherClient`) are implementation detail — drop them, don't draw them here.
+5. **Labels are ONE word** (`REST`, `access`, `validate`, `queue`, `poll`, `event`, `publish`, `upload`). Multi-word labels (`Feign CustomerClient`) are implementation detail — drop them, don't draw them here.
 6. **Zero inter-service validate/read noise**: no `PUB -->|validate| UM`, no `BO -->|read| PUB`, no routine cross-service Feign edges — they're noise at this altitude.
 7. **classDef palette matches EXACTLY** — copy the fill/stroke/color hex codes from the palette block above. The queue is `fill:#FDECEA` (red), NOT purple (`#F3E8FD`). The frontend class is `font-size:14px` with normal weight, NOT bold 17px. Only the `service` class is 17px bold.
 8. **No HTML tags in labels except `<br/>`**. Grep your output for `<b>`, `<span>`, `<font>`, `<div>`, `<em>`, `<i>`, `<strong>` — if any appear, strip them. Let `classDef` do the styling.
-9. **Data-source labels are short** (`auth_db`, `books S3`) — if any label would be clipped by the cylinder shape, shorten it further. Full AWS resource names don't belong in this high-level view.
-10. **Node count ≤ 15**. If higher, collapse duplicates (e.g., `book-metadata` + `book-data` S3 buckets → one `books S3` node).
+9. **Data-source labels are short** (`auth_db`, `images S3`) — if any label would be clipped by the cylinder shape, shorten it further. Full AWS resource names don't belong in this high-level view.
+10. **Node count ≤ 15**. If higher, collapse duplicates (e.g., `image-originals` + `image-thumbnails` S3 buckets → one `images S3` node).
 11. **Init directive on line 1** — the `%%{init: ...}%%` line is present with the exact config defined above.
 12. **Lexical safety**: grep for `-.` followed by any text containing `.` before `.->` — that's a parse error waiting to happen.
 

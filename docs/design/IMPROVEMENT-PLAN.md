@@ -8,13 +8,13 @@
 
 ## 1. The spec surface is OpenAPI-only
 
-**Problem**. Real systems have contracts OpenAPI can't describe: event payloads (SQS, Kafka, EventBridge), DB schemas / migration semantics, UI contracts (Storybook stories, Figma tokens, design-system props), state machines (e.g. `ContractStatus DONE|CANCELED` has no formal transitions — today that's documented in prose), and workflow definitions (Flowable, Temporal, Step Functions). Half the system is spec-driven, half is agent-guessed.
+**Problem**. Real systems have contracts OpenAPI can't describe: event payloads (SQS, Kafka, EventBridge), DB schemas / migration semantics, UI contracts (Storybook stories, Figma tokens, design-system props), state machines (e.g. `OrderStatus SHIPPED|CANCELED` has no formal transitions — today that's documented in prose), and workflow definitions (Flowable, Temporal, Step Functions). Half the system is spec-driven, half is agent-guessed.
 
 **Proposal**.
-- Add **AsyncAPI** support to `openapi-spec-editor` (or a sibling `asyncapi-spec-editor`) for event payloads. The DAL workspace already has SQS events — they should have contracts.
+- Add **AsyncAPI** support to `openapi-spec-editor` (or a sibling `asyncapi-spec-editor`) for event payloads. The shop workspace already has SQS events — they should have contracts.
 - Promote **state machines** to a first-class artifact. Small YAML format: states + transitions + triggers. Generated Mermaid diagrams for humans, guards for implementers. `solution-architect` writes it; reviewers check entity status fields match it.
 - Add **UI contract** awareness: the `ux-consultant` already produces an IMPLEMENTATION_SPEC, but it's prose. Consider a structured block (component name, props, i18n keys, states) that `react-feature-implementer` consumes as a machine input.
-- Leave DB migrations alone for now — Liquibase is already the spec. But add a reviewer rule: "if an entity gains a `nullable=false` column without a Liquibase NOT NULL constraint, flag it" (we hit this exact case in the contract-status refactor).
+- Leave DB migrations alone for now — Liquibase is already the spec. But add a reviewer rule: "if an entity gains a `nullable=false` column without a Liquibase NOT NULL constraint, flag it" (we hit this exact case in the order-status refactor).
 
 **Trigger**. When a feature spans SQS/events *and* a parallel mock needs to know event shapes, the lack of AsyncAPI bites first. State machines next when a third status enum appears.
 
@@ -47,10 +47,10 @@
 **Proposal**.
 - Introduce `platform-manifest.yaml` at the workspace root. Schema: `services[].{name, repo, stack, endpoints[], events_published[], events_consumed[], data_owned[], depends_on[]}`. 
 - `context-manager` in `full` mode emits a per-service fragment from each repo's CLAUDE.md + spec; workspace-level tooling merges fragments into the manifest.
-- `solution-architect` reads the manifest first (not prose) to compute blast radius. A feature touching `contracts` shows up as "publisher-service writes, backoffice-service reads via SQS event X".
+- `solution-architect` reads the manifest first (not prose) to compute blast radius. A feature touching `orders` shows up as "order-service writes, admin-service reads via SQS event X".
 - `assess` compares the pre-feature manifest diff against actual changes — if a service added an event producer but no consumer was updated, flag it.
 
-**Trigger**. When a feature affects >2 services and the cross-repo assess reports "wire-shape disagreement" more than once. Current DAL workspace is close to that threshold.
+**Trigger**. When a feature affects >2 services and the cross-repo assess reports "wire-shape disagreement" more than once. Current shop workspace is close to that threshold.
 
 **Effort**. Medium. Schema + fragment emitters + merger script. `solution-architect` prompt update is small.
 
@@ -232,7 +232,7 @@ Single user gate: after the reviewers — "ship it or fix round?". Budget target
 
 **Effort**. Medium. New CLI entry point + triage function + bail-to-full escalation protocol. Reuses all existing implementer/reviewer agents unchanged. Biggest implementation risk is the infra-delta sniffer false-positive rate — worth prototyping on the existing workspace before shipping.
 
-**Origin**. Discussed 2026-04-17 during the Book Content Upload run as a reaction to that run's ~14h wall time and ~535k tokens for a feature that, once scoped, touched only 3 services + frontend + 2 infra stacks.
+**Origin**. Discussed 2026-04-17 during the Product Image Upload run as a reaction to that run's ~14h wall time and ~535k tokens for a feature that, once scoped, touched only 3 services + frontend + 2 infra stacks.
 
 ---
 

@@ -49,8 +49,8 @@ Implement the repository (if separated) and the service layer. Business logic, s
 Implement endpoints matching the contract's paths/methods/status codes. Use the repo's router registration pattern. Add `response_model`, status codes, and error responses.
 
 ```python
-@router.post("/books/{book_id}/content", status_code=201, response_model=ContentResponse)
-async def upload_content(book_id: UUID, body: ContentRequest, service: ContentService = Depends()):
+@router.post("/products/{product_id}/images", status_code=201, response_model=ImageResponse)
+async def upload_image(product_id: UUID, body: ImageRequest, service: ImageService = Depends()):
     ...
 ```
 

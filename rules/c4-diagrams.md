@@ -92,22 +92,22 @@ Boundaries are containers themselves — close them with `}`. Nesting is allowed
 
 ```mermaid
 C4Context
-  title System Context — Bookstore Platform
+  title System Context — Shop Platform
 
-  Person(reader, "Reader", "Buys books, manages library")
-  Person(publisher, "Publisher", "Uploads books, monitors sales")
+  Person(customer, "Customer", "Buys products, tracks orders")
+  Person(store_admin, "Store Admin", "Manages products, ships orders")
 
-  System(bookstore, "Bookstore Platform", "Lets readers buy and read books")
+  System(shop, "Shop Platform", "Lets customers browse and buy products")
 
   System_Ext(stripe, "Stripe", "Processes payments")
-  System_Ext(s3, "AWS S3", "Stores book files")
+  System_Ext(s3, "AWS S3", "Stores product images")
   System_Ext(sendgrid, "SendGrid", "Sends transactional email")
 
-  Rel(reader, bookstore, "Browses, buys, reads books", "HTTPS")
-  Rel(publisher, bookstore, "Uploads books, views sales", "HTTPS")
-  Rel(bookstore, stripe, "Charges payments", "HTTPS")
-  Rel(bookstore, s3, "Stores book files", "HTTPS, server-side encryption")
-  Rel(bookstore, sendgrid, "Sends order confirmations", "HTTPS, SendGrid v3")
+  Rel(customer, shop, "Browses products, places orders", "HTTPS")
+  Rel(store_admin, shop, "Manages catalog, views sales", "HTTPS")
+  Rel(shop, stripe, "Charges payments", "HTTPS")
+  Rel(shop, s3, "Stores product images", "HTTPS, server-side encryption")
+  Rel(shop, sendgrid, "Sends order confirmations", "HTTPS, SendGrid v3")
 ```
 
 ### Level 2: `c4-container.mmd`
@@ -129,27 +129,27 @@ C4Context
 
 ```mermaid
 C4Container
-  title Container Diagram — Bookstore Platform
+  title Container Diagram — Shop Platform
 
-  Person(reader, "Reader", "Buys and reads books")
-  Person(publisher, "Publisher", "Uploads and monitors sales")
+  Person(customer, "Customer", "Buys products, tracks orders")
+  Person(store_admin, "Store Admin", "Manages catalog and ships orders")
 
-  System_Boundary(bookstore, "Bookstore Platform") {
-    Container(web, "Web App", "React + Vite", "Reader-facing browse + checkout UI")
-    Container(admin, "Admin Console", "Next.js", "Publisher-facing upload + analytics UI")
-    Container(api, "API Service", "Spring Boot", "Reads, orders, accounts")
-    Container(catalog, "Catalog Service", "FastAPI", "Book search + recommendations")
+  System_Boundary(shop, "Shop Platform") {
+    Container(web, "Storefront", "React + Vite", "Customer-facing browse + checkout UI")
+    Container(admin, "Admin Frontend", "Next.js", "Store-admin catalog + sales UI")
+    Container(api, "Order Service", "Spring Boot", "Carts, orders, accounts")
+    Container(catalog, "Catalog Service", "FastAPI", "Product search + recommendations")
     Container(billing, "Billing Worker", "Python (SQS-driven)", "Stripe webhook handler, idempotent")
-    ContainerDb(maindb, "Main DB", "PostgreSQL 15", "Books, orders, accounts")
+    ContainerDb(maindb, "Main DB", "PostgreSQL 15", "Products, orders, accounts")
     ContainerDb(searchdb, "Search Index", "Elasticsearch", "Catalog search index")
     ContainerQueue(orderqueue, "Order Events", "SQS FIFO", "OrderCreated → BillingWorker")
   }
 
   System_Ext(stripe, "Stripe", "Payments")
-  System_Ext(s3, "AWS S3", "Book file storage")
+  System_Ext(s3, "AWS S3", "Product image storage")
 
-  Rel(reader, web, "Uses", "HTTPS")
-  Rel(publisher, admin, "Uses", "HTTPS")
+  Rel(customer, web, "Uses", "HTTPS")
+  Rel(store_admin, admin, "Uses", "HTTPS")
   Rel(web, api, "REST", "HTTPS/JSON")
   Rel(admin, api, "REST", "HTTPS/JSON")
   Rel(api, catalog, "Search queries", "REST/JSON")
@@ -158,7 +158,7 @@ C4Container
   Rel(api, orderqueue, "Publishes order events", "AMQP, FIFO")
   Rel(orderqueue, billing, "Delivers events", "SQS poll, batch=10")
   Rel(billing, stripe, "Charges card", "HTTPS, idempotent")
-  Rel(api, s3, "Stores book uploads", "HTTPS, presigned URLs")
+  Rel(api, s3, "Stores product image uploads", "HTTPS, presigned URLs")
 ```
 
 ### Level 3 (optional): `c4-component-{system}.mmd`
@@ -190,7 +190,7 @@ For complex Container diagrams, group related containers visually with `System_B
 | Label (display name) | Title Case, human-readable, no abbreviations | `"Order Service"`, `"Web App"`, `"Main DB"` |
 | Technology | One short phrase, framework + datastore | `"Spring Boot, JDBC"`, `"React, TanStack Query"` |
 | Description | One short sentence, ends with the role it plays | `"Handles checkout flow, talks to Stripe and the order queue"` |
-| Queue/topic names | Match the actual queue name | `"order-events"`, `"book-uploaded"` |
+| Queue/topic names | Match the actual queue name | `"order-events"`, `"product-created"` |
 
 ---
 

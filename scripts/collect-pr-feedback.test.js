@@ -47,7 +47,7 @@ function sampleBundle() {
     repo: 'org/repo',
     number: 31,
     prView: {
-      title: 'Bulk content-rating tasks',
+      title: 'Bulk refund approvals',
       state: 'MERGED',
       merged: true,
       headRefName: 'feature/l2-bulk-tasks-review',

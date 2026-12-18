@@ -106,10 +106,10 @@ expectAllow('kubectl describe deployment bulk-uploader -n data');
 expectAllow('kubectl top pods -n data');
 
 // Docker reads
-expectAllow('docker logs publisher-api --since 30m');
+expectAllow('docker logs order-api --since 30m');
 expectAllow('docker ps -a');
-expectAllow('docker inspect publisher-api');
-expectAllow('docker stats --no-stream publisher-api');
+expectAllow('docker inspect order-api');
+expectAllow('docker stats --no-stream order-api');
 
 // journalctl read with --since
 expectAllow("journalctl -u edge-gateway.service --since '1 hour ago'");
@@ -166,10 +166,10 @@ expectDeny('kubectl rollout restart deployment foo');
 expectDeny('kubectl port-forward svc/foo 8080:80');
 
 // Docker mutations
-expectDeny('docker rm -f publisher-api');
-expectDeny('docker exec -it publisher-api bash');
+expectDeny('docker rm -f order-api');
+expectDeny('docker exec -it order-api bash');
 expectDeny('docker run --rm alpine echo hi');
-expectDeny('docker kill publisher-api');
+expectDeny('docker kill order-api');
 expectDeny('docker prune -f');
 
 // Service control
@@ -215,7 +215,7 @@ expectDeny('redis-cli FLUSHALL', 'redis-cli mutation');
 expectDeny('aws logs tail /aws/ecs/x --follow', 'follow mode');
 expectDeny('kubectl logs -f pod-foo', 'follow mode');
 expectDeny('kubectl get pods --watch', '--watch');
-expectDeny('docker stats publisher-api', '--no-stream');
+expectDeny('docker stats order-api', '--no-stream');
 
 // Privilege escalation
 expectDeny('sudo aws logs tail /aws/x', 'sudo');

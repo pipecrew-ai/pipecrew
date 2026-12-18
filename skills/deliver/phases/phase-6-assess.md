@@ -46,7 +46,7 @@ Do NOT pass requirements or architecture files in the prompt. The assessor is fo
 Launch the `{slug}-assessor` agent (published by onboarding Phase C Step 3 to the harness user-level agents dir — `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor). If it does not exist, fall back to `subagent_type: general-purpose` with a preamble that reads `{workspace_root}/{slug}/agents/assessor.md` — and log a warning prompting `/discover --resume --workspace={slug}` to publish workspace agents.
 
 **Tool**: `Agent`
-**subagent_type**: `{slug}-assessor` (substitute actual slug, e.g., `dal-assessor`)
+**subagent_type**: `{slug}-assessor` (substitute actual slug, e.g., `shop-assessor`)
 **description**: `"Cross-repo assessment — {feature-slug}"`
 
 ```
@@ -152,13 +152,13 @@ Read the JSON:
    ```json
    "frontend_verify": {
      "frontend_cmd": "npm run dev",
-     "frontend_cwd_repo": "abvi-pms-frontend",
+     "frontend_cwd_repo": "storefront",
      "base_url": "http://localhost:5173",
      "backend": "mock",                 // "mock" | "backend"
      "mock_cmd": "npm start",
-     "mock_cwd_repo": "abvi-backends-mock",
+     "mock_cwd_repo": "backends-mock",
      "ready_path": "/",                 // path to poll for readiness
-     "routes": ["/alc/content-rating/tasks"]   // optional default routes to check
+     "routes": ["/admin/returns"]   // optional default routes to check
    }
    ```
 2. **Inference** — if no block: frontend `frontend_cmd` from the frontend repo's `package.json` (`dev` script) at the Phase 5 worktree path; `base_url` from its Vite/Next default; mock command from the mock repo's `package.json` (`start`/`dev`). Read each repo's `CLAUDE.md` "Build & run" section for the authoritative command if present.
@@ -180,9 +180,9 @@ The app is running:
 
 ROUTES / USE-CASES TO VERIFY (map each FR to a concrete UI action):
 {for each FR the frontend owns: FR-id + the user action that exercises it, e.g.
- - FR-1: navigate {route}; confirm the task list renders with rows
- - FR-2: select 2 rows, click Claim; confirm the result dialog shows per-task outcomes
- - FR-4: select a row, click Download; confirm a network POST to /content-rating/tasks/download returns 200 application/zip}
+ - FR-1: navigate {route}; confirm the returns list renders with rows
+ - FR-2: select 2 rows, click Approve; confirm the result dialog shows per-return outcomes
+ - FR-4: select a row, click Download; confirm a network POST to /returns/download returns 200 application/zip}
 
 FOR EACH use-case:
 1. navigate / interact via the MCP tools.

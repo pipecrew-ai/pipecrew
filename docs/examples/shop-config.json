@@ -1,0 +1,85 @@
+{
+  "workspace": {
+    "name": "Online Shop",
+    "slug": "shop",
+    "primary_language": "en"
+  },
+
+  "repos": {
+    "order-service": {
+      "path": "C:/work/shop/order-service",
+      "type": "spring-boot",
+      "role": "api-service",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Customer-facing REST API — orders, delivery options, payments"
+    },
+    "admin-service": {
+      "path": "C:/work/shop/admin-service",
+      "type": "spring-boot",
+      "role": "api-service",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Internal admin API — product catalog, returns, reports"
+    },
+    "user-management": {
+      "path": "C:/work/shop/user-management",
+      "type": "spring-boot",
+      "role": "api-service",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Auth, user profiles, roles"
+    },
+    "frontend": {
+      "path": "C:/work/shop/storefront",
+      "type": "react",
+      "role": "frontend",
+      "description": "Storefront — React + TypeScript SPA",
+      "spec_copies": {
+        "order-service": "src/api/order-api-specs.yaml",
+        "admin-service": "src/api/admin-api-specs.yaml"
+      }
+    },
+    "mock-server": {
+      "path": "C:/work/shop/backends-mock",
+      "type": "node-mock",
+      "role": "mock-server",
+      "description": "Express mock server mirroring real backend APIs",
+      "spec_copies": {
+        "order-service": "order-service/specs.yaml",
+        "admin-service": "admin-service/specs.yaml"
+      }
+    },
+    "infra": {
+      "path": "C:/work/shop/ops-platform",
+      "type": "cdk",
+      "role": "infrastructure",
+      "description": "AWS CDK stacks — SQS, S3, Fargate"
+    }
+  },
+
+  "services": {
+    "order": {
+      "repo": "order-service",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Order management — orders, delivery options, payments"
+    },
+    "admin": {
+      "repo": "admin-service",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Internal management — product catalog, returns, reports"
+    },
+    "user-management": {
+      "repo": "user-management",
+      "spec_file": "openapi/specs.yaml",
+      "description": "Auth and user management"
+    }
+  },
+
+  "domain": {
+    "name": "Online Shop",
+    "primary_entities": ["Product", "Customer", "Order", "DeliveryOption", "Return"],
+    "user_roles": ["Customer", "Store Admin", "Support Agent"],
+    "auth_type": "jwt",
+    "i18n_languages": ["en", "ar"],
+    "rtl_support": true,
+    "domain_notes": "Online shop with a second, right-to-left storefront language. Customers browse products and place orders; store admins manage the catalog and ship orders; support agents handle returns."
+  }
+}

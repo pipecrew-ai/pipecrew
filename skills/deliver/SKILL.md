@@ -14,7 +14,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
 ```
 
 ### Arguments
-- `feature description`: rough 1-2 sentence description of what the user needs. Mention the relevant domain area naturally (e.g., "publishers can choose contract type" — the architect will identify that this involves the publisher service).
+- `feature description`: rough 1-2 sentence description of what the user needs. Mention the relevant domain area naturally (e.g., "customers can choose a delivery option" — the architect will identify that this involves the order service).
 
 ### Flags
 | Flag | Effect |
@@ -47,16 +47,16 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
 
 ### Examples
 ```
-/deliver "publishers choose contract type when requesting"
-/deliver "managers see reviewer performance stats" --skip-spec-edit
+/deliver "customers choose a delivery option at checkout"
+/deliver "admins see sales stats per product" --skip-spec-edit
 /deliver "add 2FA to login flow" --with-infra --workspace=my-platform
-/deliver "bulk book status change" --service=publisher
+/deliver "bulk order status change" --service=order
 /deliver --resume --workspace=my-saas
-/deliver --from-deferred=publishers-choose-contract-type    # resume the deferred slice from a previous "Minimum only" run
+/deliver --from-deferred=customers-choose-delivery-option   # resume the deferred slice from a previous "Minimum only" run
 /deliver --from-deferred                                     # list pending deferred items and prompt to pick one
 /deliver "add bulk status change" --from-mock=bulk-status-change   # skip Phase 1 using a /mock-requirements artifact
 /deliver "add bulk status change" --from-mock               # list available mock artifacts and prompt to pick one
-/deliver "reviewers can approve their own books" --from-lite=2026-12-18-101500-book-list-feedback   # scope a /deliver-lite run escalated
+/deliver "customers can return part of an order" --from-lite=2026-12-18-101500-product-list-feedback   # scope a /deliver-lite run escalated
 ```
 
 ## Instructions
@@ -155,7 +155,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
     - **Worktrees default ON.** Phase 3 creates worktrees for spec-owning repos; Phase 5 reuses them and creates more for repos not touched in Phase 3. Agents always work in the worktree path — never the main repo checkout. `--no-worktrees` opts out (see flag table).
     - **Workspace agents:** Phase 1 / Phase 6 dispatch by slug-prefixed name (`{slug}-product-owner`, `{slug}-assessor`; `{slug}-troubleshooter` for `/troubleshoot`). Onboarding Phase C Step 3 publishes these to the harness user-level agents dir (`~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor) so they resolve as first-class `subagent_type`s. If not found, phases fall back to `general-purpose` with a preamble that reads the canonical copy at `{workspace_root}/{slug}/agents/{role}.md`. **Phase 5b UX** is the exception — it dispatches the base `pipecrew:ux-consultant` (not workspace-generated), the same agent that authored the design system at discovery.
 11. **Context hygiene** — after dispatching Phase 5 agents, do NOT re-reference Phase 1/2 outputs from conversation history. Use the scratchpad output files when Phase 6 needs them.
-12. **Agent naming** — name agents by their role, not their phase number. E.g., "Backend implementer — publisher-service" not "Phase 5a: Backend implementation".
+12. **Agent naming** — name agents by their role, not their phase number. E.g., "Backend implementer — order-service" not "Phase 5a: Backend implementation".
 13. **SendMessage for follow-ups** — if an agent returns incomplete output, use `SendMessage` to continue the existing agent rather than spawning a new one.
 14. **Execution tracking + task management** — see `phases/dispatch-rules.md` for the full tracking protocol (per-phase, per-dispatch, per-task metrics) and the task file contract (frontmatter schema, CRUD operations, context-lean rules). Load that file before Phase 4.5. Every `Agent` dispatch — background **and** inline (product-owner, solution-architect, openapi-spec-editor, ux-consultant included) — emits a paired `agent_start` (immediately before the call) and `agent_end` (on return) to `checkpoints.jsonl`; the leading `agent_start` is what drives the live "working" state and per-agent token display in the site-view.
 15. **Transient failures** — every Agent dispatch in every phase follows the shared retry rules at `{plugin_dir}/rules/transient-failures.md`. Retry once on 529/503/network per the table, wait per `retry-after` on 429, halt on a second 429 or any non-429 4xx. Emit `retry` + follow-up `agent_end` events per `rules/observability.md`. On parallel dispatch, retry only the failed agent — let the rest of the batch finish. Deferred agents block advancing to the next gating phase until the user resumes or approves continuing without them.
@@ -169,7 +169,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
     - `[phase 1 ✔] requirements document (FR×8 / EC×3, 12k tokens, 2:10)`
     - `[phase 2 ✔] technical design — 4 services, 7 endpoints (28k tokens, 4:03)`
     - `[phase 3 ✔] spec edits applied to 3 services (3:12)`
-    - `[phase 5a ✔] publisher-service backend complete — 12 files changed (94k tokens, 8:12)`
+    - `[phase 5a ✔] order-service backend complete — 12 files changed (94k tokens, 8:12)`
     - `[phase 5.5 ✔] 3 reports — 2 critical, 5 non-critical (24k tokens, 5:20)`
     - `[phase 6 ✔] assessment PASS (18k tokens, 6:18)`
 
@@ -178,7 +178,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
     Partial failure or user-rejected gate gains a `⚠` suffix and one extra line:
     ```
     [phase 5a ✔⚠] 2 services complete, 1 deferred (80k tokens, 7:40)
-      Deferred: backoffice-service (529 after retry) — re-run /deliver --resume
+      Deferred: admin-service (529 after retry) — re-run /deliver --resume
     ```
 
 17. **Write to the user in plain, direct language.** Everything the orchestrator puts in chat — gate presentations, phase summaries, skip explanations, questions, the final report — uses short sentences (one idea each, under ~25 words), active voice, and short common words over long or formal ones ("use" not "utilize", "build" not "leverage"). Keep the technical terms the domain needs, but do not explain or pad them. This governs the orchestrator's own prose; agent outputs you paste (the architect digest, the plan summary) already carry their own plain-language rule.
@@ -195,7 +195,7 @@ End-to-end feature pipeline. Orchestrates work across API service repos, fronten
 
 ```
 Pre-flight: Validate repos + create scratchpad ── automatic
-Phase 1: Requirements (dal-product-owner) ──────── WHAT                    <- user gate
+Phase 1: Requirements (shop-product-owner) ─────── WHAT                    <- user gate
 Phase 2: Architecture (solution-architect) ─────── HOW + WHICH SERVICES    <- user gate
 Phase 3a: Contract Edit (schema-implementer) ────── SHARED SCHEMAS          ┐
 Phase 3b: Spec Edit (openapi-spec-editor) ────────── API CONTRACT             ┴─<- single user gate (both diffs)

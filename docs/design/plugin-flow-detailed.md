@@ -76,11 +76,11 @@ Each structured block lives between HTML-comment markers in the architect's mark
 ```json
 {
   "services": [
-    { "name": "publisher-svc", "spec_policy": "api-first",
-      "endpoints_added": [{"method":"POST","path":"/v1/books"}],
+    { "name": "order-service", "spec_policy": "api-first",
+      "endpoints_added": [{"method":"POST","path":"/v1/products"}],
       "fr_ids": ["FR-1","FR-2"], "ec_ids": ["EC-1"] }
   ],
-  "spec_edit_order": ["publisher-svc"],
+  "spec_edit_order": ["order-service"],
   "frontend_required": true,
   "mock_required": true
 }
@@ -254,7 +254,7 @@ flowchart TD
 
 A single feature can mix all three:
 - `code-first` FastAPI service (no spec edit) +
-- publishes `BookPublishedEvent` (Avro schema in contract repo, edited 3a) +
+- publishes `ProductCreatedEvent` (Avro schema in contract repo, edited 3a) +
 - consumed by `no-api` worker (no spec at all) +
 - `api-first` Spring Boot service (spec edited 3b)
 
@@ -319,8 +319,8 @@ Frontmatter schema:
 ---
 id: {feature-slug}-{6char-suffix}
 agent: spring-boot-api-implementer
-repo: publisher-svc
-worktree: /abs/path/publisher-svc-bulk-upload
+repo: order-service
+worktree: /abs/path/order-service-bulk-upload
 spec_policy: api-first
 fr_ids: [FR-1, FR-2]
 ec_ids: [EC-1]
@@ -354,7 +354,7 @@ Within 5a, multiple services dispatch in parallel too (one Agent call per affect
 | 3b. Spec Edit | COMPLETED | 10:11:06 | 10:14:33 | scratchpad.md "Spec diffs" |
 | 4. Sync Specs | COMPLETED | 10:14:33 | 10:14:48 | — |
 | 4.5. Plan | COMPLETED | 10:14:48 | 10:18:20 | tasks/*.md |
-| 5a. Backend (publisher-svc) | IN_PROGRESS | 10:18:21 | — | tasks/{id}.md |
+| 5a. Backend (order-service) | IN_PROGRESS | 10:18:21 | — | tasks/{id}.md |
 | 5a. Backend (search-svc) | COMPLETED | 10:18:21 | 10:25:12 | tasks/{id}.md |
 | ... |
 
@@ -363,7 +363,7 @@ Within 5a, multiple services dispatch in parallel too (one Agent call per affect
 - mock_required: true
 - contracts_required: true
 - contract_worktrees: { contracts-shared: /abs/path/contracts-shared-bulk-upload }
-- spec_worktrees: { publisher-svc: /abs/..., search-svc: /abs/... }
+- spec_worktrees: { order-service: /abs/..., search-svc: /abs/... }
 
 ## Agent Dispatch Log
 | Phase | Agent | Task ID | Outcome | Duration | Tokens |

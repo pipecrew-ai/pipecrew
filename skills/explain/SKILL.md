@@ -42,7 +42,7 @@ This skill only **explains**. It does not diagnose incidents (`/troubleshoot`), 
 
 ```
 /explain what is a contract and who owns it?
-/explain --product how does a publisher go live?
+/explain --product how does an order get refunded?
 /explain --technical how does a contract change reach the billing service?
 /explain --technical what happens when a payment-status event arrives? --repo=billing-service
 /explain --technical --deep how does the upload listener work end-to-end?

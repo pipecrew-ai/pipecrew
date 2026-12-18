@@ -9,7 +9,7 @@ Seed list for `type: node-mock` repos.
 
 ## Path prefix
 
-- The `servers: [{url: ...}]` field in the spec is aspirational; live routes in the mock may use a different prefix (`/v1/backoffice` vs `/api/v1`). Match whatever existing live routes use in the repo, not the spec's `servers.url`.
+- The `servers: [{url: ...}]` field in the spec is aspirational; live routes in the mock may use a different prefix (`/v1/admin` vs `/api/v1`). Match whatever existing live routes use in the repo, not the spec's `servers.url`.
 
 ## Seed data coverage
 
@@ -19,9 +19,9 @@ Seed list for `type: node-mock` repos.
 ## Download endpoints
 
 - `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="..."`, `Content-Length` — all three. A minimal `%PDF-1.4\n%%EOF` stub is acceptable for mock.
-- 404 body for no-file-available case must include the same error-code field (`CONTRACT_FILE_NOT_AVAILABLE` etc.) the real backend uses — frontend branches on it.
+- 404 body for no-file-available case must include the same error-code field (`INVOICE_FILE_NOT_AVAILABLE` etc.) the real backend uses — frontend branches on it.
 
-## Cross-publisher / cross-tenant scoping
+## Cross-customer / cross-tenant scoping
 
 - Mock must return 404 (not 403) for cross-tenant access. Simulating only the happy path hides existence-leak bugs that the real backend would catch.
 

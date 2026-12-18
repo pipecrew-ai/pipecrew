@@ -25,15 +25,15 @@ Two consequences fall out of "one mutable root":
 
 1. **Repointing the root silently orphans existing workspaces.** Change `workspace_root`
    and every workspace under the *old* root disappears from view — no warning, no record
-   they existed. Observed in the wild: a user onboarded `dal-platform` (ABVI) under
-   `C:/ABVI/pipecrew-workspaces/`, later repointed the root to
-   `C:/AI/pipecrew project/pipecrew/` for unrelated work, and the ABVI workspace became
+   they existed. Observed in the wild: a user onboarded `shop-platform` under
+   `C:/work/pipecrew-workspaces/`, later repointed the root to
+   `C:/projects/pipecrew/` for unrelated work, and the shop workspace became
    invisible. Nothing was deleted — it just fell outside the active root. It read as
    "where did my workspace go?"
 
 2. **Workspaces can't live where their code lives.** A workspace naturally belongs next
-   to its repos (the ABVI workspace near `C:/ABVI/repos`, the pipecrew workspace near
-   `C:/AI/...`). A single parent forces all of them into one arbitrary directory, so a
+   to its repos (the shop workspace near `C:/work/repos`, the pipecrew workspace near
+   `C:/projects/...`). A single parent forces all of them into one arbitrary directory, so a
    user with two unrelated projects **cannot** keep both reachable at once — they repoint,
    and split (the exact failure above). It also produces duplicate onboardings of the same
    project under different roots.
@@ -53,8 +53,8 @@ current; a workspace may live anywhere on disk.
 // ~/.claude/pipecrew/config.json
 {
   "workspaces": [
-    { "slug": "dal-platform",       "path": "C:/ABVI/pipecrew-workspaces/dal-platform" },
-    { "slug": "pipecrew-workspace", "path": "C:/AI/pipecrew project/pipecrew/pipecrew-workspace" }
+    { "slug": "shop-platform",      "path": "C:/work/pipecrew-workspaces/shop-platform" },
+    { "slug": "pipecrew-workspace", "path": "C:/projects/pipecrew/pipecrew-workspace" }
   ],
   "current": "pipecrew-workspace"
 }
@@ -91,7 +91,7 @@ No existing install should break or lose a workspace:
   workspace by its real path, set `current` to the last-used (or the sole) one, and keep
   `workspace_root` in place as a deprecated hint. Idempotent; never deletes anything.
 - **Adopt orphaned roots.** Offer a `discover`/registry command that scans a *given*
-  directory (e.g. the old ABVI root) and registers any workspaces it finds — the one-shot
+  directory (e.g. the old shop root) and registers any workspaces it finds — the one-shot
   fix for a user who already split across two roots.
 - **Env var still wins.** `$PIPECREW_WORKSPACE_ROOT` continues to override everything, so
   scripted/CI usage is unaffected. (Add `$PIPECREW_WORKSPACE` as a slug-or-path alias.)

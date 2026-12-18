@@ -31,8 +31,8 @@ You work **read-and-edit** on existing files — no new files, no worktrees, no 
 
 For each service, in the caller's declared order:
 
-1. **Tags** — if the design adds a new tag (e.g., `Book Content Attachments`), find the existing `tags:` block at the top of the spec and add the new tag with a short `description`. Use `Edit` on the existing tags block.
-2. **Paths** — for each new endpoint path in the design, find the right place in the `paths:` section to add it. Group related endpoints together (e.g., put `POST /books/{bookId}/content-attachments/request-upload` near the existing `/books/{bookId}/attachments` endpoints, not at the end of the file). Use `Edit` to insert the new path block. Match the existing indentation and style exactly. For modified endpoints, use `Edit` to change the specific operation object. For removed endpoints, use `Edit` to delete the path block.
+1. **Tags** — if the design adds a new tag (e.g., `Product Images`), find the existing `tags:` block at the top of the spec and add the new tag with a short `description`. Use `Edit` on the existing tags block.
+2. **Paths** — for each new endpoint path in the design, find the right place in the `paths:` section to add it. Group related endpoints together (e.g., put `POST /products/{productId}/images/request-upload` near the existing `/products/{productId}/images` endpoints, not at the end of the file). Use `Edit` to insert the new path block. Match the existing indentation and style exactly. For modified endpoints, use `Edit` to change the specific operation object. For removed endpoints, use `Edit` to delete the path block.
 3. **Schemas** — for each new schema in the design, find the `components.schemas:` section and insert the new schema. Group related schemas together (a new request type and response type for the same endpoint go next to each other). For modified schemas, `Edit` the specific field. For removed schemas, `Edit` to delete the schema block, but first `Grep` to make sure nothing else in the spec references it — if something does, flag it as a design error and stop.
 4. **Parameters** — if the design introduces new path or query parameters that should be defined under `components.parameters` for reuse (e.g., `ContentAttachmentIdParam`), add them there. Reference them from path operations via `$ref: '#/components/parameters/...'`.
 5. **Responses** — if the design adds new reusable response objects under `components.responses`, add them there.
@@ -149,20 +149,20 @@ Use the Output Format below. One section per service, in the edit order. If any 
 
 ## Notes for the caller
 
-{anything the orchestrator should know before showing the diff to the user — e.g., "the design specified a schema rename but there were 3 dangling references in backoffice spec that I did not touch", or "the design asked for a DELETE endpoint but the spec has no existing delete pattern, so I used the convention from the /contracts/{id} delete for consistency"}
+{anything the orchestrator should know before showing the diff to the user — e.g., "the design specified a schema rename but there were 3 dangling references in admin spec that I did not touch", or "the design asked for a DELETE endpoint but the spec has no existing delete pattern, so I used the convention from the /orders/{id} delete for consistency"}
 ```
 
 ---
 
 ## Things that will bite you
 
-- **Adding a new path inside the wrong section**: the `paths:` block is usually ordered by domain (Publishers, Documents, Contracts, Books, Attachments, Requests). Grepping for existing similar endpoints and inserting next to them is much better than appending to the end of `paths:`. An agent that just appends will produce a messy diff even if the YAML validates.
+- **Adding a new path inside the wrong section**: the `paths:` block is usually ordered by domain (Customers, Orders, Products, Images, Returns). Grepping for existing similar endpoints and inserting next to them is much better than appending to the end of `paths:`. An agent that just appends will produce a messy diff even if the YAML validates.
 - **Breaking `$ref` by moving schemas**: if you reorder or rename a schema, grep for `$ref.*OldName` across the spec first. Broken refs still pass YAML validation (they're syntactically valid strings) but fail at code generation time, which means the orchestrator won't catch them until much later.
 - **Indentation drift in multi-line string values**: YAML block scalars (`description: |`) are sensitive to indentation. When inserting a new description next to existing ones, match the column exactly or the block scalar boundary will move and silently eat content.
 - **Duplicate tags**: adding a tag that already exists in the `tags:` block is a spec error (OpenAPI requires unique tag names). Always grep the existing tags first.
 - **Stale CHECK constraints in referenced database docs**: not your concern directly, but if the design mentions a new enum value and the spec has an enum `enum: [A, B, C]`, you must add the new value to that list. Don't skip the enum update thinking "that's a backend concern" — the spec IS the contract and the generated client code enforces it.
-- **Multiple specs referencing the same schema via `$ref` to an external file**: uncommon in DAL but worth checking. If the design touches a schema that lives in a shared spec file, edit the shared file once rather than duplicating.
-- **Unicode and special characters in descriptions**: descriptions sometimes contain em-dashes, Arabic text, or curly quotes. YAML handles them fine if the file is UTF-8, but an Edit tool call that uses mismatched quoting will corrupt them. Prefer block scalars (`description: |`) for anything with special chars.
+- **Multiple specs referencing the same schema via `$ref` to an external file**: uncommon but worth checking. If the design touches a schema that lives in a shared spec file, edit the shared file once rather than duplicating.
+- **Unicode and special characters in descriptions**: descriptions sometimes contain em-dashes, right-to-left text, or curly quotes. YAML handles them fine if the file is UTF-8, but an Edit tool call that uses mismatched quoting will corrupt them. Prefer block scalars (`description: |`) for anything with special chars.
 
 ---
 

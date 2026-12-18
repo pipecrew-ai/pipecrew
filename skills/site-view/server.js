@@ -670,7 +670,7 @@ function readHookErrors() {
 
 // ─── Agent name → character role ─────────────────────────────
 // Matches both plugin-qualified names (pipecrew:spring-boot-implementer)
-// and workspace-published names (dal-product-owner, dal-assessor, dal-troubleshooter).
+// and workspace-published names (shop-product-owner, shop-assessor, shop-troubleshooter).
 // Matching strategy: substring / suffix match on the role name.
 // Order matters: more-specific patterns must come before generic ones that
 // would substring-match them (e.g., 'security-consultant' must beat the
@@ -704,7 +704,7 @@ function agentToRole(agentName) {
   for (const { role, patterns } of ROLE_PATTERNS) {
     for (const p of patterns) {
       if (name === p) return role;
-      if (name.endsWith('-' + p)) return role; // dal-assessor, dal-product-owner
+      if (name.endsWith('-' + p)) return role; // shop-assessor, shop-product-owner
       if (name.endsWith(':' + p)) return role; // pipecrew:spring-boot-implementer
       if (name.includes(p)) return role;
     }
@@ -746,7 +746,7 @@ const DEFAULT_AGENT_NAME = {
 // ─── Utility helpers ─────────────────────────────────────────
 function shortRepo(repoPath) {
   if (!repoPath || repoPath === '—' || repoPath.trim() === '') return null;
-  return path.basename(repoPath.trim()).replace(/^abvi-/, '');
+  return path.basename(repoPath.trim());
 }
 
 function mapStatus(raw) {
@@ -1016,7 +1016,7 @@ function readCheckpoints() {
 
 // Normalize a dispatch-log or character agent name so lookups match across
 // formats. Drops trailing " (round descriptor)" suffixes and lowercases.
-//   "dal-product-owner (Q&A round)" → "dal-product-owner"
+//   "shop-product-owner (Q&A round)" → "shop-product-owner"
 function normalizeAgentName(name) {
   if (!name) return '';
   return String(name).split('(')[0].trim().toLowerCase();
@@ -1130,12 +1130,12 @@ function sessionDerived(sessionId, segments) {
 
 // ─── Dispatch-log Agent column → repo token (Polish round 8 follow-up) ──
 // The Agent column carries a parenthesised qualifier that is usually the
-// short repo name, e.g. "spring-boot-implementer (backoffice-service
+// short repo name, e.g. "spring-boot-implementer (admin-service
 // PRIMARY)" or "cdk-stack-implementer (ops-platform)". Sometimes it's a
-// round-descriptor instead ("dal-product-owner (Q&A round)") — in that
+// round-descriptor instead ("shop-product-owner (Q&A round)") — in that
 // case callers fall back to role-only matching. We return the first
-// whitespace-separated token inside the parens, lowercased, so "backoffice-
-// service PRIMARY" → "backoffice-service".
+// whitespace-separated token inside the parens, lowercased, so "admin-
+// service PRIMARY" → "admin-service".
 function extractRepoFromAgent(agentName) {
   const m = String(agentName || '').match(/\(([^)]+)\)/);
   if (!m) return null;
@@ -1145,7 +1145,7 @@ function extractRepoFromAgent(agentName) {
 
 // Loose repo match — the dispatch-log parenthetical can be shorter than
 // the character's full repo label (e.g. "frontend" in the dispatch log
-// vs "pms-frontend" from the Implementation-Tasks repo column). Substring
+// vs "admin-frontend" from the Implementation-Tasks repo column). Substring
 // in either direction is enough for the per-repo disambiguation we need;
 // character repos that share a common suffix/prefix would be ambiguous
 // anyway and would have fallen through to role-only matching in the old
@@ -1165,12 +1165,12 @@ function repoMatches(extracted, charRepo) {
 //
 // Two real description shapes must both resolve:
 //   - leading repo:  "auth review", "infra F3", "notifications F4"
-//   - trailing repo: "Backend implementer — publisher-service",
-//                     "Code review — publisher-service"  (the canonical
+//   - trailing repo: "Backend implementer — order-service",
+//                     "Code review — order-service"  (the canonical
 //                     repo-encoded form the dispatch rules now mandate)
 // The old code looked at ONLY the first token, so the trailing form resolved to
 // null and every per-repo reviewer collapsed onto one role-only "cross-repo"
-// card. We now also accept a parenthetical hint ("review (publisher-service)")
+// card. We now also accept a parenthetical hint ("review (order-service)")
 // and scan every token.
 //
 // We still match ONLY against known repos, so phase-level singleton prose
@@ -1181,14 +1181,13 @@ function repoHintFromDescription(desc, knownRepos) {
   if (!desc || !knownRepos) return null;
   const text = String(desc);
   const norm = (raw) => raw.toLowerCase()
-    .replace(/^[^a-z0-9]+/, '').replace(/[^a-z0-9-]+$/, '')   // strip surrounding punctuation
-    .replace(/^abvi-/, '');                                   // strip workspace prefix
+    .replace(/^[^a-z0-9]+/, '').replace(/[^a-z0-9-]+$/, '');  // strip surrounding punctuation
   const matchTok = (tok) => {
     if (!tok || !/^[a-z][a-z0-9-]{1,}$/.test(tok)) return null;
     for (const r of knownRepos) if (repoMatches(tok, r)) return r;
     return null;
   };
-  // 1) Parenthetical hint, e.g. "review (publisher-service)".
+  // 1) Parenthetical hint, e.g. "review (order-service)".
   const paren = text.match(/\(([^)]+)\)/);
   if (paren) {
     const hit = matchTok(norm(paren[1].trim().split(/\s+/)[0]));
@@ -1234,13 +1233,13 @@ function formatDurationMs(ms) {
 //
 // Example input:
 //   ## Architecture Flags
-//   - **Affected Services**: publisher, backoffice
+//   - **Affected Services**: order, admin
 //   - **Frontend Required**: Yes
 //   - **Mock Required**: likely Yes
 //   - **Infra Required**: No
 //
 // Returns: {
-//   affectedServices: ['publisher', 'backoffice'],
+//   affectedServices: ['order', 'admin'],
 //   frontendRequired: true,
 //   mockRequired: true,
 //   infraRequired: false,
@@ -1272,10 +1271,10 @@ function parseArchFlags(content) {
     const val = m[2].trim();
     if (key === 'affected services') {
       // Orchestrators write this in two shapes:
-      //   simple : "publisher, backoffice"
-      //   prose  : "publisher (presign/upload), backoffice (content-team
+      //   simple : "order, admin"
+      //   prose  : "order (checkout/payment), admin (support-team
       //            browse), user-management (new role). Not affected:
-      //            contract."
+      //            billing."
       // We normalise by: (1) dropping any trailing "Not affected: …" clause;
       // (2) splitting on commas; (3) stripping each segment's parenthetical
       // and any trailing period; (4) keeping only the leading token (first
@@ -1522,7 +1521,7 @@ function parseScratchpad(content) {
   // Columns: | # | Phase | Agent | Task ID | Duration | Tokens | Outcome |
   //          cells[0] cells[1] cells[2] cells[3]  cells[4]   cells[5]  cells[6]
   // We index by normalized agent name AND by role — dispatch names can carry
-  // parenthesized round descriptors (e.g. "dal-product-owner (Q&A round)")
+  // parenthesized round descriptors (e.g. "shop-product-owner (Q&A round)")
   // that wouldn't match the bare character.agent string.
   const dispatchRows = parseTable(content, '## Agent Dispatch Log');
   const agentMetrics = {};   // normalizedName → metrics

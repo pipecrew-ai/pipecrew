@@ -41,11 +41,11 @@ Same entries `/run-regression` uses, plus two optional fields read only by this 
 
 ### Examples
 ```
-/test-and-fix --feature=book-upload                      # code-grounded, fix against current code
-/test-and-fix --feature=book-upload --env=staging        # deploy gate each round
-/test-and-fix --feature=book-upload --env=local --commit
-/test-and-fix --feature=book-upload --cases=TC-book-upload-03,TC-book-upload-07 --env=staging   # only the cases a change touched
-/test-and-fix --feature=book-upload --env=production     # verify + diagnose only, prints hand-offs
+/test-and-fix --feature=product-image-upload             # code-grounded, fix against current code
+/test-and-fix --feature=product-image-upload --env=staging   # deploy gate each round
+/test-and-fix --feature=product-image-upload --env=local --commit
+/test-and-fix --feature=product-image-upload --cases=TC-product-image-upload-03,TC-product-image-upload-07 --env=staging   # only the cases a change touched
+/test-and-fix --feature=product-image-upload --env=production   # verify + diagnose only, prints hand-offs
 /test-and-fix --feature=checkout --env=staging           # no cases yet → drafts them from platform.md first
 ```
 

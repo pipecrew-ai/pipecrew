@@ -32,19 +32,19 @@ description: "Audit or refresh PipeCrew context docs at three scopes: a single r
 
 ```
 # Single-repo audit
-/context-refresh publisher-service
+/context-refresh order-service
 
 # Single-repo refresh (also updates DESIGN_SYSTEM.md if frontend)
-/context-refresh abvi-pms-frontend --mode=refresh
+/context-refresh storefront --mode=refresh
 
 # Workspace-level audit — all workspace context docs
-/context-refresh --workspace=dal
+/context-refresh --workspace=shop
 
 # Workspace-level refresh, stacks only
-/context-refresh --workspace=dal --mode=refresh
+/context-refresh --workspace=shop --mode=refresh
 
 # Everything — workspace + every repo
-/context-refresh --all --workspace=dal --mode=refresh
+/context-refresh --all --workspace=shop --mode=refresh
 ```
 
 ---
@@ -179,13 +179,13 @@ Emit a staleness report:
 ## Workspace audit — {slug}
 
 ### platform.md
-- ⚠ "Entities & Ownership" row for `BulkUploadRequest` cites `publisher-service` but the entity no longer exists in code (was removed in commit 4a9e8f)
+- ⚠ "Entities & Ownership" row for `BulkUploadRequest` cites `order-service` but the entity no longer exists in code (was removed in commit 4a9e8f)
 - ⚠ "Established Patterns" still says "Liquibase YAML changesets" but 3/5 services migrated to Flyway
 - ✓ Service Map current
 
 ### Frontend design-system paths
-- ✓ abvi-pms-frontend: `agent-context/common/DESIGN_SYSTEM.md` exists, config field set
-- ⚠ admin-portal: config.design_system_path missing — run `/discover --resume` to persist
+- ✓ storefront: `agent-context/common/DESIGN_SYSTEM.md` exists, config field set
+- ⚠ admin-frontend: config.design_system_path missing — run `/discover --resume` to persist
 ```
 
 If `--mode=audit`, stop here and present the report. Done.
@@ -416,7 +416,7 @@ Emit the standard one-line phase-done status per scope. Include fast/full path c
 
 # Refresh mode (mostly fast path)
 [context-refresh ✔] workspace: 3 files updated, repos: 5 files updated across 4 repos
-  Path: 3 fast, 1 full (publisher-service — no baseline, first refresh)
+  Path: 3 fast, 1 full (order-service — no baseline, first refresh)
   Tokens: 24k, duration 3:42
 
 # Refresh mode (no changes since last refresh)
@@ -424,8 +424,8 @@ Emit the standard one-line phase-done status per scope. Include fast/full path c
   Last refresh: 2026-04-25T14:30:00Z. Use --full to re-verify anyway.
 
 # Partial — some refreshes failed
-[context-refresh ✔⚠] workspace: 2 updated, 1 deferred; repos: 4 updated, 1 deferred (backoffice-service agent failed after retry)
-  Deferred: abvi-backoffice-service (agent non-response after retry) — re-run /context-refresh --resume --workspace={slug}
+[context-refresh ✔⚠] workspace: 2 updated, 1 deferred; repos: 4 updated, 1 deferred (admin-service agent failed after retry)
+  Deferred: admin-service (agent non-response after retry) — re-run /context-refresh --resume --workspace={slug}
 ```
 
 For `--mode=audit`: print the full staleness report grouped by file, no modifications.

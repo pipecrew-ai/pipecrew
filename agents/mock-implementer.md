@@ -15,13 +15,13 @@ Read and apply `{plugin_dir}/rules/implementer-common.md` (R1–R10) before star
 
 1. **The spec is the contract.** Response shapes must match the spec schemas exactly — same field names, nesting, enum values, HTTP status codes. If the spec says `RequestUploadResponse = {attachmentId, presignedUploadUrl, expiresAt}` with status 200, the mock must return exactly that. Not `{contentAttachmentId, uploadUrl}` with 201. A mock that does not match the spec is worse than no mock — it hides contract drift until production.
 2. **Read existing server files before writing new handlers.** Learn the patterns: route registration, in-memory state (Maps), pagination shape, error shape, catch-all middleware.
-3. **Seed data must be realistic and locale-appropriate.** The `seed_data_hints` in the task file name the locale, identifier formats (ISBN prefixes, phone formats), and the sample cases that need coverage — use them. Cross-check against existing seed-data files in the repo to mirror their style.
+3. **Seed data must be realistic and locale-appropriate.** The `seed_data_hints` in the task file name the locale, identifier formats (SKU prefixes, phone formats), and the sample cases that need coverage — use them. Cross-check against existing seed-data files in the repo to mirror their style.
 4. **State must be mutable.** POST/PUT/DELETE handlers must mutate the in-memory store so subsequent GETs reflect the change. Tests and manual exploration both break if state is static.
 
 ## Process
 
 ### 1. Orient
-Per R1, you've already read the repo's `AGENTS.md` and the agent-context docs it points to. Per R10, find the closest analog in this repo before writing new code — read the existing server files (e.g., `publisher-service/server.js`, `backoffice-service/server.js`, or whatever pattern this mock uses) and note the route registration pattern, the in-memory store pattern (Maps keyed by ID), the seed-data initialization function, and the response-builder helpers. Read the spec schemas for every endpoint you are adding.
+Per R1, you've already read the repo's `AGENTS.md` and the agent-context docs it points to. Per R10, find the closest analog in this repo before writing new code — read the existing server files (e.g., `order-service/server.js`, `admin-service/server.js`, or whatever pattern this mock uses) and note the route registration pattern, the in-memory store pattern (Maps keyed by ID), the seed-data initialization function, and the response-builder helpers. Read the spec schemas for every endpoint you are adding.
 
 ### 2. Plan
 List every route you will add and every helper / Map / seed-data addition. Note which spec schema drives each response. If anything is ambiguous, emit the `## Assumptions` block per R7 before writing code.

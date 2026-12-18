@@ -26,7 +26,7 @@ AGENT INSTRUCTIONS (strip these comments before writing the final file):
 This entire file is AGENT-UPDATABLE — it's a catalogue of vocabulary.
 
 - {{DOMAIN_TERMS_TABLE}}: markdown table Term | Definition. Cover the
-  product vocabulary (publisher, request, contract, etc.). Should mostly
+  product vocabulary (customer, order, delivery option, etc.). Should mostly
   match the backend's glossary.md — the same terms describe the same
   concepts on both sides.
 - {{ABBREVIATIONS_TABLE}}: markdown table Abbreviation | Meaning.

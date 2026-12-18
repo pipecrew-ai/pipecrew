@@ -58,9 +58,9 @@ These cause silent damage — synth/plan/lint will not catch them.
 <!--
 AGENT INSTRUCTIONS (strip these comments before writing the final file):
 
-- {{REPO_NAME}}: short repo name (e.g., "abvi-infra").
+- {{REPO_NAME}}: short repo name (e.g., "shop-infra").
 - {{REPO_TAGLINE}}: one-line stack + role (e.g., "AWS CDK v2 / TypeScript
-  infrastructure for the Arabookverse platform.").
+  infrastructure for the online shop platform.").
 - {{REPO_PURPOSE_PARAGRAPH}}: 1-2 sentences naming what this repo provisions and
   its blast radius (which services depend on it).
 - {{BUILD_LANG}}: code-fence language for quick start (`bash`, `powershell`).

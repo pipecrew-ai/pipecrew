@@ -14,7 +14,7 @@ Seed list for `type: react` repos. Task-file generator selects relevant subset.
 
 ## i18n / RTL
 
-- Every user-facing string must come from `t('namespace.key')` — no inline English, no inline Arabic. Missing translations show as the key path to end users.
+- Every user-facing string must come from `t('namespace.key')` — no inline text in any language. Missing translations show as the key path to end users.
 - Use logical properties: `me-*/ms-*`, `ps-*/pe-*`, `start-*/end-*`. Physical `mr-*/ml-*/left-*/right-*` break RTL layout.
 - UUID, email, and numeric ID spans need `dir="ltr"` to prevent bidirectional reordering in RTL. Dates use locale-aware formatters.
 - Direction-sensitive icons (`ArrowLeft/ArrowRight`, chevrons) should be chosen based on `isRTL`, not hardcoded.

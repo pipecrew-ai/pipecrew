@@ -16,8 +16,8 @@ Finished agents now show a compact `52k · 1:38` line under their name.
 
 **Data resolution chain (first hit wins)**:
 
-1. **Scratchpad Agent Dispatch Log → per-normalized-name aggregation.** The parser indexes `agentMetrics[normalizeAgentName(row[2])]`. Normalisation strips parenthesised round descriptors so `"dal-product-owner (Q&A round)"` and `"dal-product-owner (final doc)"` both collapse to `dal-product-owner`. See `server.js:parseScratchpad()` — dispatch-log loop around line 370.
-2. **Scratchpad Agent Dispatch Log → per-role aggregation.** When the character's bare agent name (e.g. `product-owner` from `DEFAULT_AGENT_NAME`) doesn't match a dispatch-log row (which carries the workspace-prefixed variant `dal-product-owner`), we fall back to summing all rows whose agent maps to the same role via `agentToRole()`.
+1. **Scratchpad Agent Dispatch Log → per-normalized-name aggregation.** The parser indexes `agentMetrics[normalizeAgentName(row[2])]`. Normalisation strips parenthesised round descriptors so `"shop-product-owner (Q&A round)"` and `"shop-product-owner (final doc)"` both collapse to `shop-product-owner`. See `server.js:parseScratchpad()` — dispatch-log loop around line 370.
+2. **Scratchpad Agent Dispatch Log → per-role aggregation.** When the character's bare agent name (e.g. `product-owner` from `DEFAULT_AGENT_NAME`) doesn't match a dispatch-log row (which carries the workspace-prefixed variant `shop-product-owner`), we fall back to summing all rows whose agent maps to the same role via `agentToRole()`.
 3. **Checkpoints `agent_end` events.** If the scratchpad has no dispatch-log entry at all, we use `total_tokens` + `duration_ms` from matched `agent_start` → `agent_end` pairs. `duration_ms` missing? We compute it from timestamp delta. See `server.js:readCheckpoints()` — the new `agentMetrics` return field.
 
 **Why scratchpad is preferred**: one-line code comment at the character-metric resolution loop in `server.js` around line 420 — "Prefer scratchpad (orchestrator's canonical summary with round-descriptor granularity). Fall back to role-level scratchpad aggregation for name-mismatches, then finally to checkpoints agent_end events."
@@ -128,7 +128,7 @@ Hammer arm is also disabled; bob becomes a gentle opacity pulse (75% → 100%) a
 
 ### Gotchas
 
-- **Scratchpad agent-name matching is fuzzy**. Workspace-prefixed names (`dal-product-owner`) and plugin-qualified names (`pipecrew:react-feature-implementer`) differ from the bare names in `DEFAULT_AGENT_NAME`. The normalize-and-role-fallback chain handles this but adds one subtle cost: if two roles share a matching pattern, the first one wins. See `agentToRole()` ordering in `ROLE_PATTERNS`.
+- **Scratchpad agent-name matching is fuzzy**. Workspace-prefixed names (`shop-product-owner`) and plugin-qualified names (`pipecrew:react-feature-implementer`) differ from the bare names in `DEFAULT_AGENT_NAME`. The normalize-and-role-fallback chain handles this but adds one subtle cost: if two roles share a matching pattern, the first one wins. See `agentToRole()` ordering in `ROLE_PATTERNS`.
 - **Hook error rotation** caps at 3 entries. If the user has a genuinely broken setup that's firing errors constantly, the pill will always show `×3` and older errors fall off the list. Acceptable for a debug aid; not a long-term audit log.
 - **Mute is per-session**. Deliberate: we don't want the user to open the UI tomorrow and hear nothing because they muted last week. The "auto-unmute on new gate" rule is also deliberately aggressive — the whole point of muting is a one-time convenience (e.g. during a meeting), not a default state.
 - **Zone divider height is fixed at y=346**. If the SVG `queue-bg` viewBox changes, this value needs to move with it. Currently `viewBox="0 0 1400 440"` is hardcoded in the HTML so this is stable.
@@ -210,7 +210,7 @@ User reported that several dispatched agents never appeared in the pipeline-view
 
 - `node -c server.js` — passes.
 - Inline JS extraction from `index.html` parses with `new Function(...)` — passes.
-- `agentToRole()` spot-checked against 22 known agent names (every dispatched name in `phases/*.md`, both bare and `dal-`-prefixed forms) — 22/22 routed to the expected role.
+- `agentToRole()` spot-checked against 22 known agent names (every dispatched name in `phases/*.md`, both bare and `shop-`-prefixed forms) — 22/22 routed to the expected role.
 - `node simulate-run.js --step-ms=50 --cleanup-on-exit` — full timeline runs cleanly with the new phases / dispatches; no parser errors in the headless run.
 
 ### Why no Pip/Archie/Yara/Echo/Stratos rework
@@ -242,7 +242,7 @@ Added a new pre-seed pass that reads the `## Architecture Flags` section (which 
 
 | Flag | Seeds |
 |------|-------|
-| `Affected Services: publisher, backoffice` | one `bruno` per backend service (`bruno`, `bruno-2`, …) |
+| `Affected Services: order, admin` | one `bruno` per backend service (`bruno`, `bruno-2`, …) |
 | `Frontend Required: Yes` (or "likely Yes") | `pixel` + `mira` |
 | `Mock Required: Yes` (or "likely Yes") | `echo` |
 | `Infra Required: Yes` | `stratos` |
@@ -296,7 +296,7 @@ Added `skills/site-view/_test_preseed.js` — a 25-assertion harness that slices
 | scribe | scribe | queued |
 | sage | sage | queued |
 
-13 characters (was 5). `stratos` correctly omitted (infra flag is NO). The real DAL scratchpad `2026-04-15-200215-contract-view-and-list/scratchpad.md` — which has `Affected Services: TBD` + `likely Yes` for FE and Mock — produces 12 characters (no `stratos` for "likely No" infra).
+13 characters (was 5). `stratos` correctly omitted (infra flag is NO). The real shop scratchpad `2026-04-15-200215-delivery-options-view-and-list/scratchpad.md` — which has `Affected Services: TBD` + `likely Yes` for FE and Mock — produces 12 characters (no `stratos` for "likely No" infra).
 
 ### Files touched (polish round 6)
 
@@ -311,7 +311,7 @@ Added `skills/site-view/_test_preseed.js` — a 25-assertion harness that slices
 ### Gotchas + follow-ups
 
 - **`parseTable()` stops at the first non-pipe line.** A blank line between rows terminates the table. Orchestrators writing the scratchpad must keep all dispatch rows contiguous under the separator. (Already the case for `scripts/simulate-run.js`.)
-- **Backend-service heuristic is name-based.** If a workspace has a backend repo named `abvi-frontend-api` (unlikely, but possible), it would be misclassified as frontend and not get a Bruno. Easy fix when we hit the case: let the architect pass an explicit `Service Kind` column in the future.
+- **Backend-service heuristic is name-based.** If a workspace has a backend repo named `shop-frontend-api` (unlikely, but possible), it would be misclassified as frontend and not get a Bruno. Easy fix when we hit the case: let the architect pass an explicit `Service Kind` column in the future.
 - **`scribe` + `sage` are always-on.** If a future `/deliver --no-context-update` flag is added, the preseed should parse it and suppress `sage`. Currently we always queue both; the user sees a queued sage that never dispatches when the flag is set. Minor aesthetic issue, deferred until the flag actually ships.
 - **Phase-5.75 + two dispatches** produces `shield` (from PHASE_TO_ROLE) in `working` **plus** `shield-2` (from dispatch promotion) in whatever the rollup dictates. Visually correct — two security consultants means two shield silhouettes — but the first card gets its status from Phase Status and the second from dispatch-log rollup. If the phase is flagged IN_PROGRESS after all dispatches complete, shield stays `working` even when shield-2 is `done`. This reflects a scratchpad inconsistency (orchestrator forgot to flip the phase); the UI faithfully renders whatever the scratchpad says.
 
@@ -319,7 +319,7 @@ Added `skills/site-view/_test_preseed.js` — a 25-assertion harness that slices
 
 ## Polish round 6 follow-up — ghost duplicates, prose flags, queue overflow
 
-Round 6 shipped, but the user still reported a short queue (well under the 13-character target) on the live `2026-04-16-122519-book-content-upload` run. Re-testing the parser against the real scratchpad surfaced three distinct bugs that each trimmed or garbled the roster.
+Round 6 shipped, but the user still reported a short queue (well under the 13-character target) on the live `2026-04-16-122519-product-image-upload` run. Re-testing the parser against the real scratchpad surfaced three distinct bugs that each trimmed or garbled the roster.
 
 ### Bug 1 — Phase-singleton dispatch retries spawned ghost cards
 
@@ -334,10 +334,10 @@ Round 6 shipped, but the user still reported a short queue (well under the 13-ch
 The real orchestrator writes Architecture Flags like:
 
 ```
-- **Affected Services**: publisher (presign/upload), backoffice (content-team browse/download/review), user-management (new role). Not affected: contract.
+- **Affected Services**: order (presign/upload), admin (catalog-team browse/download/review), user-management (new role). Not affected: payments.
 ```
 
-The old split-on-comma treated `"publisher (presign/upload)"` as a service name. `shortRepo()` then ran `path.basename()` on it, which splits on `/` and produced `"upload)"` as the repo label. Worse, the last segment was `"user-management (new role). Not affected: contract."` — a run-on of two different concepts.
+The old split-on-comma treated `"order (presign/upload)"` as a service name. `shortRepo()` then ran `path.basename()` on it, which splits on `/` and produced `"upload)"` as the repo label. Worse, the last segment was `"user-management (new role). Not affected: payments."` — a run-on of two different concepts.
 
 **Fix** (`server.js:parseArchFlags()`):
 1. Strip any trailing `Not affected: …` clause before splitting.
@@ -345,7 +345,7 @@ The old split-on-comma treated `"publisher (presign/upload)"` as a service name.
 3. Strip trailing period.
 4. Keep only the first whitespace-separated token — the service name.
 
-Result: `["publisher", "backoffice", "user-management"]` instead of three paragraphs.
+Result: `["order", "admin", "user-management"]` instead of three paragraphs.
 
 ### Bug 3 — big queue overflowed the 1400px scene
 
@@ -355,26 +355,26 @@ Step of 95px × 11 queued cards = ~1050px, starting at `queueStart ≥ 560`, rig
 
 ### Live-run verification
 
-With the three fixes applied, `/state` against `2026-04-16-122519-book-content-upload` (Phase 3, IN_PROGRESS) returns **15 characters**:
+With the three fixes applied, `/state` against `2026-04-16-122519-product-image-upload` (Phase 3, IN_PROGRESS) returns **15 characters**:
 
 | bucket  | count | chars |
 |---------|-------|-------|
 | done    | 2     | pip, archie |
 | working | 1     | yara |
-| queued  | 12    | crit, judge, bruno (publisher), bruno-2 (backoffice), bruno-3 (user-management), pixel, mira, echo, stratos, shield, scribe, sage |
+| queued  | 12    | crit, judge, bruno (order), bruno-2 (admin), bruno-3 (user-management), pixel, mira, echo, stratos, shield, scribe, sage |
 
 All 13 agents from the Round-6 target list are present; bruno-3 and stratos are the extras the architect's flags explicitly called for (3 affected services, infra required).
 
 ### Scratchpad flags text (verbatim, for future test fixtures)
 
 ```
-- **Affected Services**: publisher (presign/upload), backoffice (content-team browse/download/review), user-management (new role). Not affected: contract.
-- **Auto-detected phases**: 3 (spec edit — 3 specs), 4 (sync), 5a (publisher + backoffice backends), 5b (frontend), 5c (mock), 5d (infra — abvi-ops-platform + abvi-notifications-service), 5.5 (review), 5.75 (security), 6 (multi-repo assess), 7 (report)
-- **Skipped phases**: abvi-infra (no changes needed)
-- **Spec Edit Order**: 1) user-management, 2) publisher, 3) backoffice
+- **Affected Services**: order (presign/upload), admin (catalog-team browse/download/review), user-management (new role). Not affected: payments.
+- **Auto-detected phases**: 3 (spec edit — 3 specs), 4 (sync), 5a (order + admin backends), 5b (frontend), 5c (mock), 5d (infra — ops-platform + notifications-service), 5.5 (review), 5.75 (security), 6 (multi-repo assess), 7 (report)
+- **Skipped phases**: shop-infra (no changes needed)
+- **Spec Edit Order**: 1) user-management, 2) order, 3) admin
 - **Frontend Required**: Yes — 2 new feature modules
-- **Mock Required**: Yes — publisher + backoffice mock endpoints
-- **Infra Required**: Yes — full content stack in abvi-ops-platform; SES template in abvi-notifications-service
+- **Mock Required**: Yes — order + admin mock endpoints
+- **Infra Required**: Yes — full product-image stack in ops-platform; SES template in notifications-service
 ```
 
 ### Tests
@@ -450,7 +450,7 @@ Queued characters (no dispatch entry yet) get **no chip** so the queue zone stay
 │    [SVG body]    │
 │                  │
 │ spring-boot-api… │  ← .name
-│  publisher       │  ← .repo
+│  order       │  ← .repo
 │    ┌────────┐    │
 │    │ FIX-R1 │    │  ← .phase-chip.cat-fix  (orange)
 │    └────────┘    │
@@ -460,7 +460,7 @@ Queued characters (no dispatch entry yet) get **no chip** so the queue zone stay
 
 ### Live-run verification
 
-`/state.json` against `2026-04-16-122519-book-content-upload` (the run that prompted this polish round):
+`/state.json` against `2026-04-16-122519-product-image-upload` (the run that prompted this polish round):
 
 | char       | status  | phaseLabel      | category   |
 |------------|---------|-----------------|------------|
@@ -481,7 +481,7 @@ Queued characters (no dispatch entry yet) get **no chip** so the queue zone stay
 | scribe     | queued  | (no chip)       | —          |
 | sage       | queued  | (no chip)       | —          |
 
-The backoffice-service implementer (`bruno-3`) shows `working + fix-r1` — the exact state the user was previously unable to distinguish from "initial Phase 5 implementation".
+The admin-service implementer (`bruno-3`) shows `working + fix-r1` — the exact state the user was previously unable to distinguish from "initial Phase 5 implementation".
 
 ### Edge cases
 
@@ -502,7 +502,7 @@ The backoffice-service implementer (`bruno-3`) shows `working + fix-r1` — the 
 
 - `_test_preseed.js` still passes 25 / 25. Preseed chars (queued state) get no chip as intended.
 - Ad-hoc `mapPhaseToLabel` coverage against 15 phase strings (`1` … `7`, `5a-d`, `5.5`, `5.5-fix`, `5.5-fix-r1`, `5.5-fix-r2`, `5.75`) — all match the expected `{label, category}`.
-- Parser against the live `2026-04-16-122519-book-content-upload` scratchpad — 16 characters, `phaseLabel` present on all 12 non-queued chars, suppressed on the 4 queued chars.
+- Parser against the live `2026-04-16-122519-product-image-upload` scratchpad — 16 characters, `phaseLabel` present on all 12 non-queued chars, suppressed on the 4 queued chars.
 
 ---
 
@@ -510,13 +510,13 @@ The backoffice-service implementer (`bruno-3`) shows `working + fix-r1` — the 
 
 ### Problems
 
-**P1 — character identity mismatch.** Round 8 keyed `latestPhaseByRole[role]` by role only. In the `2026-04-16-122519-book-content-upload` run, `stratos-2` (notifications-service) and `stratos` (ops-platform) both have role `stratos`. `stratos`'s `5.5-fix` dispatch bled through to `stratos-2` — the notifications card showed `fix-r1` even though it never ran a fix round, and it inherited ops-platform's tokens/duration too.
+**P1 — character identity mismatch.** Round 8 keyed `latestPhaseByRole[role]` by role only. In the `2026-04-16-122519-product-image-upload` run, `stratos-2` (notifications-service) and `stratos` (ops-platform) both have role `stratos`. `stratos`'s `5.5-fix` dispatch bled through to `stratos-2` — the notifications card showed `fix-r1` even though it never ran a fix round, and it inherited ops-platform's tokens/duration too.
 
 **P2 — latest-only chip hid progression.** An agent that did `impl` then `fix-r1` showed only the most recent chip. The whole point was to see progression over time.
 
 ### Fix
 
-1. **Resolve each dispatch-log row to a specific character id (not just a role).** The Agent column's parenthetical carries the repo token: `"cdk-stack-implementer (ops-platform)"`, `"spring-boot-api-implementer (backoffice-service PRIMARY)"`, etc. New helper `extractRepoFromAgent()` grabs the first whitespace-separated token inside the parens; new helper `repoMatches()` does a loose substring match against each character's `shortRepo()`-normalised `repo` field. Fallback order, per dispatch row:
+1. **Resolve each dispatch-log row to a specific character id (not just a role).** The Agent column's parenthetical carries the repo token: `"cdk-stack-implementer (ops-platform)"`, `"spring-boot-api-implementer (admin-service PRIMARY)"`, etc. New helper `extractRepoFromAgent()` grabs the first whitespace-separated token inside the parens; new helper `repoMatches()` does a loose substring match against each character's `shortRepo()`-normalised `repo` field. Fallback order, per dispatch row:
    1. Match `{role + repo}` → exact character (e.g. `ops-platform` → `stratos`, not `stratos-2`).
    2. Match `{role}` only → first character of that role (covers round-descriptor parentheticals like `(Q&A round)` / `(re-review)` that aren't repos).
 2. **Replace `latestPhaseByRole` with `phasesByCharId`**, an ordered list of `{label, category}` per character id. Phase-sequence sources (in append order):
@@ -557,15 +557,15 @@ Takes the first whitespace-separated token inside the parens, so:
 
 | Agent column text                                             | Extracted |
 |---------------------------------------------------------------|-----------|
-| `spring-boot-api-implementer (backoffice-service PRIMARY)`    | `backoffice-service` |
+| `spring-boot-api-implementer (admin-service PRIMARY)`    | `admin-service` |
 | `cdk-stack-implementer (ops-platform)`                        | `ops-platform` |
 | `react-feature-implementer (frontend)`                        | `frontend` |
-| `dal-product-owner (Q&A round)`                               | `q&a` (won't match any char repo → falls through to role-only) |
+| `shop-product-owner (Q&A round)`                               | `q&a` (won't match any char repo → falls through to role-only) |
 | `solution-architect` (no parens)                              | `null` (role-only fallback) |
 
-`repoMatches()` does loose substring match in both directions, so `frontend` (from dispatch log) matches `pms-frontend` (char repo from Implementation Tasks' `abvi-pms-frontend` after `shortRepo()`).
+`repoMatches()` does loose substring match in both directions, so `frontend` (from dispatch log) matches `web-frontend` (char repo from Implementation Tasks' `shop-web-frontend` after `shortRepo()`).
 
-### Verification output from `/state` (book-content-upload run)
+### Verification output from `/state` (product-image-upload run)
 
 ```
 pip          | status=done     | repo=-                      | phases=["requirements"]
@@ -575,9 +575,9 @@ crit         | status=done     | repo=-                      | phases=["review"]
 shield       | status=done     | repo=-                      | phases=["security"]
 judge        | status=queued   | repo=-                      | phases=[]
 bruno        | status=done     | repo=auth-service           | phases=["impl","fix-r1"]
-bruno-2      | status=done     | repo=publisher-service      | phases=["impl","fix-r1"]
-bruno-3      | status=done     | repo=backoffice-service     | phases=["impl","fix-r1"]
-pixel        | status=done     | repo=pms-frontend           | phases=["impl","fix-r1"]
+bruno-2      | status=done     | repo=order-service      | phases=["impl","fix-r1"]
+bruno-3      | status=done     | repo=admin-service     | phases=["impl","fix-r1"]
+pixel        | status=done     | repo=web-frontend           | phases=["impl","fix-r1"]
 mira         | status=queued   | repo=-                      | phases=[]
 echo         | status=done     | repo=backends-mock          | phases=["impl"]
 stratos      | status=done     | repo=ops-platform           | phases=["impl","fix-r1"]
@@ -590,10 +590,10 @@ Every expected outcome from the task spec holds:
 
 - `stratos-2` (notifications-service): `["impl"]` — no phantom `fix-r1` any more.
 - `stratos` (ops-platform): `["impl", "fix-r1"]` — impl from task row, fix from dispatch-log `(ops-platform)` match.
-- `bruno-3` (backoffice): `["impl", "fix-r1"]` — `(backoffice-service PRIMARY)` extracts as `backoffice-service` and matches only bruno-3. (Current scratchpad has it `done`; when it was `working`, `activePhaseIndex` would have been `1`.)
+- `bruno-3` (admin): `["impl", "fix-r1"]` — `(admin-service PRIMARY)` extracts as `admin-service` and matches only bruno-3. (Current scratchpad has it `done`; when it was `working`, `activePhaseIndex` would have been `1`.)
 - `echo` (mock): `["impl"]` — task row only, no dispatch log row.
-- `pixel` (frontend): `["impl", "fix-r1"]` — `(frontend)` matches `pms-frontend` via substring.
-- `bruno` (auth) + `bruno-2` (publisher): `["impl", "fix-r1"]` — exact `(auth-service)` / `(publisher-service)` matches.
+- `pixel` (frontend): `["impl", "fix-r1"]` — `(frontend)` matches `web-frontend` via substring.
+- `bruno` (auth) + `bruno-2` (order): `["impl", "fix-r1"]` — exact `(auth-service)` / `(order-service)` matches.
 
 Queued chars (judge, mira, scribe, sage) correctly render an empty `phases[]` (the UI suppresses the list entirely).
 

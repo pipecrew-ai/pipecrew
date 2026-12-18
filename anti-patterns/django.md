@@ -29,7 +29,7 @@ Seed list for `type: django` repos.
 ## Querysets + ORM
 
 - Class-level `queryset = Model.objects.filter(...)` is evaluated at import time. For request-dependent filters, override `get_queryset()`.
-- N+1 queries: `Book.objects.all()` followed by `for book in books: print(book.author.name)` fires one query per book. Use `select_related('author')` (FK) or `prefetch_related('tags')` (M2M/reverse FK).
+- N+1 queries: `Product.objects.all()` followed by `for product in products: print(product.brand.name)` fires one query per product. Use `select_related('brand')` (FK) or `prefetch_related('tags')` (M2M/reverse FK).
 - `.count()` on a queryset fires a SQL COUNT — cheaper than `len(list(qs))` for large querysets. Use `.exists()` for presence checks.
 
 ## Transactions

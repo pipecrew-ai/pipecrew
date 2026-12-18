@@ -48,9 +48,9 @@ Format: `{YYYY-MM-DD-HHMMSS}-{slug}`
 - Collision policy: if two runs start in the same wall-clock second (rare), the second appends `-2`, `-3`, etc. at creation time.
 
 Examples:
-- `2026-04-15-091234-dal` (onboard)
-- `2026-04-15-104502-book-upload` (feature)
-- `2026-04-15-152200-publisher-service` (review)
+- `2026-04-15-091234-shop` (onboard)
+- `2026-04-15-104502-product-image-upload` (feature)
+- `2026-04-15-152200-order-service` (review)
 
 ## Event schema
 
@@ -88,9 +88,9 @@ A `/deliver` run's phases group into six ordered chapters: **understand → cont
   "ts": "2026-04-15T09:12:34Z",
   "event": "run_start",
   "skill": "discover",
-  "run_id": "2026-04-15-091234-dal",
-  "workspace_slug": "dal",
-  "args": "--workspace=dal --greenfield",
+  "run_id": "2026-04-15-091234-shop",
+  "workspace_slug": "shop",
+  "args": "--workspace=shop --greenfield",
   "session_id": "2ed98d97-4d59-4e46-bc11-ae9ef54e1bd2",
   "plugin_version": "1.27.0"
 }
@@ -105,7 +105,7 @@ Extra fields: `workspace_slug` (always), `args` (CLI args passed), `session_id` 
   "ts": "2026-04-15T09:28:47Z",
   "event": "run_end",
   "skill": "discover",
-  "run_id": "2026-04-15-091234-dal",
+  "run_id": "2026-04-15-091234-shop",
   "status": "completed",
   "duration_ms": 933412
 }
@@ -120,7 +120,7 @@ Extra fields: `status` (`completed` | `failed` | `aborted` | `resumed_later`), `
   "ts": "2026-04-15T09:14:02Z",
   "event": "phase_start",
   "skill": "discover",
-  "run_id": "2026-04-15-091234-dal",
+  "run_id": "2026-04-15-091234-shop",
   "phase": "B2",
   "stage": "Architect Discovery"
 }
@@ -135,7 +135,7 @@ Extra fields: `session_id` — only on the `phase_start` that opens a `--resume`
   "ts": "2026-04-15T09:18:05Z",
   "event": "phase_end",
   "skill": "discover",
-  "run_id": "2026-04-15-091234-dal",
+  "run_id": "2026-04-15-091234-shop",
   "phase": "B2",
   "stage": "Architect Discovery",
   "duration_ms": 242835
@@ -151,17 +151,17 @@ Extra fields: `duration_ms` (computed from matching `phase_start`).
   "ts": "2026-04-15T09:14:05Z",
   "event": "agent_start",
   "skill": "deliver",
-  "run_id": "2026-04-15-104502-book-upload",
+  "run_id": "2026-04-15-104502-product-image-upload",
   "phase": "5a",
   "stage": "Backend implementation",
   "agent_type": "spring-boot-implementer",
-  "description": "Backend implementer — publisher-service"
+  "description": "Backend implementer — order-service"
 }
 ```
 
 Required: `agent_type`, `description`. Optional: `task` (the task-file id, when the dispatch is task-scoped). Like all phase-scoped events it also carries `phase` + `stage`.
 
-**Lifecycle rule — emit `agent_start` before EVERY `Agent` dispatch, background and inline alike.** This explicitly includes the agents the orchestrator runs inline (product-owner, solution-architect, openapi-spec-editor, ux-consultant), not just the parallel background dispatches. The matching `agent_end` closes it; the pair is matched on `agent_type` + `description` (and `task` when present). Without a preceding `agent_start`, the live site-view has no "working" interval to render — the agent only ever appears once it has already finished, and its tokens attach only at completion. For agents that run per-repo (implementers, reviewers), the `description` MUST encode the repo (e.g. `Code review — publisher-service`) so the view keys each instance to its own repo instead of collapsing them into a single "cross-repo" card.
+**Lifecycle rule — emit `agent_start` before EVERY `Agent` dispatch, background and inline alike.** This explicitly includes the agents the orchestrator runs inline (product-owner, solution-architect, openapi-spec-editor, ux-consultant), not just the parallel background dispatches. The matching `agent_end` closes it; the pair is matched on `agent_type` + `description` (and `task` when present). Without a preceding `agent_start`, the live site-view has no "working" interval to render — the agent only ever appears once it has already finished, and its tokens attach only at completion. For agents that run per-repo (implementers, reviewers), the `description` MUST encode the repo (e.g. `Code review — order-service`) so the view keys each instance to its own repo instead of collapsing them into a single "cross-repo" card.
 
 #### `agent_end` — every `Agent` tool call returns (success or failure)
 
@@ -170,11 +170,11 @@ Required: `agent_type`, `description`. Optional: `task` (the task-file id, when 
   "ts": "2026-04-15T09:17:58Z",
   "event": "agent_end",
   "skill": "discover",
-  "run_id": "2026-04-15-091234-dal",
+  "run_id": "2026-04-15-091234-shop",
   "phase": "B2",
   "stage": "Architect Discovery",
   "agent_type": "solution-architect",
-  "description": "Architect discovery for Digital Arabic Library",
+  "description": "Architect discovery for Online Shop",
   "status": "ok",
   "audit_findings_count": 3
 }
@@ -203,7 +203,7 @@ The tokens the **orchestrator itself** burns (loading skills, reading files/spec
 ```json
 {
   "ts": "2026-04-15T09:18:10Z", "event": "orch_checkpoint", "skill": "discover",
-  "run_id": "2026-04-15-091234-dal", "phase": "B2", "stage": "Architect Discovery",
+  "run_id": "2026-04-15-091234-shop", "phase": "B2", "stage": "Architect Discovery",
   "orch_since_last": { "input_tokens": 1240, "output_tokens": 3100, "cache_creation_tokens": 900 }
 }
 ```
@@ -215,7 +215,7 @@ The tokens the **orchestrator itself** burns (loading skills, reading files/spec
   "ts": "2026-04-15T09:15:20Z",
   "event": "bash_slow",
   "skill": "deliver",
-  "run_id": "2026-04-15-104502-book-upload",
+  "run_id": "2026-04-15-104502-product-image-upload",
   "phase": "5a",
   "stage": "Backend implementation",
   "duration_ms": 8420,
@@ -232,11 +232,11 @@ Required: `duration_ms`, `cmd_summary` (first 60 chars of the command, trimmed).
   "ts": "2026-04-15T09:16:01Z",
   "event": "retry",
   "skill": "deliver",
-  "run_id": "2026-04-15-104502-book-upload",
+  "run_id": "2026-04-15-104502-product-image-upload",
   "phase": "5a",
   "stage": "Backend implementation",
   "agent_type": "spring-boot-implementer",
-  "description": "Publisher backend — book content upload",
+  "description": "Order service backend — product image upload",
   "retry_reason": "529 overloaded"
 }
 ```
@@ -250,7 +250,7 @@ Required: `agent_type`, `description`, `retry_reason`. The subsequent retry prod
   "ts": "2026-04-15T09:18:30Z",
   "event": "gate_open",
   "skill": "deliver",
-  "run_id": "2026-04-15-104502-book-upload",
+  "run_id": "2026-04-15-104502-product-image-upload",
   "phase": "3",
   "gate": "approval",
   "question": "Approve these spec changes to continue to Phase 4?"
@@ -266,7 +266,7 @@ Required: `phase`, `gate`, `question`. `gate` enum: `approval` | `clarify` | `fi
   "ts": "2026-04-15T09:19:05Z",
   "event": "gate_close",
   "skill": "deliver",
-  "run_id": "2026-04-15-104502-book-upload",
+  "run_id": "2026-04-15-104502-product-image-upload",
   "duration_ms": 35000
 }
 ```

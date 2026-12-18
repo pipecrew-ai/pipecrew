@@ -27,9 +27,9 @@ options: [--env=<name>] [--no-review] [--commit] [--no-worktrees] [--workspace=<
 
 ### Examples
 ```
-/deliver-lite "add an export-to-CSV button on the books list"
-/deliver-lite "filter publishers by country" --no-worktrees --commit
-/deliver-lite --feedback=uat-notes.md --branch=feature/book-list --env=staging
+/deliver-lite "add an export-to-CSV button on the products list"
+/deliver-lite "filter customers by country" --no-worktrees --commit
+/deliver-lite --feedback=uat-notes.md --branch=feature/product-list --env=staging
 /deliver-lite --feedback=-                                  # paste the items; branch = the one you are on
 ```
 

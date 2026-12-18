@@ -28,7 +28,7 @@ and bounces (see "Escalation boundary").
 |----------|---------|
 | (none) | Interactive — list the workspace's `context/audit-findings.md` backlog and prompt for scope |
 | `--findings=F1,F2,…` | Specific audit-finding IDs from `context/audit-findings.md` |
-| `"free-form text"` | A described small change ("stop the bare except in abvi_email_sender.py") |
+| `"free-form text"` | A described small change ("stop the bare except in email_sender.py") |
 | `--recipe=<name> --sweep` | Codemod mode — run a recipe's match pattern across all repos, fix every hit. No findings doc needed. |
 | `--from-troubleshoot=<report-path>` | Consume a `/troubleshoot` report's root-cause `file:line` as the work item |
 | `--from-review=<report-path>` | Apply a `/review` or `/deliver` Phase 5.5 report's findings as a fix round |
@@ -207,7 +207,7 @@ Refuse and hand off the moment the *what* is unknown. Concrete trip-wires:
 When bouncing: print `This needs design — run: /deliver "<restated change>" [flags]` and stop the
 affected item. When the change is small — obvious requirements, at most an additive contract change
 (a new optional field, query param or endpoint), ≤ 3 repos — print
-`This needs a small design — run: /deliver-lite "<restated change>"` instead. A one-line config/code edit is a patch; "publishers can choose contract type" is not.
+`This needs a small design — run: /deliver-lite "<restated change>"` instead. A one-line config/code edit is a patch; "customers can choose a delivery option" is not.
 
 ## What this skill does NOT do
 - No product-owner, no architecture phase, no task-planner.

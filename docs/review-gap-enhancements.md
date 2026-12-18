@@ -1,6 +1,6 @@
 # PipeCrew review-gap enhancements
 
-Plugin-level proposals from the `dal-platform` content-rating `/deliver` run (PRs: backoffice #46,
+Plugin-level proposals from the `shop-platform` bulk-refund `/deliver` run (PRs: admin #46,
 frontend #89, mock #5). A human reviewer + user scrutiny surfaced issues the pipeline shipped past.
 This doc records *why* the pipeline missed them and the concrete plugin changes that would close each
 gap.
@@ -17,13 +17,13 @@ E1, E2, and E3 have been implemented in the plugin (not yet committed). Files to
 
 ## Background
 
-The L2 bulk content-rating feature passed every PipeCrew gate (requirements → architecture → spec →
+The bulk refund-approval feature passed every PipeCrew gate (requirements → architecture → spec →
 implementation → paired review → cross-repo assessment → live browser verification) and still had:
 
 1. **An architectural divergence** — it round-tripped a Flowable `taskId` through the client
    (list returns `taskId`, client sends it back in `TaskRef`), whereas the established sibling feature
-   (`ReviewerTaskService` / `ReviewerTasksController`) takes only `bookId` and resolves the task id
-   server-side at action time. The content-rating list even paid an extra Flowable query to attach the
+   (`ReturnTaskService` / `ReturnTasksController`) takes only `orderId` and resolves the task id
+   server-side at action time. The bulk-refund list even paid an extra Flowable query to attach the
    id. Net: a redundant query + a redundant contract field.
 2. **Undocumented-convention misses** — use the existing `BucketProperties` for S3 buckets; roll back
    (not manually revert) on a Flowable failure after a DB write; stream S3→ZIP rather than buffer;
@@ -65,9 +65,9 @@ and explicitly diff the proposed contract shape against it. Any divergence in *c
 "why different" justification in the design doc. The reviewer then verifies that justification exists
 and is sound — a divergence with no rationale is a finding.
 
-Concretely for this case: the architect would have found `ReviewerTasksController.claimTask(UUID bookId)`
-(client sends only `bookId`; `findTaskByBookId` resolves the task id server-side) and had to justify why
-content-rating instead exposes and round-trips a `taskId`. There was no good reason — so the divergence
+Concretely for this case: the architect would have found `ReturnTasksController.claimTask(UUID orderId)`
+(client sends only `orderId`; `findTaskByOrderId` resolves the task id server-side) and had to justify why
+bulk refund approval instead exposes and round-trips a `taskId`. There was no good reason — so the divergence
 would have been caught at design time.
 
 **Guard against over-firing:** only require the justification for *contract-shape* divergence from a

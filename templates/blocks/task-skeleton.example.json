@@ -1,9 +1,9 @@
 {
   "_comment": "Canonical example for the TASK_SKELETON block emitted by the solution-architect inside outputs/phase-2-architecture.md. The skeleton is a per-repo, sub-task-shaped projection of AFFECTED_SERVICES + RISKS — what labor is required, how it splits across repos, and which sub-tasks are Minimum (M) vs Deferrable (D). Phase 4.5's task-planner consumes it and hydrates each sub-task into a per-task markdown file, adding workspace-shaped material (anti-patterns, audit-findings, Contract Reference) the architect did not have. Frontend sub_tasks additionally carry `fe_refs` — the ids of the FRONTEND_ARCHITECTURE components/routes/api_integration entries THIS sub-task delivers — so the task-planner filters by id (a lookup) instead of inferring membership from the summary prose. The union of all frontend sub_tasks' fe_refs must cover every FRONTEND_ARCHITECTURE entry. Field reference and consumer list live in block-schemas.md. The _comment field is illustrative only — strip it from real output.",
-  "feature_summary": "publishers choose contract type when requesting",
+  "feature_summary": "store admins upload product images, one at a time or in bulk",
   "tasks": [
     {
-      "repo_key": "publisher-service",
+      "repo_key": "catalog-service",
       "repo_role": "api-service",
       "spec_policy": "api-first",
       "sub_tasks": [
@@ -11,29 +11,29 @@
           "id_hint": "be-dtos",
           "title": "DTOs / Models",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
-          "summary": "ContractType enum + request/response DTOs"
+          "fr_refs": ["FR-1", "FR-3"],
+          "summary": "ProductImage entity + request/response DTOs"
         },
         {
           "id_hint": "be-repo",
           "title": "Repository",
           "tier": "M",
-          "fr_refs": ["FR-3"],
-          "summary": "save / find by contract_type"
+          "fr_refs": ["FR-1"],
+          "summary": "save / find images by product_id"
         },
         {
           "id_hint": "be-service",
           "title": "Service layer",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-3"],
-          "summary": "business rule: non-revocable type"
+          "fr_refs": ["FR-1", "FR-2", "FR-3"],
+          "summary": "business rule: upload only for DRAFT or ACTIVE products; per-file results in bulk"
         },
         {
           "id_hint": "be-controller",
           "title": "Controller endpoints",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
-          "summary": "POST /contracts, GET /contracts/{id}"
+          "fr_refs": ["FR-1", "FR-3"],
+          "summary": "POST /v1/products/{productId}/images, POST /v1/products/{productId}/images/bulk"
         },
         {
           "id_hint": "be-tests",
@@ -43,17 +43,45 @@
           "summary": "unit (service) + integration (controller)"
         },
         {
-          "id_hint": "be-bulk",
-          "title": "Bulk-update endpoint",
+          "id_hint": "be-bulk-delete",
+          "title": "Bulk image delete endpoint",
           "tier": "D",
-          "fr_refs": ["FR-7"],
-          "summary": "PATCH /contracts/bulk",
-          "deferral_reason": "RISKS §2 — low v1 usage; ship after telemetry shows demand"
+          "fr_refs": ["FR-3"],
+          "summary": "DELETE /v1/products/{productId}/images/bulk",
+          "deferral_reason": "RISKS DEF-2 — single-image delete already works; ship after usage shows demand"
         }
       ]
     },
     {
-      "repo_key": "frontend",
+      "repo_key": "order-service",
+      "repo_role": "api-service",
+      "spec_policy": "code-first",
+      "sub_tasks": [
+        {
+          "id_hint": "be-order-line-thumbnail",
+          "title": "Order line thumbnail",
+          "tier": "M",
+          "fr_refs": ["FR-5"],
+          "summary": "copy the product thumbnail onto the order line; expose thumbnailUrl on GET /v1/orders/{orderId}"
+        }
+      ]
+    },
+    {
+      "repo_key": "image-worker",
+      "repo_role": "worker",
+      "spec_policy": "no-api",
+      "sub_tasks": [
+        {
+          "id_hint": "worker-thumbnails",
+          "title": "Thumbnail handler",
+          "tier": "M",
+          "fr_refs": ["FR-4"],
+          "summary": "ProductImageUploadedHandler generates a thumbnail per uploaded image"
+        }
+      ]
+    },
+    {
+      "repo_key": "admin-frontend",
       "repo_role": "frontend",
       "spec_policy": "n/a",
       "sub_tasks": [
@@ -61,31 +89,31 @@
           "id_hint": "fe-api",
           "title": "API layer",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
+          "fr_refs": ["FR-1", "FR-3"],
           "summary": "types + service methods + error classes",
-          "fe_refs": { "component_ids": [], "route_ids": [], "api_ids": ["a-list-contracts", "a-create-contract"] }
+          "fe_refs": { "component_ids": [], "route_ids": [], "api_ids": ["a-upload-product-images"] }
         },
         {
           "id_hint": "fe-hooks",
           "title": "React Query hooks",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
-          "summary": "useContracts, useContract",
-          "fe_refs": { "component_ids": ["c-use-contracts"], "route_ids": [], "api_ids": [] }
+          "fr_refs": ["FR-3"],
+          "summary": "useBulkUpload",
+          "fe_refs": { "component_ids": ["c-use-bulk-upload"], "route_ids": [], "api_ids": [] }
         },
         {
           "id_hint": "fe-page",
           "title": "Page + routing",
           "tier": "M",
-          "fr_refs": ["FR-2"],
-          "summary": "/contracts page + role-guarded route",
-          "fe_refs": { "component_ids": ["c-contracts-page", "c-contract-list"], "route_ids": ["r-contracts"], "api_ids": [] }
+          "fr_refs": ["FR-3"],
+          "summary": "bulk upload page + store_admin-guarded route",
+          "fe_refs": { "component_ids": ["c-bulk-upload-page", "c-upload-dropzone", "c-upload-queue", "c-file-list-item"], "route_ids": ["r-bulk-upload"], "api_ids": [] }
         },
         {
           "id_hint": "fe-i18n",
           "title": "i18n keys",
           "tier": "M",
-          "fr_refs": ["FR-2"],
+          "fr_refs": ["FR-3"],
           "summary": "every workspace language",
           "fe_refs": { "component_ids": [], "route_ids": [], "api_ids": [] }
         },
@@ -93,18 +121,18 @@
           "id_hint": "fe-tests",
           "title": "Tests",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
+          "fr_refs": ["FR-1", "FR-3"],
           "summary": "unit + integration for the M slice",
           "fe_refs": { "component_ids": [], "route_ids": [], "api_ids": [] }
         },
         {
-          "id_hint": "fe-detail",
-          "title": "Contract detail dialog",
+          "id_hint": "fe-auto-retry",
+          "title": "Auto-retry of failed files",
           "tier": "D",
-          "fr_refs": ["FR-5"],
-          "summary": "rich detail view with edit affordance",
-          "deferral_reason": "RISKS §3 — v2 enhancement",
-          "fe_refs": { "component_ids": ["c-contract-detail-dialog"], "route_ids": [], "api_ids": [] }
+          "fr_refs": ["FR-3"],
+          "summary": "retry failed files in a batch without user action",
+          "deferral_reason": "RISKS DEF-1 — v2 enhancement",
+          "fe_refs": { "component_ids": [], "route_ids": [], "api_ids": [] }
         }
       ]
     },
@@ -118,14 +146,14 @@
           "title": "Mock data",
           "tier": "M",
           "fr_refs": ["FR-1"],
-          "summary": "realistic contract fixtures"
+          "summary": "realistic product image fixtures"
         },
         {
           "id_hint": "mock-handlers",
           "title": "Endpoint handlers",
           "tier": "M",
-          "fr_refs": ["FR-1", "FR-2"],
-          "summary": "POST /contracts, GET /contracts/{id}"
+          "fr_refs": ["FR-1", "FR-3"],
+          "summary": "POST /v1/products/{productId}/images, POST /v1/products/{productId}/images/bulk"
         }
       ]
     }

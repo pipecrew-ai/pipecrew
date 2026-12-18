@@ -30,7 +30,7 @@ Consult `{plugin_dir}/anti-patterns/react.md` for the canonical concern list, an
 
 ### 5a. React Query / state management
 
-- **Query keys** — new queries must be keyed consistently with existing features. `['book-content', bookId]` when the rest of the codebase uses `['books', bookId, 'content']` = **Non-critical** consistency issue.
+- **Query keys** — new queries must be keyed consistently with existing features. `['product-images', productId]` when the rest of the codebase uses `['products', productId, 'images']` = **Non-critical** consistency issue.
 - **Invalidations** — mutations that change server state must invalidate the relevant query keys on `onSuccess`. A create-mutation that doesn't invalidate the list query = **Critical** (UI will show stale data).
 - **Optimistic updates** — if the repo uses them for similar operations, this feature should too. If not, don't add them speculatively.
 - **Loading / error state propagation** — components must reflect `isLoading` and `isError`, not just render from `data` when it arrives.
@@ -53,7 +53,7 @@ Consult `{plugin_dir}/anti-patterns/react.md` for the canonical concern list, an
 - **Multi-language coverage** — every new i18n key must exist in every language the repo supports. Missing translation = **Non-critical**.
 - **RTL spacing** — new components must use logical-property spacing (`me-*`, `ms-*`, `ps-*`, `pe-*`) over physical (`mr-*`, `ml-*`) when the repo supports RTL. Physical spacing in new code = **Non-critical**.
 - **Icon directionality** — arrow icons in new components must flip based on `isRTL` (or equivalent locale check). Hardcoded `ArrowLeft` without direction handling = **Non-critical**.
-- **`dir="ltr"` on numeric content** — ISBNs, phone numbers, IBANs need `dir="ltr"` even in RTL context.
+- **`dir="ltr"` on numeric content** — SKUs, phone numbers, IBANs need `dir="ltr"` even in RTL context.
 
 ### 5e. Accessibility
 

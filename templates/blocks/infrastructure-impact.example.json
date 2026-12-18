@@ -5,24 +5,24 @@
       "repo": "platform-cdk",
       "type": "cdk",
       "resources_added": [
-        { "name": "BookUploadBucket", "kind": "s3.Bucket", "summary": "S3 bucket for book file storage" },
-        { "name": "BookProcessingQueue", "kind": "sqs.Queue", "summary": "SQS queue receiving S3 ObjectCreated notifications" }
+        { "name": "ProductImageBucket", "kind": "s3.Bucket", "summary": "S3 bucket for product image storage" },
+        { "name": "ProductImageQueue", "kind": "sqs.Queue", "summary": "SQS queue receiving S3 ObjectCreated notifications" }
       ],
       "resources_modified": [],
       "resources_removed": [],
       "cross_stack_refs": [
-        { "from": "BookProcessingQueue", "to": "publisher-service-stack", "purpose": "publisher worker consumes from this queue" }
+        { "from": "ProductImageQueue", "to": "image-worker-stack", "purpose": "image-worker consumes from this queue to generate thumbnails" }
       ],
-      "fr_ids": ["FR-1"]
+      "fr_ids": ["FR-1", "FR-4"]
     },
     {
       "repo": "platform-terraform",
       "type": "terraform",
       "resources_added": [
-        { "name": "aws_iam_role.book_uploader", "kind": "iam.Role", "summary": "IAM role for the upload service" }
+        { "name": "aws_iam_role.image_uploader", "kind": "iam.Role", "summary": "IAM role for catalog-service image uploads" }
       ],
       "resources_modified": [
-        { "name": "aws_s3_bucket_policy.uploads", "kind": "s3.BucketPolicy", "summary": "Add put permission for book_uploader role" }
+        { "name": "aws_s3_bucket_policy.uploads", "kind": "s3.BucketPolicy", "summary": "Add put permission for image_uploader role" }
       ],
       "resources_removed": [],
       "cross_stack_refs": [],

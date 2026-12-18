@@ -59,7 +59,7 @@ service exists, not HOW it's built.
 - {{NON_OWNED_RESPONSIBILITIES}}: bulleted list of 3-6 adjacent
   responsibilities owned by OTHER services. This is critical for agents —
   it tells them when they should be looking elsewhere. Name the owning
-  service (e.g., "Publisher onboarding — owned by Publisher Service").
+  service (e.g., "Customer accounts — owned by User Management").
 - {{ACTORS_TABLE}}: a markdown table with Actor | Who | Interaction
   columns. Cover human users, system actors (schedulers, workers), and
   external entities that interact with the service.

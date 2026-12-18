@@ -60,8 +60,8 @@ Compile the summary from the returned digests (do not read the report files — 
 
 | Repo | Critical | High | Medium | Low | Recommendation |
 |------|----------|------|--------|-----|----------------|
-| publisher-service | 1 | 0 | 2 | 1 | FIX FIRST |
-| pms-frontend | 0 | 1 | 0 | 0 | PROCEED |
+| order-service | 1 | 0 | 2 | 1 | FIX FIRST |
+| storefront | 0 | 1 | 0 | 0 | PROCEED |
 
 Total: {N} critical, {N} high findings.
 ```

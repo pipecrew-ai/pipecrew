@@ -86,12 +86,12 @@ test('minimal valid config — exit 0, no warnings', () => {
 test('spec_copies on api-service consumer is accepted (backend-to-backend codegen)', () => {
   const cfg = makeWorkspace(
     {
-      'publisher-svc':  { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
+      'order-svc':      { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
       'billing-svc':    { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml',
-                          spec_copies: { 'publisher-svc': 'src/main/resources/clients/publisher.yaml' } },
+                          spec_copies: { 'order-svc': 'src/main/resources/clients/orders.yaml' } },
     },
     {
-      'publisher-svc': { repo: 'publisher-svc', spec_policy: 'api-first' },
+      'order-svc': { repo: 'order-svc', spec_policy: 'api-first' },
       'billing-svc':   { repo: 'billing-svc',   spec_policy: 'api-first' },
     },
   );
@@ -157,19 +157,19 @@ test('spec_copies on mock-server consumer (the historical case) still works', ()
 test('missing spec_copies target on api-service consumer triggers warning', () => {
   const cfg = makeWorkspace(
     {
-      'publisher-svc': { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
+      'order-svc': { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml' },
       'billing-svc':   { type: 'spring-boot', role: 'api-service', spec_file: 'openapi/specs.yaml',
-                         spec_copies: { 'publisher-svc': 'src/clients/publisher.yaml' },
+                         spec_copies: { 'order-svc': 'src/clients/orders.yaml' },
                          _omitCopies: true },
     },
     {
-      'publisher-svc': { repo: 'publisher-svc', spec_policy: 'api-first' },
+      'order-svc': { repo: 'order-svc', spec_policy: 'api-first' },
       'billing-svc':   { repo: 'billing-svc',   spec_policy: 'api-first' },
     },
   );
   const r = run(cfg);
   assert(r.exitCode === 0, `exit ${r.exitCode}; stderr: ${r.stderr}`);
-  assert(r.stderr.includes('billing-svc.spec_copies.publisher-svc'), 'warning should name the missing copy');
+  assert(r.stderr.includes('billing-svc.spec_copies.order-svc'), 'warning should name the missing copy');
 });
 
 test('missing spec_copies target on infrastructure consumer triggers warning', () => {

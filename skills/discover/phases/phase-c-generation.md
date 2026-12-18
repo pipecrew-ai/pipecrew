@@ -14,7 +14,7 @@ Apply the shared retry rules at `{plugin_dir}/rules/transient-failures.md`. Ever
 
 ### Audit Findings contract (applies to every code-analysis Agent in this phase)
 
-During onboarding, analysis agents routinely read actual source files and frequently notice real defects — DB-invalid enum writes, hard-coded 501 responses, documented values that contradict code, beans instantiated with `new` bypassing DI, configs registered but not wired, etc. These observations are the **highest-signal bytes of onboarding** (on the first DAL run, context-manager agents surfaced 7 live bugs this way). If we don't capture them here, they vanish into chat narration and have to be re-discovered later.
+During onboarding, analysis agents routinely read actual source files and frequently notice real defects — DB-invalid enum writes, hard-coded 501 responses, documented values that contradict code, beans instantiated with `new` bypassing DI, configs registered but not wired, etc. These observations are the **highest-signal bytes of onboarding** (on one early onboarding run, context-manager agents surfaced 7 live bugs this way). If we don't capture them here, they vanish into chat narration and have to be re-discovered later.
 
 Every Agent prompt in Steps 2 and 4 MUST include the following trailing instruction:
 
@@ -196,7 +196,7 @@ Replace placeholders using data from B1 + B2:
 | `{{WORKSPACE_SLUG}}` | workspace config |
 | `{{WORKSPACE_NAME}}` | workspace config |
 | `{{TEMPLATE_VERSION}}` | The plugin version these agents were generated from — `node -e "console.log(require('{plugin_dir}/.claude-plugin/plugin.json').version)"`. Stamped into each agent's `<!-- pipecrew-template-version: … -->` comment so Phase D (and later runs) can detect when a workspace's generated agents predate the current plugin and need regenerating. |
-| `{workspace_root}` | Absolute workspace root — run `node {plugin_dir}/scripts/workspace-root.js --get` and substitute the value verbatim, normalized to forward slashes (e.g. `C:/ABVI/pipecrew-workspaces`). **This is a single-brace *runtime* token and it MUST be substituted now, at generation time.** A dispatched agent reads its own system prompt verbatim — the orchestrator's runtime token substitution never touches a sub-agent's baked-in prompt — so a leftover `{workspace_root}` is an unresolvable path at runtime: the agent guesses (e.g. `~/.claude/{slug}-context/...`) and reads the wrong file or nothing. |
+| `{workspace_root}` | Absolute workspace root — run `node {plugin_dir}/scripts/workspace-root.js --get` and substitute the value verbatim, normalized to forward slashes (e.g. `C:/work/pipecrew-workspaces`). **This is a single-brace *runtime* token and it MUST be substituted now, at generation time.** A dispatched agent reads its own system prompt verbatim — the orchestrator's runtime token substitution never touches a sub-agent's baked-in prompt — so a leftover `{workspace_root}` is an unresolvable path at runtime: the agent guesses (e.g. `~/.claude/{slug}-context/...`) and reads the wrong file or nothing. |
 | `{plugin_dir}` | Absolute path to this plugin directory (normalized to forward slashes). Substitute verbatim so `node {plugin_dir}/scripts/...` and doc references baked into the agent (e.g. the troubleshooter's `extract-block.js` call, the product-owner's block-schema references) resolve at runtime. Same single-brace runtime-token rule as `{workspace_root}`. |
 | `{{QUALITY_STANDARDS}}` | **Assessor only.** Default quality bar (can be customized later). Include: "Backend: all spec endpoints implemented, DTOs match, tests cover happy path + main error. Frontend: all FR- requirements implemented, types match spec, i18n both languages. Mock: all endpoints covered, shapes match spec." Do **not** inject into the troubleshooter — it is a read-only incident-triage agent, not a quality gate; its template no longer carries this placeholder. |
 
@@ -215,7 +215,7 @@ Write:
 
 #### Publish to user-level agents directory (B1)
 
-The workspace-local agent files above are the canonical copies — they're version-controlled alongside workspace config and can be hand-edited. But the `Agent` tool only resolves `subagent_type` against the **user-level agents directory** (and the project-level `.claude/agents/` / `.cursor/agents/`). That user-level directory is harness-specific — `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor — so resolve it once instead of hardcoding, or `dal-assessor` (referenced by `phase-6-assess.md`) won't resolve:
+The workspace-local agent files above are the canonical copies — they're version-controlled alongside workspace config and can be hand-edited. But the `Agent` tool only resolves `subagent_type` against the **user-level agents directory** (and the project-level `.claude/agents/` / `.cursor/agents/`). That user-level directory is harness-specific — `~/.claude/agents/` under Claude Code, `~/.cursor/agents/` under Cursor — so resolve it once instead of hardcoding, or `shop-assessor` (referenced by `phase-6-assess.md`) won't resolve:
 
 ```bash
 AGENTS_DIR=$(node {plugin_dir}/scripts/workspace-root.js --agents-dir)
@@ -322,7 +322,7 @@ For EACH type, reply with one of:
 
 Reply format (one line per type):
   {type-1}: a
-  {type-2}: c dal-rails-implementer
+  {type-2}: c shop-rails-implementer
   {type-3}: b
   {type-4}: d
 ```

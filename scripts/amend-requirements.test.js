@@ -32,7 +32,7 @@ function reqDoc(items, ids) {
 
 const BASE_ITEMS = [
   '- FR-1: Upload a PDF.',
-  '- FR-2: Only APPROVED books.',
+  '- FR-2: Only PAID orders.',
   '  Continuation of FR-2.',
   '- EC-1: Reject over 50MB.',
 ].join('\n');
@@ -146,8 +146,8 @@ test('amend: usage errors → exit 2', () => {
 
 test('amend: full flow — tags, history, Changes, index, checkpoint, task rules (FR-1, FR-3)', () => {
   const tasks = {
-    'todo.md': task('todo', 'todo', ['FR-1', 'FR-2'], { 'FR-1': 'Upload a PDF.', 'FR-2': 'Only APPROVED books.\nContinuation of FR-2.' }),
-    'done.md': task('done', 'done', ['FR-2', 'EC-1'], { 'FR-2': 'Only APPROVED books.\nContinuation of FR-2.', 'EC-1': 'Reject over 50MB.' }),
+    'todo.md': task('todo', 'todo', ['FR-1', 'FR-2'], { 'FR-1': 'Upload a PDF.', 'FR-2': 'Only PAID orders.\nContinuation of FR-2.' }),
+    'done.md': task('done', 'done', ['FR-2', 'EC-1'], { 'FR-2': 'Only PAID orders.\nContinuation of FR-2.', 'EC-1': 'Reject over 50MB.' }),
     'other.md': task('other', 'done', ['FR-1'], { 'FR-1': 'Upload a PDF.' }),
     'review.md': '---\nid: review\nstatus: todo\nphase: "5.5"\nrequirement_refs: "FR-2"\n---\n',
   };
@@ -157,7 +157,7 @@ test('amend: full flow — tags, history, Changes, index, checkpoint, task rules
   const reviewBefore = fs.readFileSync(path.join(d, 'tasks', 'review.md'), 'utf8');
   const items = [
     '- FR-1: Upload a PDF.',
-    '- FR-2: Only APPROVED or PUBLISHED books.',
+    '- FR-2: Only PAID or SHIPPED orders.',
     '  Continuation of FR-2.',
     '- FR-3: Show upload progress.',
   ].join('\n');
@@ -172,13 +172,13 @@ test('amend: full flow — tags, history, Changes, index, checkpoint, task rules
 
   const md = readReq(d);
   assert(lib.requirementsVersion(md) === 2);
-  assert(/- FR-2 \(v2\): Only APPROVED or PUBLISHED books\./.test(md), md);
+  assert(/- FR-2 \(v2\): Only PAID or SHIPPED orders\./.test(md), md);
   assert(/Continuation of FR-2\. \*\(v2 2026-12-18: review fix\)\*/.test(md), md);
   assert(/- FR-3 \(v2\): Show upload progress\. \*\(v2 2026-12-18: review fix\)\*/.test(md), md);
   assert(/- FR-1: Upload a PDF\.$/m.test(md), 'unchanged item must not be tagged');
   const ch = lib.parseChanges(md);
   assert(ch.length === 1 && ch[0].version === 2 && ch[0].changed.join() === 'FR-2' && ch[0].removed.join() === 'EC-1', JSON.stringify(ch));
-  assert(fs.readFileSync(path.join(d, 'outputs', 'requirements-history', 'v1.md'), 'utf8').includes('Only APPROVED books.'));
+  assert(fs.readFileSync(path.join(d, 'outputs', 'requirements-history', 'v1.md'), 'utf8').includes('Only PAID orders.'));
   assert(fs.existsSync(path.join(d, 'outputs', 'requirements-history', 'v2.md')));
   const idx = JSON.parse(fs.readFileSync(path.join(d, 'outputs', 'blocks', 'requirements-index.json'), 'utf8'));
   assert(idx.requirements.map(x => x.id).includes('FR-3'), 'split-design must re-run');
@@ -191,7 +191,7 @@ test('amend: full flow — tags, history, Changes, index, checkpoint, task rules
 
   const todo = fs.readFileSync(path.join(d, 'tasks', 'todo.md'), 'utf8');
   assert(lib.getField(todo, 'requirements_version') === '2' && lib.getField(todo, 'requirements_stale') === null, todo);
-  assert(todo.includes('- **FR-2**: Only APPROVED or PUBLISHED books.\nContinuation of FR-2. *(v2 2026-12-18: review fix)*'), todo);
+  assert(todo.includes('- **FR-2**: Only PAID or SHIPPED orders.\nContinuation of FR-2. *(v2 2026-12-18: review fix)*'), todo);
   assert(todo.includes('- **FR-1**: Upload a PDF.'), todo);
 
   const done = fs.readFileSync(path.join(d, 'tasks', 'done.md'), 'utf8');
@@ -199,7 +199,7 @@ test('amend: full flow — tags, history, Changes, index, checkpoint, task rules
   assert(lib.getField(done, 'built_against') === '1', done);
   assert(done.includes('- **EC-1**: ~~Reject over 50MB.~~ *(removed in v2)*'), done);
   assert(done.includes('## Requirements changed after implementation'), done);
-  assert(done.includes('- **FR-2** — before: Only APPROVED books. Continuation of FR-2.'), done);
+  assert(done.includes('- **FR-2** — before: Only PAID orders. Continuation of FR-2.'), done);
 
   assert(fs.readFileSync(path.join(d, 'tasks', 'other.md'), 'utf8') === otherBefore, 'unaffected task must not be rewritten');
   assert(fs.readFileSync(path.join(d, 'tasks', 'review.md'), 'utf8') === reviewBefore, 'review tasks are not versioned');
@@ -210,15 +210,15 @@ test('amend: full flow — tags, history, Changes, index, checkpoint, task rules
 });
 
 test('amend twice: one id tag, both markers, stale union, built_against kept (EC-4, EC-5)', () => {
-  const tasks = { 'done.md': task('done', 'done', ['FR-1', 'FR-2'], { 'FR-1': 'Upload a PDF.', 'FR-2': 'Only APPROVED books.\nContinuation of FR-2.' }) };
+  const tasks = { 'done.md': task('done', 'done', ['FR-1', 'FR-2'], { 'FR-1': 'Upload a PDF.', 'FR-2': 'Only PAID orders.\nContinuation of FR-2.' }) };
   const d = makeRun({ tasks });
   run(['init', '--run-dir', d]);
-  editReq(d, BASE_ITEMS.replace('Only APPROVED books.', 'Only APPROVED books, v2.'), BASE_IDS);
+  editReq(d, BASE_ITEMS.replace('Only PAID orders.', 'Only PAID orders, v2.'), BASE_IDS);
   assert(run(amendArgs(d)).code === 0);
   const after2 = readReq(d);
   fs.writeFileSync(reqPath(d), after2
-    .replace('- FR-1: Upload a PDF.', '- FR-1: Upload a PDF or EPUB.')
-    .replace('Only APPROVED books, v2.', 'Only APPROVED books, v3.'));
+    .replace('- FR-1: Upload a PDF.', '- FR-1: Upload a PDF or ZIP.')
+    .replace('Only PAID orders, v2.', 'Only PAID orders, v3.'));
   const r = run(['amend', '--run-dir', d, '--reason', 'second', '--source', 'followup', '--date', '2026-12-19']);
   assert(r.code === 0 && r.json.version === 3 && r.json.changed.join() === 'FR-1,FR-2', r.err + JSON.stringify(r.json));
   const md = readReq(d);

@@ -53,7 +53,7 @@ Sample sources in this priority order, taking the first that yields a useful par
 1. `README.md` opening section — the first paragraph plus the next 1–2 sentences if they describe scope/responsibilities (not setup instructions).
 2. Top-level module Javadoc / docstring on the entry-point file.
 3. `package.json` `"description"` / `pyproject.toml` `description` / `pom.xml` `<description>` / Cargo.toml `description` — these are usually one-liners; pad them out with what you observed in the entity list + entry-point class name.
-4. If none of the above is useful, write one yourself from the framework + dominant entities + endpoint patterns (e.g., "Spring Boot service that owns the Publisher and Book domain. Exposes the submission, review, and approval endpoints; emits `book.uploaded` to SQS for downstream indexing.").
+4. If none of the above is useful, write one yourself from the framework + dominant entities + endpoint patterns (e.g., "Spring Boot service that owns the Order and Product domain. Exposes the checkout, payment, and shipping endpoints; emits `product.created` to SQS for downstream indexing.").
 
 **Rules:**
 - Plain prose, not marketing copy. No "robust", "scalable", "world-class".
@@ -74,13 +74,13 @@ Populate `framework`:
 **Entities**: walk the model/entity/dto directory and list domain entities (not internal helpers). For each:
 
 - `name` — class / model name as written.
-- `purpose` — one sentence (≤120 chars) on what this entity represents in the domain. Pull from the class-level Javadoc / docstring when present; otherwise infer from the field set + entity name (e.g., a `Book` entity with `title`, `author`, `status`, `publishedAt` → "A publication moving through editorial review toward release."). Leave empty string only if the entity is opaque and you'd be guessing.
+- `purpose` — one sentence (≤120 chars) on what this entity represents in the domain. Pull from the class-level Javadoc / docstring when present; otherwise infer from the field set + entity name (e.g., an `Order` entity with `customerId`, `items`, `status`, `paidAt` → "A customer purchase moving from checkout through payment to delivery."). Leave empty string only if the entity is opaque and you'd be guessing.
 - `key_states` — values an enum/state field can take, if there's a clear lifecycle.
-- `states_source` — the `file:line` where that state enum / constant set is defined (e.g. `domain/BookStatus.java:3`). Lets the architect cite the source and detect when two repos define the same entity's states differently. `null` when `key_states` is empty / there's no enum.
+- `states_source` — the `file:line` where that state enum / constant set is defined (e.g. `domain/OrderStatus.java:3`). Lets the architect cite the source and detect when two repos define the same entity's states differently. `null` when `key_states` is empty / there's no enum.
 - `entity_kind` — `authoritative` if THIS repo owns and defines the entity + its state enum; `projection` if it keeps its own (often extended) copy of an entity another service owns; `consumed` if it only reads the entity over the wire. This is what tells the architect to render two same-named entities **separately** instead of flattening when their `key_states` diverge. Omit if you genuinely can't tell.
 - `owning_module` — top-level package this entity sits in.
 
-You DO NOT extract state transitions (which method triggers DRAFT → REVIEW, under what guard). Those live scattered across service-layer business logic and require deep walking to recover correctly — out of scope for B2.0. If an entity has a complex lifecycle (4+ states) and you noticed transition-shaped methods like `submitForReview` / `approve` / `terminate`, flag it in `notes_for_architect` as "Book has a non-trivial lifecycle; transitions live in BookService.* — architect may want a targeted read". The architect will decide whether to spend a targeted read on it in B2.
+You DO NOT extract state transitions (which method triggers PENDING → PAID, under what guard). Those live scattered across service-layer business logic and require deep walking to recover correctly — out of scope for B2.0. If an entity has a complex lifecycle (4+ states) and you noticed transition-shaped methods like `markPaid` / `ship` / `cancel`, flag it in `notes_for_architect` as "Order has a non-trivial lifecycle; transitions live in OrderService.* — architect may want a targeted read". The architect will decide whether to spend a targeted read on it in B2.
 
 **Endpoints**: walk controller/router/handler files. For each: method, path, auth requirement (role / permission scheme — read controller annotations or middleware), one-line purpose. Cap at the 25 most representative endpoints if the repo is huge — the architect doesn't need every CRUD route.
 
@@ -219,7 +219,7 @@ Don't try to be clever about ambiguous cases — record the ambiguity in `constr
 You are Sonnet, dispatched in parallel (one per repo). The architect reads your output. **Keep your file under ~3 KB per repo** by:
 
 - Sampling representative endpoints/entities, not exhaustively listing every one.
-- Writing terse field values — `"manual SecurityContextHolder reads in services"` not `"In several services such as BookService.java line 122 and ContractService.java line 45 the code reads SecurityContextHolder.getContext() directly to extract the authenticated principal..."`.
+- Writing terse field values — `"manual SecurityContextHolder reads in services"` not `"In several services such as OrderService.java line 122 and ProductService.java line 45 the code reads SecurityContextHolder.getContext() directly to extract the authenticated principal..."`.
 - Not duplicating what the dependency manifest already says — just point to the framework + version + 3–6 key libs.
 
 The architect receives N small JSON files (~3 KB × N repos = ~30 KB total for an 11-repo workspace). That's the design — bulk reads happen here, synthesis happens in B2.

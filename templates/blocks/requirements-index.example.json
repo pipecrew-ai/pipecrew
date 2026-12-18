@@ -3,23 +3,40 @@
   "requirements": [
     {
       "id": "FR-1",
-      "summary": "Publisher can upload a PDF file up to 50MB"
+      "summary": "Store admin can upload a product image (JPEG or PNG) up to 10MB"
     },
     {
       "id": "FR-2",
-      "summary": "Upload is only allowed when the book status is APPROVED"
+      "summary": "Upload is only allowed when the product status is DRAFT or ACTIVE"
+    },
+    {
+      "id": "FR-3",
+      "summary": "Store admin can upload up to 50 images for one product in a single bulk action"
+    },
+    {
+      "id": "FR-4",
+      "summary": "A thumbnail is generated for every uploaded image"
+    },
+    {
+      "id": "FR-5",
+      "summary": "Order details show the product thumbnail on each order line"
     }
   ],
   "edge_cases": [
     {
       "id": "EC-1",
-      "summary": "Reject files larger than 50MB with HTTP 400",
+      "summary": "Reject files larger than 10MB with HTTP 400",
       "applies_to": ["FR-1"]
     },
     {
       "id": "EC-2",
-      "summary": "Reject upload if book is not found (HTTP 404)",
+      "summary": "Reject upload if the product is not found (HTTP 404)",
       "applies_to": ["FR-2"]
+    },
+    {
+      "id": "EC-3",
+      "summary": "One failed file in a bulk upload does not fail the rest of the batch",
+      "applies_to": ["FR-3"]
     }
   ]
 }

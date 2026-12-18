@@ -18,6 +18,13 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+### Added
+- **`/deliver-lite` offers to learn from the run.** At close-out it asks once — `yes` (`/learn --run` now), `later`
+  (`/learn --branch` after your own fixes) or `no` — when the run has something to learn from: convention items, agent
+  notes, feedback mode, or a gate where you changed the plan. Otherwise it prints the `/learn --run` line without asking.
+  Lite now also collects agents' `## Notes for /learn` into `run-notes.md`, and `/learn --run` reads a lite run's feedback
+  items and triage. `--no-feedback-prompt` skips the offer (CI).
+
 ## [1.30.0] — 2026-12-18
 
 ### Changed

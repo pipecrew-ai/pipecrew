@@ -193,6 +193,7 @@ Read:
 - `{source_run_dir}/corrections.md` — the captured user pushbacks during gates (if the run used a version of `/deliver` that wrote this file).
 - `{source_run_dir}/run-notes.md` — durable observations the product-owner / solution-architect flagged during the run (their `## Notes for /learn` sections, appended by `/deliver`'s capture rule). **Strong signal** — these are the agents pointing at gaps in the workspace docs; treat each bullet as a candidate finding to tier-classify.
 - `{source_run_dir}/outputs/phase-1-requirements.md`, `phase-2-architecture.md`, `phase-3-diffs.md`, `phase-5-5-code-review.md` — the intermediate run outputs.
+- `{source_run_dir}/outputs/feedback.md` + `outputs/blocks/lite-triage.json` — a `/deliver-lite` run (`run_start.skill = "deliver-lite"`): the user's feedback items and how each was triaged (built / answered / decided / escalated / convention). **Strong signal** — the feedback items are the user's own corrections; `convention` items are candidate findings as they stand.
 - `{source_run_dir}/assessment.md` — Phase 6 output, if present.
 - `{source_run_dir}/report.md` — Phase 7 summary, if present.
 - `{source_run_dir}/checkpoints.jsonl` — event timeline; useful to cross-reference against any PRs that landed after the run.

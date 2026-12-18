@@ -23,6 +23,19 @@ Verify `report.md` like `/deliver` does; on reporter failure write a short fallb
 #### Step 2: Close out
 
 1. Show the report's summary and the Lite triage section in chat.
-2. Convention items present → offer: `Record these conventions? — run: /learn "<item text>"` (one line per item). Do not run `/learn` yourself.
-3. Branch hand-off: list each repo's worktree, branch `feature/{feature-slug}` and commits, then `Nothing was pushed. Review the branches, then push or open PRs yourself.` Do not suggest commands that push.
-4. Scratchpad `Status: COMPLETED` (or `PARTIAL` when an implementer failed or criticals remain). Emit `phase_end`, then the final `run_end` with `status: "completed"` (`"failed"` when no task completed) and `duration_ms`.
+2. Branch hand-off: list each repo's worktree, branch `feature/{feature-slug}` and commits, then `Nothing was pushed. Review the branches, then push or open PRs yourself.` Do not suggest commands that push.
+3. Scratchpad `Status: COMPLETED` (or `PARTIAL` when an implementer failed or criticals remain). Emit `phase_end`, then the final `run_end` with `status: "completed"` (`"failed"` when no task completed) and `duration_ms`.
+4. **Learning offer** (after `run_end`; skip with `--no-feedback-prompt`). Read `{run_dir}/run-notes.md` if it exists. Reasons to learn: convention items, run-notes bullets, feedback mode, a gate round where the user changed the plan (Phase 2 Step 3 "Changes"). `{branch}` = `feature/{feature-slug}` in worktree mode, else the branch the work was done on.
+   - **No reason** → print one line and do not ask: `To record lessons from this run later: /learn --run={run_id}`.
+   - **Any reason** → ask once. Print only the lines that apply:
+     ```
+     Capture what this run taught into the workspace docs?
+       Why: feedback mode ({n} items) · you changed the plan at the gate
+       Conventions flagged:  I-N · rule        (one line each)
+       Notes from the agents: <run-notes bullet> (verbatim, one line each)
+       yes   → run /learn --run={run_id} now
+       later → after your own fixes: /learn --branch={branch} (it also learns from your hand-edits)
+       no    → skip
+     ```
+   - **yes** → ask `Anything specific to capture? (Enter to skip)`. Append `| {next #} | 7 | feedback-learner | — | — | — | in_progress |` to the scratchpad's Agent Dispatch Log (`/learn` closes it), then invoke Skill `pipecrew:learn` with `--run={run_id} --workspace={slug}`, plus `--note="<text>"` when the user typed one.
+   - **later** / **no** → scratchpad `Feedback offered: deferred` / `declined`. Do not ask again; a later explicit request from the user to learn is a new request, not a re-prompt.

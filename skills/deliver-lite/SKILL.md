@@ -23,6 +23,7 @@ options: [--env=<name>] [--no-review] [--commit] [--no-worktrees] [--workspace=<
 | `--commit` | OFF | Only with `--no-worktrees`: commit each task on your current branch (without it, nothing is committed and the review pass is skipped). In worktree mode every task is committed on `feature/{slug}` anyway, as in `/deliver` |
 | `--no-worktrees` | worktrees ON | Work in place on each repo's current branch |
 | `--workspace` | auto-detect | Workspace slug, resolved via the registry |
+| `--no-feedback-prompt` | prompt | Skip the end-of-run offer to learn from the run (CI-friendly) |
 
 ### Examples
 ```
@@ -49,7 +50,7 @@ options: [--env=<name>] [--no-review] [--commit] [--no-worktrees] [--workspace=<
 4. **Requirements are versioned** (ADR-007, `/deliver` CRITICAL RULE 19). Feature mode: `amend-requirements.js init` after the gate. Feedback mode: a NEW run seeded from the baseline run (`lite-design.js seed` — the baseline run is never modified); the approved feedback becomes the next version through `amend --source followup`. Any later change: `begin` → edit → `amend`.
 5. **Dispatch from task files.** Task files are written by `scripts/assemble-task-file.js` from descriptors made by `scripts/lite-design.js descriptors`. The implementer dispatch list comes from `scripts/lite-design.js dispatch-list` (task-file frontmatter) — never from an LLM result.
 6. **Never push, open a PR, or merge.** Worktree mode: one local commit per task on `feature/{feature-slug}` with the `/deliver` provenance trailers (the review diff needs commits). `--no-worktrees`: commit on the current branch only with `--commit`.
-7. **Shared rules apply** as in `/deliver`: checkpoints per `rules/observability.md` (`agent_start`/`agent_end` around every dispatch), gates via `scripts/gate.js open/close`, retries per `rules/transient-failures.md`, `subagent_type` via the TYPE_TO_AGENT table in `skills/deliver/phases/dispatch-rules.md`, write files with file tools (not heredocs), plain direct language in chat (`/deliver` CRITICAL RULES 16–18).
+7. **Shared rules apply** as in `/deliver`: checkpoints per `rules/observability.md` (`agent_start`/`agent_end` around every dispatch), gates via `scripts/gate.js open/close`, retries per `rules/transient-failures.md`, `subagent_type` via the TYPE_TO_AGENT table in `skills/deliver/phases/dispatch-rules.md`, a returned `## Notes for /learn` section appended to `{run_dir}/run-notes.md` (dispatch-rules.md § "Learning notes capture"), write files with file tools (not heredocs), plain direct language in chat (`/deliver` CRITICAL RULES 16–18).
 
 ## PHASES
 

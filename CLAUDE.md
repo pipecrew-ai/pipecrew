@@ -30,6 +30,7 @@ A git-based Claude Code plugin marketplace. Users install it from GitHub and get
 | `eval/` | `run.js` = pre-push regression harness; `evaluate.js` + `cards/` = feature checks on real runs (see `docs/design/evaluation.md`) |
 | `docs/` | Deep references (e.g. `docs/site-view.md`) |
 | `.claude-plugin/` | Claude Code manifests (`plugin.json`, `marketplace.json`, `hooks/hooks.json`) |
+| `.claude/skills/` | Maintainer-only skills for this repo (`/work-issue`, `/release`) — loaded when you work in this repo, never shipped |
 | `.cursor-plugin/` | Cursor manifests (`plugin.json`, `marketplace.json`) — thin; Cursor auto-discovers the shared `skills/` + `agents/` |
 
 ## Dual-target: Claude Code **and** Cursor
@@ -116,6 +117,8 @@ Fabricates a demo workspace under `{workspace_root}/simulate-run-demo/` and serv
 agent tokens spent. Open `http://127.0.0.1:5173/`. See `docs/site-view.md`.
 
 ## Releasing — how users actually get updates
+
+> Run `/release` (repo-local skill): it walks the steps below with `scripts/release.js` (`status` → `prepare` → `notes`). For issues, `/work-issue <n>` takes one from triage to a PR.
 
 **The gate: `plugin.json`'s `version`.** Claude Code offers an update only when that string
 changes. If you merge work to `main` without bumping it, **existing users see nothing.** So every

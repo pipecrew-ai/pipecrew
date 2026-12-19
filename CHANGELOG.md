@@ -18,6 +18,12 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+### Internal
+- Maintainer skills in `.claude/skills/` (repo-local, not shipped): `/work-issue <n>` triages an issue (bug, enhancement,
+  bundle, question) and takes it to a PR with the plugin's own checks and an independent review; `/release` runs the release routine.
+  `scripts/release.js` (`status` / `prepare` / `notes`, + test) does the mechanical part; `status` builds the release eval
+  command from every registered workspace.
+
 ## [1.31.1] — 2026-12-19
 
 ### Fixed

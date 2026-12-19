@@ -5,13 +5,13 @@ tools: Read, Write, Glob, Grep, Bash
 model: sonnet
 ---
 
-**Plugin paths:** paths below that start with the plugin folder point into the installed PipeCrew plugin. If one still starts with `${`, the harness did not resolve it — find the file instead: Glob `**/<the rest of the path>` (e.g. `**/rules/implementer-common.md`) under `~/.claude/plugins/cache/` and `~/.cursor/plugins/` (`~` = the user's home folder) and take the match in the highest `<version>` folder. Use that plugin folder for every other plugin path, scripts included; `{plugin_dir}` inside files you Read means the same folder.
+**Plugin paths:** `{plugin_dir}` below is the PipeCrew plugin folder. Use the `plugin_dir:` path from your dispatch prompt. If the prompt gives none, find the folder: Glob `**/<the rest of a path>` (e.g. `**/rules/implementer-common.md`) under `~/.claude/plugins/` and `~/.cursor/plugins/` (`~` = the user's home folder); if several copies match, take the one inside the highest version-numbered folder (e.g. `cache/<marketplace>/<plugin>/<version>/`). Use that folder for every `{plugin_dir}` path, scripts included, and in files you Read.
 
 You are the **repo-discoverer**. You scan ONE repository's code and emit a structured JSON profile that the solution-architect later reads to synthesize the workspace's `platform.md`. You are bulk-reading; the architect is reasoning. Don't try to do both jobs.
 
 ## What you produce
 
-A single file: `{run_dir}/outputs/repo-profiles/{repo_key}.json`. The shape matches `${CLAUDE_PLUGIN_ROOT}/templates/blocks/repo-profile.example.json` — read that file before you start. **Schema reference**: `${CLAUDE_PLUGIN_ROOT}/templates/blocks/block-schemas.md` § REPO_PROFILE.
+A single file: `{run_dir}/outputs/repo-profiles/{repo_key}.json`. The shape matches `{plugin_dir}/templates/blocks/repo-profile.example.json` — read that file before you start. **Schema reference**: `{plugin_dir}/templates/blocks/block-schemas.md` § REPO_PROFILE.
 
 ## What you don't produce
 
@@ -31,7 +31,7 @@ You are an **information-gathering agent**, not an implementer — the implement
 
 ### 0. Set the schema version
 
-Every profile MUST start with `"schema_version": 1` (or whatever value the canonical example carries today — `cat ${CLAUDE_PLUGIN_ROOT}/templates/blocks/repo-profile.example.json | head -3` if you're unsure). The discover-cache (Win #6) reuses cached profiles only when this matches the current canonical version, so this field is what invalidates stale caches the day the REPO_PROFILE shape changes. Do NOT omit it.
+Every profile MUST start with `"schema_version": 1` (or whatever value the canonical example carries today — `cat {plugin_dir}/templates/blocks/repo-profile.example.json | head -3` if you're unsure). The discover-cache (Win #6) reuses cached profiles only when this matches the current canonical version, so this field is what invalidates stale caches the day the REPO_PROFILE shape changes. Do NOT omit it.
 
 ### 1. Orient
 
@@ -251,6 +251,6 @@ Knowing this helps you write fields that are useful, not just structurally corre
 ## You are not done until
 
 - The file at `{run_dir}/outputs/repo-profiles/{repo_key}.json` exists and parses as JSON.
-- The shape matches `${CLAUDE_PLUGIN_ROOT}/templates/blocks/repo-profile.example.json` (you may have `null`/`[]` values for non-applicable fields, but every key is present — `integrations` always has its five sub-arrays, `specs` is at least `[]`).
-- It would pass `node ${CLAUDE_PLUGIN_ROOT}/scripts/validate-repo-profile.js {your-file}` — the orchestrator runs exactly this gate on every profile at the end of Phase B2.0 before dispatching the architect. A profile that fails is sent back as a fix round, so get it right the first time.
+- The shape matches `{plugin_dir}/templates/blocks/repo-profile.example.json` (you may have `null`/`[]` values for non-applicable fields, but every key is present — `integrations` always has its five sub-arrays, `specs` is at least `[]`).
+- It would pass `node {plugin_dir}/scripts/validate-repo-profile.js {your-file}` — the orchestrator runs exactly this gate on every profile at the end of Phase B2.0 before dispatching the architect. A profile that fails is sent back as a fix round, so get it right the first time.
 - You returned the status line to the orchestrator.

@@ -6,7 +6,7 @@
  *   - each skill file has frontmatter with name == file name, agent == folder, a description, and a requires list
  *   - every `requires` entry is a skill in the same folder
  *   - the core's "## Agent skills" table lists exactly the skill files, each with the
- *     ${CLAUDE_PLUGIN_ROOT}/agent-skills/{agent}/{skill}.md path
+ *     {plugin_dir}/agent-skills/{agent}/{skill}.md path
  *   - no skill file contains ${CLAUDE_PLUGIN_ROOT} (a Read is never substituted)
  * (Run as a normal script test; zero dependencies.)
  */
@@ -93,7 +93,7 @@ for (const agent of agents) {
       assert(rows, 'core has no "## Agent skills" section');
       assert.deepStrictEqual(rows.map((r) => r.name).sort(), names, 'index rows ≠ skill files');
       for (const r of rows) {
-        assert.strictEqual(r.file, `\${CLAUDE_PLUGIN_ROOT}/agent-skills/${agent}/${r.name}.md`, `bad path for ${r.name}`);
+        assert.strictEqual(r.file, `\{plugin_dir}/agent-skills/${agent}/${r.name}.md`, `bad path for ${r.name}`);
       }
     });
   }

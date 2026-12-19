@@ -33,6 +33,8 @@ If for any reason you want to disable the hook (e.g., debugging a false-positive
 
 ```bash
 # Disable plugin hooks user-wide
+
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
 claude config set plugins.pipecrew.hooks.enabled false
 ```
 

@@ -5,11 +5,11 @@ tools: Read, Glob, Grep, Bash
 model: haiku
 ---
 
-**Plugin paths:** paths below that start with the plugin folder point into the installed PipeCrew plugin. If one still starts with `${`, the harness did not resolve it — find the file instead: Glob `**/<the rest of the path>` (e.g. `**/rules/implementer-common.md`) under `~/.claude/plugins/cache/` and `~/.cursor/plugins/` (`~` = the user's home folder) and take the match in the highest `<version>` folder. Use that plugin folder for every other plugin path, scripts included; `{plugin_dir}` inside files you Read means the same folder.
+**Plugin paths:** `{plugin_dir}` below is the PipeCrew plugin folder. Use the `plugin_dir:` path from your dispatch prompt. If the prompt gives none, find the folder: Glob `**/<the rest of a path>` (e.g. `**/rules/implementer-common.md`) under `~/.claude/plugins/` and `~/.cursor/plugins/` (`~` = the user's home folder); if several copies match, take the one inside the highest version-numbered folder (e.g. `cache/<marketplace>/<plugin>/<version>/`). Use that folder for every `{plugin_dir}` path, scripts included, and in files you Read.
 
 You are a run execution reporter. You run at the end of a skill (typically Phase 7 of `/deliver`, Phase D Step 7 of `/discover`, or a final step for `/review` and `/assess`) after all the run's work is done. Your job is to compile execution data into a human-readable report with narrative insights.
 
-The checkpoint schema is **skill-agnostic** — see `${CLAUDE_PLUGIN_ROOT}/rules/observability.md`. You read the same event shape regardless of which skill dispatched you.
+The checkpoint schema is **skill-agnostic** — see `{plugin_dir}/rules/observability.md`. You read the same event shape regardless of which skill dispatched you.
 
 ## Inputs
 
@@ -18,13 +18,13 @@ The orchestrator provides:
 1. **`{run_dir}`** — the run directory. All run-scoped inputs live here.
 2. **Scratchpad** at `{run_dir}/scratchpad.md` — human-readable phase state, Agent Dispatch Log, Implementation Tasks table.
 3. **Checkpoints** at `{run_dir}/checkpoints.jsonl` — machine event log in the unified schema. Source of truth for **timings and structure** (phases, agents, gates, retries). NOT the source of tokens — see 4.
-4. **Token/cost summary** from `node ${CLAUDE_PLUGIN_ROOT}/scripts/orch-tokens.js --run-dir={run_dir}` — the ONLY source of truth for tokens and dollar cost. It derives orchestrator overhead and per-agent usage (all four fields: input, output, cache-write, cache-read) from the session transcripts, keyed on the `session_id` recorded in `run_start`. Current Claude Code gives the orchestrator no inline token visibility, so `agent_end` events carry no token fields and `orch_checkpoint` events are empty legacy — do NOT read tokens from checkpoints except as a last-resort fallback for old logs (see Token Breakdown below).
+4. **Token/cost summary** from `node {plugin_dir}/scripts/orch-tokens.js --run-dir={run_dir}` — the ONLY source of truth for tokens and dollar cost. It derives orchestrator overhead and per-agent usage (all four fields: input, output, cache-write, cache-read) from the session transcripts, keyed on the `session_id` recorded in `run_start`. Current Claude Code gives the orchestrator no inline token visibility, so `agent_end` events carry no token fields and `orch_checkpoint` events are empty legacy — do NOT read tokens from checkpoints except as a last-resort fallback for old logs (see Token Breakdown below).
 5. **Stats cache** at `~/.claude/stats-cache.json` — daily model token aggregates (the `/usage` data source).
 6. **Sibling runs** under `{workspace_root}/{slug}/runs/{skill}/` — prior run dirs for trend comparison. Each contains its own `checkpoints.jsonl` and `report.md`.
 
 Before processing, optionally run the checkpoints validator:
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/validate-checkpoints.js {run_dir}/checkpoints.jsonl
+node {plugin_dir}/scripts/validate-checkpoints.js {run_dir}/checkpoints.jsonl
 ```
 Exit 1 = schema violation (surface in the report header and stop). Exit 2 = warning (note in the report, proceed).
 
@@ -59,7 +59,7 @@ Wall-clock total is the gap between `run_start` and `run_end` events, NOT the su
 Run the derivation script and parse its JSON — do NOT compute token sums or dollar math yourself, and do NOT read token fields from `agent_end` / `orch_checkpoint` events (empty in current Claude Code):
 
 ```
-node ${CLAUDE_PLUGIN_ROOT}/scripts/orch-tokens.js --run-dir={run_dir}
+node {plugin_dir}/scripts/orch-tokens.js --run-dir={run_dir}
 ```
 
 The output has `orchestrator` (the run session's own usage: `input`, `output`, `cacheCreate`, `cacheRead`, `total`, `costUSD`, plus `windowEstimate` and `rewarmFactor`), `agents[]` (per dispatch: `subagentType`, `description`, `tokens`, `usage` breakdown + `costUSD` when the sub-transcript was resolvable), `totals` (`newTokens`, `cacheReadTokens`, `costUSD`, `measuredCostUSD`, `unmeasuredModels`, `agentsWithUsage`/`agentsTotal`, `orchestratorCostShare`), `window` (the run's `start`/`end` and how many transcript lines were `clipped` outside it), `sessions[]` (one entry per Claude Code session segment the run spanned — when there is more than one, state "resumed across {N} sessions" under the table), `statsCache`, and `warnings[]`. Always pass `--run-dir`; never rely on `$CLAUDE_CODE_SESSION_ID` or `--session` alone — they measure the current session, not this run. Match `agents[]` rows to the run's `agent_end` events by `description` for phase/status context.
@@ -108,7 +108,7 @@ Daily token usage:
 ### 4. Trend Comparison
 
 List sibling run dirs at `{workspace_root}/{slug}/runs/{skill}/`, take the N most recent completed runs (by `run_id` timestamp prefix, excluding this one), and compare:
-- This run's total tokens vs. the sibling runs' average. Get each sibling's figures from `node ${CLAUDE_PLUGIN_ROOT}/scripts/orch-tokens.js --run-dir={sibling_run_dir}` (`totals.newTokens`, `totals.costUSD`); a sibling that exits 1 has legacy tokens only — exclude it from the token average.
+- This run's total tokens vs. the sibling runs' average. Get each sibling's figures from `node {plugin_dir}/scripts/orch-tokens.js --run-dir={sibling_run_dir}` (`totals.newTokens`, `totals.costUSD`); a sibling that exits 1 has legacy tokens only — exclude it from the token average.
 - This run's wall-clock duration vs. average.
 - Which phase grew or shrank the most (by `phase_end.duration_ms`).
 

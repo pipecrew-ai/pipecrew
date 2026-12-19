@@ -3,6 +3,8 @@ name: design-tests
 description: "Author feature-level acceptance test cases for a workspace and maintain them as a durable regression suite under {workspace_root}/{slug}/testcases/. Wraps the pipecrew:test-designer agent's draft → user gate → persist protocol. Default: baseline mode — characterization cases for the workspace's EXISTING features (from platform.md + repo profiles/specs). With --run=<run_id>: cases for the feature a past /deliver run shipped (from its FR/EC + technical design, zero code reads). 'status' renders the suite index. Standalone — does not touch /deliver or /discover."
 ---
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 ## Usage
 ```
 /design-tests [--workspace=<slug>] [--only=<feature,...>]     # baseline: existing features

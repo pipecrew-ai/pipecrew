@@ -43,6 +43,8 @@ Every source mode runs standalone — no `/deliver` run, session, or comment con
 /pipecrew:learn "<free-form text>" [--workspace=<slug> | --no-workspace]
 
 # Workspace-less (text / session only): plugin-level findings only
+
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
 /pipecrew:learn "<free-form text>" --no-workspace
 
 # Optional fix-round flags (combine with any source mode above):

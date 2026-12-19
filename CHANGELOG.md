@@ -19,10 +19,11 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 ## [Unreleased]
 
 ### Fixed
-- **Agents find the shared rules when dispatched directly** (#142). Agent prompts cited shared files as
-  `{plugin_dir}/…`, which the harness never fills in for agents, so a directly dispatched reviewer or implementer could
-  skip `reviewer-common.md`, `implementer-common.md` or its anti-patterns list. They now cite `${CLAUDE_PLUGIN_ROOT}/…`
-  (substituted when the agent loads), with a one-line fallback that searches the installed plugin folders when it is not.
+- **Agents read their shared rules again** (#142). Agent files point to shared files such as `reviewer-common.md` and
+  `implementer-common.md` as `{plugin_dir}/…`, which no coding tool fills in for an agent. In past runs, implementers
+  read `implementer-common.md` only when the dispatch happened to name it, and about 1 in 6 reviewers ran without
+  `reviewer-common.md`. Every skill now passes a `plugin_dir:` line when it dispatches an agent, and each agent uses it —
+  or, when called directly, searches the installed plugin folders. Works the same in Claude Code and Cursor.
 
 ## [1.31.1] — 2026-12-19
 

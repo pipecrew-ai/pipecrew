@@ -32,6 +32,8 @@ description: "Audit or refresh PipeCrew context docs at three scopes: a single r
 
 ```
 # Single-repo audit
+
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
 /context-refresh order-service
 
 # Single-repo refresh (also updates DESIGN_SYSTEM.md if frontend)

@@ -5,6 +5,8 @@ description: "Explain anything about a workspace — a domain concept, entity, u
 
 # /explain
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 Ask a question, get an answer grounded in what PipeCrew already knows about your platform. It dispatches the read-only `explainer` agent at one of **two perspectives**:
 
 - **Product** (`--product`) — *what it is, why it matters (value, revenue, key customers), who uses and owns it, how it differs from related offerings*. Business language from the workspace docs only — no system, file, or framework names, and no source code read. A "how" question gets the business journey, plus a pointer to `--technical` for the mechanism. For PMs, newcomers, stakeholders.

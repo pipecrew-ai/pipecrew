@@ -150,14 +150,14 @@ own). On a direct dispatch:
 - **Name the workspace** (slug + its context path), or let the agent resolve it from the current
   directory; outside any workspace it works repo-only and says platform context was missing.
 - **Name an output path or ask for the answer inline.** With no run dir it never invents `runs/…`.
-- The agent finds its skill files through `${CLAUDE_PLUGIN_ROOT}`, falling back to a search of the
-  installed plugin folders; if none is found it says so and continues with the core only.
+- The agent finds its skill files through the `plugin_dir:` line a skill passes, falling back to a search
+  of the installed plugin folders; if none is found it says so and does not do the mode's work.
 
 ## Common gotchas if you go standalone
 
 1. **Implementers expect their task file to exist.** R0 (HARD RULE in `rules/implementer-common.md`) is "task file is your source of truth." Without one, they'll error out or produce thin output.
 
-2. **Agent prompts cite shared files as `${CLAUDE_PLUGIN_ROOT}/…`**, which Claude Code substitutes when the agent loads (`{plugin_dir}` is NOT substituted in agent bodies — issue #142 — so agents no longer use it; skills still do, because the orchestrator resolves it). Each agent also carries a "Plugin paths" line: when a harness leaves the variable unsubstituted (possibly Cursor), the agent Globs for the file under the installed plugin folders. `scripts/agent-plugin-paths.test.js` keeps agents on this convention.
+2. **Agents find plugin files through `plugin_dir:`** (issue #142). Agent files cite shared files as `{plugin_dir}/…`, which no coding tool fills in for an agent. Every skill passes a `plugin_dir: <path>` line in each dispatch, and each agent's "Plugin paths" line tells it to use that path — or, on a direct dispatch with no such line, to search the installed plugin folders (Claude Code and Cursor). Harness-specific variables such as `${CLAUDE_PLUGIN_ROOT}` are not used in shared files. `scripts/agent-plugin-paths.test.js` keeps agents and skills on this convention.
 
 3. **Workspace agents are slug-specific.** Outside the workspace they were published for, fall back to the generic `pipecrew:product-brainstormer` / `pipecrew:ux-consultant` versions.
 

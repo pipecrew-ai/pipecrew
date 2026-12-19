@@ -459,6 +459,8 @@ Write the artifact files:
 ```markdown
 # Mocks Index — {feature-slug}
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 Generated: {timestamp}
 
 | File | Role |

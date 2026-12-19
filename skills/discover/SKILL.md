@@ -171,6 +171,8 @@ Both are kept; neither replaces the other.
 ```markdown
 # Onboarding Scratchpad
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 ## Run Info
 - **Skill**: discover
 - **Run ID**: {run_id}

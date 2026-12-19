@@ -5,6 +5,8 @@ description: Generate or refresh architecture diagrams for a workspace. Default 
 
 # /draw-diagram
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 Standalone skill for generating or refreshing architecture diagrams. The canonical workspace diagram (`architecture-overview.mmd`) is normally produced by `/discover` Phase B; this skill lets you regenerate it without re-running discovery, or produce focused topic diagrams off the canonical file.
 
 ## When to use

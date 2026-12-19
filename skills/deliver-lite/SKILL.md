@@ -5,6 +5,8 @@ description: "Fast lane for small features and for batches of feedback (UAT/demo
 
 # /deliver-lite
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 ## Usage
 ```
 /deliver-lite "<feature description>"                     [options]   # small new feature

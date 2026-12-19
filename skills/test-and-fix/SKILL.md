@@ -5,6 +5,8 @@ description: "Test one feature on one environment and fix what fails, in a close
 
 # /test-and-fix
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+
 ## Usage
 ```
 /test-and-fix --feature=<slug> [--cases=<TC-ids>] [--env=<name>] [--max-iterations=2] [--no-review] [--commit] [--no-worktrees] [--workspace=<slug>]

@@ -8,7 +8,7 @@
       "id": "shared-rules-read",
       "level": "agent",
       "type": "script",
-      "since": "1.32.0",
+      "since": "1.31.2",
       "pass_when": "Every dispatch of a *-reviewer agent Reads rules/reviewer-common.md, and every dispatch of a *-implementer agent Reads rules/implementer-common.md. Other agents, and runs from before the plugin_dir fix, skip.",
       "script": "sharedRulesRead"
     }

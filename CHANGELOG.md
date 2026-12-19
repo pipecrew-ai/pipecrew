@@ -27,7 +27,7 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   own product-owner and troubleshooter agents get the same fix the next time `/discover` regenerates them.
 
 ### Internal
-- New template evaluation card `shared-rules-read` (from 1.32.0): every stack reviewer must read
+- New template evaluation card `shared-rules-read` (from 1.31.2): every stack reviewer must read
   `reviewer-common.md` and every stack implementer `implementer-common.md`.
 
 ## [1.31.1] — 2026-12-19

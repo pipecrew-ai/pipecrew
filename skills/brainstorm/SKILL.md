@@ -5,7 +5,7 @@ description: "Brainstorm what to build (or how to build it) — one skill, two p
 
 # /brainstorm
 
-**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
 
 A single entry point for ideation. It resolves the workspace root, then works at one of **two altitudes**:
 

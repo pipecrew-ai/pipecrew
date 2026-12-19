@@ -23,7 +23,12 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
   `implementer-common.md` as `{plugin_dir}/…`, which no coding tool fills in for an agent. In past runs, implementers
   read `implementer-common.md` only when the dispatch happened to name it, and about 1 in 6 reviewers ran without
   `reviewer-common.md`. Every skill now passes a `plugin_dir:` line when it dispatches an agent, and each agent uses it —
-  or, when called directly, searches the installed plugin folders. Works the same in Claude Code and Cursor.
+  or, when called directly, searches the installed plugin folders. Works the same in Claude Code and Cursor. A workspace's
+  own product-owner and troubleshooter agents get the same fix the next time `/discover` regenerates them.
+
+### Internal
+- New template evaluation card `shared-rules-read` (from 1.32.0): every stack reviewer must read
+  `reviewer-common.md` and every stack implementer `implementer-common.md`.
 
 ## [1.31.1] — 2026-12-19
 

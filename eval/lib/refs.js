@@ -20,8 +20,8 @@ const fs = require('fs');
 const path = require('path');
 
 const NB = '(?<![A-Za-z0-9_./-])'; // not preceded by a path character
-// The plugin root as prompts write it: {plugin_dir} (skills; the orchestrator resolves it) or
-// ${CLAUDE_PLUGIN_ROOT} (agents; the harness substitutes it when the agent loads).
+// The plugin root as prompts write it: {plugin_dir}. ${CLAUDE_PLUGIN_ROOT} is also accepted so a stray
+// harness-specific path is still checked; shared files don't use it (scripts/agent-plugin-paths.test.js).
 const ROOT = '(?:\\{plugin_dir\\}|\\$\\{CLAUDE_PLUGIN_ROOT\\})';
 
 const PATTERNS = {

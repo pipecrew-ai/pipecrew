@@ -3,7 +3,7 @@ name: run-regression
 description: "Run a workspace's durable acceptance test suite ({workspace_root}/{slug}/testcases/, authored via /pipecrew:design-tests) and produce a release-gate report. Wraps the pipecrew:tester agent. Three uses: full regression against a test environment (--env=<name>), UAT first-pass for one feature (--scope=feature:<slug> — the report doubles as the human sign-off sheet), and production smoke (--env flagged production → prod_safe read-only cases only). No environment configured → code-grounded verification against the current code. Uses the chrome-devtools MCP for UI cases when available. Standalone — does not touch /deliver or /discover."
 ---
 
-**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
 
 ## Usage
 ```

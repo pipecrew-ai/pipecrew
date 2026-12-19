@@ -3,6 +3,8 @@ name: discover
 description: "Discover a new project for the PipeCrew. Inspects repos, interrogates the domain, generates workspace config + platform.md + CLAUDE.md files + domain-specific agents. Run once per project, then use /deliver to ship features."
 ---
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
+
 ## Description
 
 One-time workspace initialization. Scans parent directories for repos, detects tech stacks, asks domain questions, generates all workspace-layer files that the `/deliver` pipeline needs.
@@ -170,8 +172,6 @@ Both are kept; neither replaces the other.
 
 ```markdown
 # Onboarding Scratchpad
-
-**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
 
 ## Run Info
 - **Skill**: discover

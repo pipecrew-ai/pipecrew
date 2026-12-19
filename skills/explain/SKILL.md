@@ -5,7 +5,7 @@ description: "Explain anything about a workspace — a domain concept, entity, u
 
 # /explain
 
-**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
 
 Ask a question, get an answer grounded in what PipeCrew already knows about your platform. It dispatches the read-only `explainer` agent at one of **two perspectives**:
 

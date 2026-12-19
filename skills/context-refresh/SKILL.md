@@ -3,6 +3,8 @@ name: context-refresh
 description: "Audit or refresh PipeCrew context docs at three scopes: a single repo (its agent-context/, CLAUDE.md, and DESIGN_SYSTEM.md if frontend), the workspace (platform.md), or everything (workspace + every repo). Audit mode reports staleness only; refresh mode updates docs to match current code."
 ---
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
+
 ## Usage
 
 ```
@@ -32,8 +34,6 @@ description: "Audit or refresh PipeCrew context docs at three scopes: a single r
 
 ```
 # Single-repo audit
-
-**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>` (after any `MODE:` / `AGENT SKILL:` lines).
 /context-refresh order-service
 
 # Single-repo refresh (also updates DESIGN_SYSTEM.md if frontend)

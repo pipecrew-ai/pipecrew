@@ -18,6 +18,8 @@ Watch the [repo Releases](https://github.com/pipecrew-ai/pipecrew/releases) (Wat
 
 ## [Unreleased]
 
+## [1.31.2] — 2026-12-19
+
 ### Fixed
 - **Agents read their shared rules again** (#142). Agent files point to shared files such as `reviewer-common.md` and
   `implementer-common.md` as `{plugin_dir}/…`, which no coding tool fills in for an agent. In past runs, implementers

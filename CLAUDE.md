@@ -101,6 +101,10 @@ node scripts/<name>.test.js # a single unit test
   To add a mode: add a skill file + a row in the core's "Agent skills" table — never a new section in
   the core. Splitting an agent is a pure **move** (no rewording): `node scripts/check-agent-split.js
   --agent=<name>` must say MOVE OK; `scripts/agent-skills.test.js` keeps the index in sync.
+- **Plugin paths (#142).** Prompt files write plugin paths as `{plugin_dir}/…` — never `${CLAUDE_PLUGIN_ROOT}` or another
+  harness-specific variable. A skill that dispatches agents carries the "Agent dispatches" line (pass `plugin_dir:` in
+  every prompt); an agent that cites `{plugin_dir}` starts with the "Plugin paths" line (use it, else search).
+  `scripts/agent-plugin-paths.test.js` enforces both.
 - **Site-view:** a single stage-flow UI (`skills/site-view/public/index.html`) served at `/`,
   backed by `/state` + `/events`. (The pre-stage-flow page and the `/v1` route were retired in
   v1.8.0 — there is one page to maintain.)

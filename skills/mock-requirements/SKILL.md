@@ -3,6 +3,8 @@ name: mock-requirements
 description: "Author a feature's requirements + static HTML mock screens in a capped 2-round product-owner↔ux-consultant session. Persists a complete artifact under {workspace_root}/{slug}/mocks/{feature-slug}/ on approval. Artifact is reused by /deliver --from-mock to skip Phase 1 (product-owner) and inject the IMPLEMENTATION_SPEC into Phase 5b. Standalone — does not start /deliver automatically."
 ---
 
+**Agent dispatches:** every prompt you send to an agent includes a line `plugin_dir: <this plugin's folder, absolute path>`, placed after any leading directive lines the agent requires first (`MODE:`, `AGENT SKILL:`, `PERSPECTIVE:`, `DEPTH:`).
+
 ## Usage
 ```
 /mock-requirements <feature description> [--workspace=<slug>]   # create or update an artifact

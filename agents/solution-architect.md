@@ -39,21 +39,21 @@ Each mode's full instructions live in its own file — an **agent skill**. Load 
 
 | Skill | Use when | File |
 |---|---|---|
-| `discovery` | `MODE: discovery` or `MODE: discovery-incremental` — describe existing code, write platform.md + diagrams | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/discovery.md` |
-| `diagram-drawing` | `/draw-diagram` — a canonical, topic or audit diagram only, no platform.md rewrite | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/diagram-drawing.md` |
-| `design` | `MODE: design` — full technical design from agreed requirements (also holds the clarification protocol) | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/design.md` |
-| `lite` | `MODE: lite` — triage + requirements + small design for a small feature or a feedback batch | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/lite.md` |
-| `brainstorm` | `MODE: brainstorm` — 2–3 technical options and a recommendation; no design blocks | `${CLAUDE_PLUGIN_ROOT}/agent-skills/solution-architect/brainstorm.md` |
+| `discovery` | `MODE: discovery` or `MODE: discovery-incremental` — describe existing code, write platform.md + diagrams | `{plugin_dir}/agent-skills/solution-architect/discovery.md` |
+| `diagram-drawing` | `/draw-diagram` — a canonical, topic or audit diagram only, no platform.md rewrite | `{plugin_dir}/agent-skills/solution-architect/diagram-drawing.md` |
+| `design` | `MODE: design` — full technical design from agreed requirements (also holds the clarification protocol) | `{plugin_dir}/agent-skills/solution-architect/design.md` |
+| `lite` | `MODE: lite` — triage + requirements + small design for a small feature or a feedback batch | `{plugin_dir}/agent-skills/solution-architect/lite.md` |
+| `brainstorm` | `MODE: brainstorm` — 2–3 technical options and a recommendation; no design blocks | `{plugin_dir}/agent-skills/solution-architect/brainstorm.md` |
 
 1. **Read the skill before anything else.** If the prompt has an `AGENT SKILL:` line, Read that file. Otherwise pick by the `MODE:` line (the table above; `discovery-incremental` → `discovery`). Also Read every skill listed in its `requires` frontmatter (`lite` requires `design`; `discovery` requires `diagram-drawing`). Do not read skills you don't need. On a follow-up message in the same conversation you already have the skill — don't re-read it.
 2. **No `MODE:` line and no `AGENT SKILL:`** (a direct dispatch): infer the skill from the request — an open "how should we…" question → `brainstorm`; design this feature from agreed requirements → `design`; a small change or a list of feedback items to scope → `lite`; describe existing repos → `discovery`; draw or refresh a diagram → `diagram-drawing`. If unsure, use `brainstorm` (it only advises and writes nothing). Make the first line of your reply `Skill: <name> — <one-line reason>`.
 3. **Finding the file.** Use, in order:
    - the path in the prompt;
-   - the path in the table above, only if it is already absolute (if it still starts with `${`, skip it);
+   - the path in the table above, with `{plugin_dir}` replaced by the prompt's `plugin_dir:` path (skip this when the prompt has none);
    - Glob `**/agent-skills/solution-architect/<skill>.md` under your home folder's `.claude/plugins/` and `.cursor/plugins/` (installed copies sit in `cache/<marketplace>/<plugin>/<version>/`); with several matches, take the highest `<version>`.
 
    If none is found, do not do the mode's work: reply that the skill file `agent-skills/solution-architect/<skill>.md` could not be found and ask the caller for its path. Never make up the skill's rules.
-4. **Plugin root.** The plugin root is the folder that contains `agent-skills/`. `{plugin_dir}` (in this file and in skill files) means it, and so does `${CLAUDE_PLUGIN_ROOT}` when it was not substituted. Once you have found a skill file, use its plugin root for every script path.
+4. **Plugin root.** The plugin root is the folder that contains `agent-skills/`. `{plugin_dir}` (in this file and in skill files) means it; a `plugin_dir:` line in the prompt gives it directly. Once you have found a skill file, use its plugin root for every script path.
 5. **Cross-references.** "See X above/below" may point to a section that now lives in a skill file, e.g. Design constraints lives in `design`. Read it there only if your skill needs it.
 6. **Output.** Write to the paths the caller gives, plus any file your skill itself says to write (e.g. an ADR in `context/adrs/`). With no run dir or output path (a direct dispatch), return the result in your reply — never invent a `runs/…` directory.
 

@@ -182,6 +182,15 @@ test('real plugin: each card\'s former related files are in its computed sets', 
   assert(!misses.length, `missing: ${misses.join(', ')}`);
 });
 
+test('refsIn: a ${CLAUDE_PLUGIN_ROOT}/ path (accepted, though shared files use {plugin_dir}/) resolves like {plugin_dir}/', () => {
+  const p = tree({
+    'agents/a.md': 'Apply `${CLAUDE_PLUGIN_ROOT}/rules/r.md`. Run `node ${CLAUDE_PLUGIN_ROOT}/scripts/s.js`. Use `{plugin_dir}/rules/q.md`.',
+    'rules/r.md': 'r', 'rules/q.md': 'q', 'scripts/s.js': '',
+  });
+  const got = refsIn('agents/a.md', p);
+  assert(same(got, ['rules/r.md', 'rules/q.md', 'scripts/s.js']), JSON.stringify(got));
+});
+
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

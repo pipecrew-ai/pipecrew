@@ -406,6 +406,20 @@ test('agent-basics judges: tools (harness tools allowed, null = all), blocks (an
   assert(readAgent('---\nname: x\n---\n').tools === null);
 });
 
+test('shared-rules-read judges: reviewers need reviewer-common.md, implementers implementer-common.md (#142)', () => {
+  const { judgeSharedRules, sharedFileFor } = require('./cards/templates/shared-rules-read');
+  const R = (p) => ({ name: 'Read', input: { file_path: p } });
+  const d = (file, calls) => ({ run: 'r', file, toolCalls: calls });
+  assert(sharedFileFor('react-reviewer') === 'reviewer-common.md' && sharedFileFor('mock-implementer') === 'implementer-common.md');
+  assert(judgeSharedRules('reporter', [d('a', [])]).verdict === 'skip', 'other agents skip');
+  assert(judgeSharedRules('react-reviewer', []).verdict === 'skip', 'no dispatch → skip');
+  assert(judgeSharedRules('react-reviewer', [d('a', [R('C:\\x\\rules\\reviewer-common.md')])]).verdict === 'pass', 'Windows path');
+  assert(judgeSharedRules('spring-boot-implementer', [d('a', [R('/x/rules/implementer-common.md')])]).verdict === 'pass');
+  const miss = judgeSharedRules('react-reviewer', [d('a', [R('/x/rules/reviewer-common.md')]), d('b', [R('/x/rules/implementer-common.md')])]);
+  assert(miss.verdict === 'fail' && /1 of 2/.test(miss.summary) && /b$/.test(miss.evidence[0]), JSON.stringify(miss));
+  assert(judgeSharedRules('react-reviewer', [d('a', [{ name: 'Glob', input: { pattern: '**/rules/reviewer-common.md' } }])]).verdict === 'fail', 'a Glob is not a Read');
+});
+
 test('agent-skill-loaded judges: skill read before writing, named skill, requires, extra skills, brainstorm bleed (ADR-010)', () => {
   const { judgeSkillRead, judgeBleed, skillsOf } = require('./cards/templates/agent-skill-loaded');
   const R = (skill) => ({ name: 'Read', input: { file_path: `C:/p/agent-skills/solution-architect/${skill}.md` } });

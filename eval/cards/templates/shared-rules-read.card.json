@@ -1,0 +1,16 @@
+{
+  "id": "shared-rules-read",
+  "title": "Reviewers and implementers read their shared rules",
+  "promise": "Every stack reviewer reads rules/reviewer-common.md and every stack implementer reads rules/implementer-common.md, in every coding tool, whether dispatched by a skill or directly.",
+  "applies_to": "agents",
+  "checks": [
+    {
+      "id": "shared-rules-read",
+      "level": "agent",
+      "type": "script",
+      "since": "1.31.2",
+      "pass_when": "Every dispatch of a *-reviewer agent Reads rules/reviewer-common.md, and every dispatch of a *-implementer agent Reads rules/implementer-common.md. Other agents, and runs from before the plugin_dir fix, skip.",
+      "script": "sharedRulesRead"
+    }
+  ]
+}

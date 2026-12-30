@@ -67,7 +67,8 @@ node scripts/<name>.test.js # a single unit test
 
 - Every script in `scripts/` should have a co-located `scripts/<name>.test.js`; the eval's layer 2
   auto-discovers them. Add one when you add a script.
-- `node eval/run.js` must be green (exit 0) before you push. It's the same gate every PR passes.
+- `node eval/run.js` must be green (exit 0) before you push. It's the same gate every PR passes
+  (`.github/workflows/ci.yml`, which also runs `check-release-sync.js`, `--strict` on tag pushes).
 
 ## Conventions
 

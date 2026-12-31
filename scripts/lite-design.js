@@ -20,7 +20,7 @@
  *   node lite-design.js items    --run-dir <d> --input <file>
  * baseline      — the in-flight run a feedback batch applies to, its branch and existing worktrees,
  *                 and whether the feature's test cases come from that run's lineage.
- *   node lite-design.js baseline --ws <workspace dir> --config <config.json> (--from-run <id> | --branch <name>)
+ *   node lite-design.js baseline --ws <workspace dir> --config <config.json> (--from-run <id> | --branch <name>) [--no-worktrees]
  * seed          — copy the baseline's agreed requirements (+ history) into the new run, version them,
  *                 open the edit window (ADR-007), record lineage.
  *   node lite-design.js seed     --run-dir <d> --from <baseline run dir>
@@ -281,11 +281,17 @@ function itemsCmd(runDir, input) {
 
 // ---------- baseline (an in-flight run + its worktrees) ----------
 
-const slugOf = (runId) => String(runId).replace(/^\d{4}-\d{2}-\d{2}-\d{6}-/, '').replace(/-\d+$/, '');
+const slugFromRunId = (runId) => String(runId).replace(/^\d{4}-\d{2}-\d{2}-\d{6}-/, '').replace(/-feedback$/, '');
+const VALID_SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
-function worktreesOnBranch(config, branch) {
+function safeRealpath(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+}
+
+function inspectGitWorktrees(config) {
   const { execFileSync } = require('child_process');
-  const out = {};
+  const byPath = new Map();
+  const byBranch = new Map();
   for (const [key, repo] of Object.entries((config && config.repos) || {})) {
     if (!repo.path) continue;
     let list;
@@ -293,15 +299,129 @@ function worktreesOnBranch(config, branch) {
     let wt = null;
     for (const line of list.split(/\r?\n/)) {
       if (line.startsWith('worktree ')) wt = line.slice(9).trim();
-      else if (line.trim() === `branch refs/heads/${branch}` && wt) { out[key] = wt; break; }
+      else if (line.startsWith('branch refs/heads/') && wt) {
+        const br = line.slice('branch refs/heads/'.length).trim();
+        byPath.set(safeRealpath(wt), { repoKey: key, path: wt, branch: br });
+        if (!byBranch.has(br)) byBranch.set(br, {});
+        if (!byBranch.get(br)[key]) byBranch.get(br)[key] = wt;
+        wt = null;
+      } else if (!line.trim()) {
+        wt = null;
+      }
     }
   }
-  return out;
+  return {
+    byPath,
+    forBranch: (br) => ({ ...(byBranch.get(br) || {}) }),
+  };
 }
 
-function baseline(ws, config, fromRun, branch) {
+function branchOfWorktreePath(wtPath, gitWt) {
+  const norm = safeRealpath(wtPath);
+  const hit = gitWt.byPath.get(norm);
+  if (hit) return hit.branch;
+  if (!fs.existsSync(wtPath)) return null;
+  const { execFileSync } = require('child_process');
+  try {
+    const br = execFileSync('git', ['-C', wtPath, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return br && br !== 'HEAD' ? br : null;
+  } catch { return null; }
+}
+
+function readRunMetadata(runDir, gitWt) {
+  let featureSlug = null;
+  const worktreePaths = new Set();
+  const recordedBranches = new Set();
+  const addSlug = (s) => {
+    if (!featureSlug && typeof s === 'string') {
+      const clean = s.trim().replace(/^"|"$/g, '');
+      if (VALID_SLUG.test(clean)) featureSlug = clean;
+    }
+  };
+  const addWt = (p) => {
+    if (typeof p !== 'string') return;
+    const clean = p.trim().replace(/^`|`$/g, '');
+    if (!clean || clean === '—' || clean === '-' || /^tbd\b/i.test(clean) || clean === 'none') return;
+    worktreePaths.add(clean);
+  };
+
+  try { addSlug(readJson(path.join(runDir, 'outputs', 'blocks', 'lite-triage.json'), 'lite-triage').feature_slug); } catch { /* none */ }
+  try {
+    const lin = readJson(path.join(runDir, 'outputs', 'lineage.json'), 'lineage');
+    addSlug(lin.feature_slug);
+    if (typeof lin.branch === 'string' && lin.branch.trim()) recordedBranches.add(lin.branch.trim());
+  } catch { /* none */ }
+  try {
+    const wtMap = readJson(path.join(runDir, 'outputs', 'worktrees.json'), 'worktrees');
+    if (wtMap && typeof wtMap === 'object') for (const p of Object.values(wtMap)) addWt(p);
+  } catch { /* none */ }
+  try {
+    const ds = readJson(path.join(runDir, 'outputs', 'task-descriptors.json'), 'task-descriptors');
+    if (Array.isArray(ds)) {
+      for (const d of ds) {
+        if (d && typeof d === 'object') {
+          addSlug(d.feature_slug);
+          addWt(d.worktree_path);
+        }
+      }
+    }
+  } catch { /* none */ }
+
+  const tasksDir = path.join(runDir, 'tasks');
+  if (fs.existsSync(tasksDir)) {
+    let files = [];
+    try { files = fs.readdirSync(tasksDir).filter(f => f.endsWith('.md')).sort(); } catch { /* none */ }
+    for (const f of files) {
+      try {
+        const text = fs.readFileSync(path.join(tasksDir, f), 'utf8');
+        addSlug(lib.getField(text, 'feature'));
+        const wtField = lib.getField(text, 'worktree');
+        if (wtField) addWt(wtField.replace(/^"|"$/g, ''));
+        const wtSection = text.match(/^##\s+Worktree\s*\n([^\n#]+)/m);
+        if (wtSection) addWt(wtSection[1].replace(/^[-*]\s*/, ''));
+      } catch { /* ignore */ }
+    }
+  }
+
+  const scratchpadPath = path.join(runDir, 'scratchpad.md');
+  if (fs.existsSync(scratchpadPath)) {
+    try {
+      const sp = fs.readFileSync(scratchpadPath, 'utf8');
+      const baselineLine = sp.match(/^\s*-\s*\*\*Baseline\*\*:\s*(.+)$/m);
+      if (baselineLine && !/\bnone\b/i.test(baselineLine[1])) {
+        const parts = baselineLine[1].split('·').map(s => s.trim());
+        if (parts[1] && !/\s/.test(parts[1])) recordedBranches.add(parts[1]);
+      }
+      const branchLine = sp.match(/^\s*-\s*\*\*Branch\*\*:\s*`?([^\s`]+)`?/m);
+      if (branchLine) recordedBranches.add(branchLine[1]);
+      const lines = sp.split(/\r?\n/);
+      let wtCol = -1;
+      for (const line of lines) {
+        if (!line.trim().startsWith('|')) { wtCol = -1; continue; }
+        const cells = line.split('|').slice(1, -1).map(c => c.trim());
+        if (wtCol === -1) {
+          const idx = cells.findIndex(c => /^worktree$/i.test(c));
+          if (idx !== -1) wtCol = idx;
+          continue;
+        }
+        if (cells.every(c => /^[-:\s]*$/.test(c))) continue;
+        if (cells[wtCol]) addWt(cells[wtCol]);
+      }
+    } catch { /* ignore */ }
+  }
+
+  const branches = new Set(recordedBranches);
+  for (const p of worktreePaths) {
+    const br = branchOfWorktreePath(p, gitWt);
+    if (br) branches.add(br);
+  }
+  return { featureSlug, worktreePaths, branches };
+}
+
+function baseline(ws, config, fromRun, branch, noWorktrees = false) {
   if (!ws || ws === true) fail(2, '--ws <workspace dir> is required');
   const runsDir = path.join(ws, 'runs', 'deliver');
+  const gitWt = inspectGitWorktrees(config);
   let runId = null;
   if (fromRun && fromRun !== true) {
     if (!fs.existsSync(path.join(runsDir, fromRun))) fail(1, `no run ${fromRun} under ${runsDir}`);
@@ -311,18 +431,43 @@ function baseline(ws, config, fromRun, branch) {
     const slug = String(branch).replace(/^feature\//, '');
     let dirs = [];
     try { dirs = fs.readdirSync(runsDir).sort().reverse(); } catch { /* none */ }
-    runId = dirs.find(d => slugOf(d) === slug && !d.endsWith('-feedback'))
-      || dirs.find(d => { try { return fs.readFileSync(path.join(runsDir, d, 'scratchpad.md'), 'utf8').includes(branch); } catch { return false; } })
-      || null;
+    const candidates = dirs
+      .filter(d => fs.existsSync(path.join(runsDir, d, 'outputs', 'phase-1-requirements.md')))
+      .map(d => ({ id: d, meta: readRunMetadata(path.join(runsDir, d), gitWt) }));
+    // Primary: match the branch against each run's recorded worktree branches.
+    const byWorktree = candidates.find(c => c.meta.branches.has(branch));
+    // Legacy fallback: runs with no recorded worktrees/branches matched by exact slug (preserving trailing digits).
+    const byExactSlug = byWorktree || candidates.find(c =>
+      !c.id.endsWith('-feedback')
+      && c.meta.branches.size === 0
+      && c.meta.worktreePaths.size === 0
+      && (c.meta.featureSlug || slugFromRunId(c.id)) === slug
+    );
+    runId = byExactSlug ? byExactSlug.id : null;
     if (!runId) fail(1, `no /deliver run found for branch ${branch} — pass --from-run <run_id>`);
   }
   const runDir = path.join(runsDir, runId);
   const req = path.join(runDir, 'outputs', 'phase-1-requirements.md');
   if (!fs.existsSync(req)) fail(1, `${runId} has no outputs/phase-1-requirements.md`);
   let lineage = [];
-  try { lineage = readJson(path.join(runDir, 'outputs', 'lineage.json'), 'lineage').lineage || []; } catch { /* first generation */ }
-  const featureSlug = lineage.length ? slugOf(lineage[0]) : slugOf(runId);
-  const br = branch && branch !== true ? branch : `feature/${featureSlug}`;
+  let lineageMeta = {};
+  try {
+    lineageMeta = readJson(path.join(runDir, 'outputs', 'lineage.json'), 'lineage') || {};
+    lineage = lineageMeta.lineage || [];
+  } catch { /* first generation */ }
+  const runMeta = readRunMetadata(runDir, gitWt);
+  const rootMeta = lineage.length ? readRunMetadata(path.join(runsDir, lineage[0]), gitWt) : null;
+  const featureSlug = runMeta.featureSlug
+    || (rootMeta && rootMeta.featureSlug)
+    || (typeof lineageMeta.feature_slug === 'string' && VALID_SLUG.test(lineageMeta.feature_slug) ? lineageMeta.feature_slug : null)
+    || (lineage.length ? slugFromRunId(lineage[0]) : slugFromRunId(runId));
+  const br = branch && branch !== true
+    ? branch
+    : (runMeta.branches.size === 1 ? [...runMeta.branches][0] : `feature/${featureSlug}`);
+  const worktrees = gitWt.forBranch(br);
+  if (!noWorktrees && Object.keys(worktrees).length === 0) {
+    fail(1, `no worktrees found for branch ${br} (baseline ${runId}, slug ${featureSlug}) — verify the branch/worktrees, pass --branch <name> or --from-run <run_id>, or pass --no-worktrees to work in place`);
+  }
   const casesFile = path.join(ws, 'testcases', `${featureSlug}.md`);
   let casesRun = null;
   if (fs.existsSync(casesFile)) casesRun = lib.getField(fs.readFileSync(casesFile, 'utf8'), 'run_id');
@@ -334,7 +479,7 @@ function baseline(ws, config, fromRun, branch) {
     feature_slug: featureSlug,
     branch: br,
     requirements_version: lib.requirementsVersion(fs.readFileSync(req, 'utf8')) || 1,
-    worktrees: worktreesOnBranch(config, br),
+    worktrees,
     lineage: chain,
     cases_file: fs.existsSync(casesFile) ? casesFile : null,
     cases_lineage_ok: casesRun !== null && chain.includes(casesRun),
@@ -363,9 +508,17 @@ function seed(runDir, from) {
   const split = spawnSync(process.execPath, [path.join(__dirname, 'split-design.js'), path.join(dst, 'phase-1-requirements.md')], { encoding: 'utf8' });
   if (split.status !== 0) fail(1, `split-design.js failed: ${(split.stderr || '').trim()}`);
   let lineage = [];
-  try { lineage = readJson(path.join(src, 'lineage.json'), 'lineage').lineage || []; } catch { /* none */ }
+  let prevFeatureSlug = null;
+  try {
+    const lin = readJson(path.join(src, 'lineage.json'), 'lineage');
+    lineage = lin.lineage || [];
+    if (typeof lin.feature_slug === 'string' && VALID_SLUG.test(lin.feature_slug)) prevFeatureSlug = lin.feature_slug;
+  } catch { /* none */ }
   const baseId = path.basename(path.resolve(from));
-  fs.writeFileSync(path.join(dst, 'lineage.json'), JSON.stringify({ baseline_run_id: baseId, lineage: [...lineage, baseId] }, null, 2) + '\n');
+  const emptyGit = { byPath: new Map(), forBranch: () => ({}) };
+  const baseMeta = readRunMetadata(from, emptyGit);
+  const featureSlug = baseMeta.featureSlug || prevFeatureSlug || (lineage.length ? slugFromRunId(lineage[0]) : slugFromRunId(baseId));
+  fs.writeFileSync(path.join(dst, 'lineage.json'), JSON.stringify({ baseline_run_id: baseId, feature_slug: featureSlug, lineage: [...lineage, baseId] }, null, 2) + '\n');
   return { command: 'seed', from: baseId, version: lib.requirementsVersion(fs.readFileSync(path.join(dst, 'phase-1-requirements.md'), 'utf8')), edit_window_open: true };
 }
 
@@ -411,7 +564,7 @@ function main(argv) {
   const cmd = args._[0];
   const runDir = args['run-dir'];
   const config = readConfig(args.config);
-  if (cmd === 'baseline') return baseline(args.ws, config, args['from-run'], args.branch);
+  if (cmd === 'baseline') return baseline(args.ws, config, args['from-run'], args.branch, Boolean(args['no-worktrees']));
   if (!cmd || !runDir || runDir === true) fail(2, 'Usage: lite-design.js validate|descriptors|dispatch-list|items|seed|cases --run-dir <d> [...]  ·  baseline --ws <d> --config <p> (--from-run <id> | --branch <name>)');
   switch (cmd) {
     case 'items': return itemsCmd(runDir, args.input);

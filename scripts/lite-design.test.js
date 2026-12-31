@@ -258,6 +258,7 @@ const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8
 test('baseline: finds the run by branch, its worktrees, and the test-case lineage; seed copies + versions + opens the window', () => {
   const ws = path.join(TMP, `ws-${n++}`);
   const runsDir = path.join(ws, 'runs', 'deliver');
+  fs.mkdirSync(runsDir, { recursive: true });
   const base = path.join(runsDir, '2026-12-10-120000-order-list');
   fs.mkdirSync(path.join(base, 'outputs'), { recursive: true });
   fs.writeFileSync(path.join(base, 'outputs', 'phase-1-requirements.md'),
@@ -296,6 +297,88 @@ test('baseline: finds the run by branch, its worktrees, and the test-case lineag
   const b2 = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-18-100000-order-list-feedback']);
   assert(b2.json.feature_slug === 'order-list' && b2.json.cases_lineage_ok === true && b2.json.lineage.length === 2, JSON.stringify(b2.json));
   git(repo, 'worktree', 'remove', '--force', wt);
+});
+
+test('baseline: trailing-digit slugs, worktree-branch ownership (no name-similarity hijack), and empty worktrees error (#164)', () => {
+  const ws = path.join(TMP, `ws-${n++}`);
+  const runsDir = path.join(ws, 'runs', 'deliver');
+  fs.mkdirSync(runsDir, { recursive: true });
+  const repo = path.join(TMP, `repo-${n++}`);
+  fs.mkdirSync(repo);
+  git(repo, 'init', '-q'); git(repo, 'config', 'user.email', 't@t'); git(repo, 'config', 'user.name', 't');
+  fs.writeFileSync(path.join(repo, 'a.txt'), 'a'); git(repo, 'add', '.'); git(repo, 'commit', '-qm', 'init');
+
+  const wtOauth = path.join(TMP, `repo-wt-oauth-${n++}`);
+  const wtOauth2 = path.join(TMP, `repo-wt-oauth2-${n++}`);
+  const wtAlt = path.join(TMP, `repo-wt-alt-${n++}`);
+  assert(git(repo, 'worktree', 'add', '-q', wtOauth, '-b', 'feature/oauth').status === 0, 'wt oauth');
+  assert(git(repo, 'worktree', 'add', '-q', wtOauth2, '-b', 'feature/oauth-2').status === 0, 'wt oauth-2');
+  assert(git(repo, 'worktree', 'add', '-q', wtAlt, '-b', 'feature/oauth-alt').status === 0, 'wt oauth-alt');
+
+  const cfg = path.join(ws, 'config.json');
+  fs.writeFileSync(cfg, JSON.stringify({ repos: { 'web-app': { path: repo, type: 'react', role: 'frontend' } } }));
+
+  const mkRun = (id, { worktrees, scratchpad, slug } = {}) => {
+    const dir = path.join(runsDir, id);
+    fs.mkdirSync(path.join(dir, 'outputs', 'blocks'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'outputs', 'phase-1-requirements.md'),
+      REQ_MD + '\n<!-- BEGIN REQUIREMENTS_INDEX -->\n```json\n' + JSON.stringify(REQ_INDEX) + '\n```\n<!-- END REQUIREMENTS_INDEX -->\n');
+    if (worktrees) fs.writeFileSync(path.join(dir, 'outputs', 'worktrees.json'), JSON.stringify(worktrees));
+    if (scratchpad) fs.writeFileSync(path.join(dir, 'scratchpad.md'), scratchpad);
+    if (slug) {
+      fs.mkdirSync(path.join(dir, 'tasks'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'tasks', 't-1.md'), `---\nid: t-1\nfeature: ${slug}\nrepo: "web-app"\nphase: "4.5"\n---\n`);
+    }
+    return dir;
+  };
+
+  // Run owning feature/oauth (older)
+  mkRun('2026-12-10-120000-oauth', { worktrees: { 'web-app': wtOauth }, slug: 'oauth' });
+  // Run owning feature/oauth-2 via scratchpad Worktree column, with a different run directory name
+  const owner2 = mkRun('2026-12-12-120000-custom-login-2', {
+    slug: 'oauth-2',
+    scratchpad: `# Run Scratchpad\n\n## Implementation Tasks\n| # | Task | Repo | Agent | Status | Worktree |\n|---|---|---|---|---|---|\n| 1 | t1 | web-app | fe | COMPLETED | ${wtOauth2} |\n`,
+  });
+  // Newer, name-similar run that actually owns a DIFFERENT branch (and even mentions feature/oauth-2 in prose)
+  mkRun('2026-12-20-120000-oauth-2', {
+    worktrees: { 'web-app': wtAlt },
+    scratchpad: '# Run Scratchpad\n- **Feature**: unrelated follow-up referencing feature/oauth-2 in notes\n',
+  });
+
+  // 1) Branch whose slug ends in a number resolves to the run that owns its worktree, preserving trailing digits
+  const r2 = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/oauth-2']);
+  assert(r2.code === 0, r2.err + r2.out);
+  assert(r2.json.run_id === '2026-12-12-120000-custom-login-2', `wrong run: ${JSON.stringify(r2.json)}`);
+  assert(r2.json.feature_slug === 'oauth-2', `slug stripped digits: ${JSON.stringify(r2.json)}`);
+  assert(r2.json.branch === 'feature/oauth-2', JSON.stringify(r2.json));
+  assert(fs.realpathSync(r2.json.worktrees['web-app']) === fs.realpathSync(wtOauth2), JSON.stringify(r2.json.worktrees));
+
+  // 2) Prefix branch feature/oauth resolves to its own run, NOT the newer oauth-2 run
+  const r1 = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/oauth']);
+  assert(r1.code === 0 && r1.json.run_id === '2026-12-10-120000-oauth' && r1.json.feature_slug === 'oauth', r1.err + r1.out);
+
+  // 3) Name-similar run on a different branch is NOT selected when no run owns the queried branch
+  mkRun('2026-12-21-120000-billing-3', { worktrees: { 'web-app': wtAlt } });
+  const rWrong = run(['baseline', '--ws', ws, '--config', cfg, '--branch', 'feature/billing-3']);
+  assert(rWrong.code === 1 && /no \/deliver run found/.test(rWrong.err), `should reject name-similar run on different branch: ${rWrong.code} ${rWrong.err} ${rWrong.out}`);
+
+  // 4) --from-run + seed preserve trailing digits in slug and branch
+  const lite = path.join(runsDir, '2026-12-22-100000-oauth-2-feedback');
+  const seeded = run(['seed', '--run-dir', lite, '--from', owner2]);
+  assert(seeded.code === 0, seeded.err);
+  const rFromSeeded = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-22-100000-oauth-2-feedback']);
+  assert(rFromSeeded.code === 0 && rFromSeeded.json.feature_slug === 'oauth-2' && rFromSeeded.json.branch === 'feature/oauth-2', rFromSeeded.err + rFromSeeded.out);
+  assert(fs.realpathSync(rFromSeeded.json.worktrees['web-app']) === fs.realpathSync(wtOauth2), JSON.stringify(rFromSeeded.json.worktrees));
+
+  // 5) Empty worktrees map raises a visible error unless --no-worktrees is passed
+  git(repo, 'worktree', 'remove', '--force', wtOauth2);
+  const rEmpty = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-22-100000-oauth-2-feedback']);
+  assert(rEmpty.code === 1 && /no worktrees found for branch feature\/oauth-2/.test(rEmpty.err), `expected empty-worktrees error, got: ${rEmpty.code} ${rEmpty.err} ${rEmpty.out}`);
+  const rNoWt = run(['baseline', '--ws', ws, '--config', cfg, '--from-run', '2026-12-22-100000-oauth-2-feedback', '--no-worktrees']);
+  assert(rNoWt.code === 0 && Object.keys(rNoWt.json.worktrees).length === 0, rNoWt.err + rNoWt.out);
+
+  git(repo, 'worktree', 'remove', '--force', wtOauth);
+  git(repo, 'worktree', 'remove', '--force', wtAlt);
 });
 
 test('cases: re-run cases covering built or changed FR/EC, update cases covering changed/removed ones, report uncovered additions', () => {
